@@ -1,0 +1,11 @@
+/vendor/
+/node_modules/
+/.env
+/storage/logs/*
+!/storage/logs/.gitkeep
+/.phpunit.cache/
+/storage/photos/
+/storage/backups/
+/storage/documents/
+/storage/deliveries/
+/storage/vouchers/

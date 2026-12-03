@@ -1,0 +1,11 @@
+{
+  "name": "jek",
+  "private": true,
+  "description": "JEK – tests des modules JavaScript (node:test, sans dépendance)",
+  "scripts": {
+    "test": "node --test \"tests/js/*.test.js\""
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,190 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\DataTableRequest;
+use App\Core\HttpException;
+use App\Core\Request;
+use App\Core\Response;
+use App\Domain\Reservation;
+use App\Repositories\CustomerRepository;
+use App\Repositories\InvoiceRepository;
+use App\Repositories\ReservationRepository;
+
+/**
+ * Factures clients : liste et fiche. Une facture se crée depuis sa réservation (ReservationController::invoice) et
+ * s'encaisse par les paiements de celle-ci ; la fiche fournit aussi le contenu du PDF imprimable.
+ */
+final class InvoiceController extends Controller
+{
+    public function __construct(
+        ControllerContext $ctx,
+        private readonly InvoiceRepository $invoices,
+        private readonly ReservationRepository $reservations,
+        private readonly CustomerRepository $customers,
+        private readonly \App\Services\ReservationService $service,
+    ) {
+        parent::__construct($ctx);
+    }
+
+    public function index(Request $request): Response
+    {
+        return $this->render('invoices/index', [
+            'title' => t('nav.invoices'),
+            'filters' => $this->filters($request),
+            'customers' => $this->customers->options(),
+        ]);
+    }
+
+    public function data(Request $request): Response
+    {
+        $dt = DataTableRequest::fromQuery($request->query, InvoiceRepository::SORTABLE, ['i.id', 'DESC']);
+        $filters = $this->filters($request);
+        $t = $this->invoices->totals($filters);
+
+        return $this->json($this->invoices->datatable($dt, $filters) + ['totals' => [
+            'count' => format_number($t['count']), 'amount' => format_money($t['amount']), 'paid_amount' => format_money($t['paid_amount']),
+            'balance' => format_money($t['balance']), 'unpaid' => format_number($t['unpaid']),
+        ]]);
+    }
+
+    public function show(Request $request, array $params): Response
+    {
+        $invoice = $this->invoices->find($this->id($params)) ?? throw HttpException::notFound();
+        $reservation = $this->reservations->find((int) $invoice['reservation_id']) ?? throw HttpException::notFound();
+        $lines = $this->reservations->lines((int) $reservation['id']);
+        $payments = $this->reservations->payments((int) $reservation['id']);
+        $totals = self::totals($lines, (float) $reservation['total'], (float) $reservation['paid_amount']);
+        $state = $reservation['status'] === Reservation::CANCELLED ? 'cancelled' : self::state($invoice, $totals);
+
+        return $this->render('invoices/show', [
+            'title' => $invoice['reference'],
+            'invoice' => $invoice,
+            'r' => $reservation,
+            'lines' => $lines,
+            'payments' => $payments,
+            'deliveries' => $this->reservations->deliveries((int) $reservation['id']),
+            'credits' => $this->reservations->creditNotes((int) $reservation['id']),
+            'totals' => $totals,
+            'state' => $state,
+            'pdf' => $this->pdf($invoice, $reservation, $lines, $payments, $totals, $state),
+            'canManage' => $this->user()->can('reservations.manage'),
+        ]);
+    }
+
+    /** Modifie les montants de la facture : prix unitaire et remise de chaque ligne. */
+    public function update(Request $request, array $params): Response
+    {
+        $invoice = $this->invoices->find($this->id($params)) ?? throw HttpException::notFound();
+        $this->service->reprice((int) $invoice['reservation_id'], $request->body);
+
+        return $this->saved($request, '/invoices/' . $invoice['id'], t('invoices.updated'));
+    }
+
+    /**
+     * Totaux d'un document : avant remise, remise, hors taxe, TVA, TTC, payé, reste à payer. La TVA vient des lignes
+     * (taux de chaque article) ; tax_label nomme le taux quand toutes les lignes taxées ont le même.
+     *
+     * @return array{gross: float, discount: float, net: float, tax: float, total: float, paid: float, balance: float, tax_label: string}
+     */
+    public static function totals(array $lines, float $total, float $paid): array
+    {
+        $gross = 0.0;
+        $net = 0.0;
+        $rates = [];
+        foreach ($lines as $line) {
+            $gross += round((float) ($line['billed'] ?? $line['quantity']) * (float) $line['unit_price'], 2);
+            $net += (float) $line['line_total'];
+            if ((float) $line['tax_rate'] > 0) {
+                $rates[(string) (float) $line['tax_rate']] = (float) $line['tax_rate'];
+            }
+        }
+        $label = count($rates) === 1 ? t('invoices.total_tax', ['rate' => format_qty(reset($rates))]) : t('invoices.total_tax_mixed');
+
+        return ['gross' => round($gross, 2), 'discount' => round($gross - $net, 2), 'net' => round($net, 2), 'tax' => round($total - $net, 2), 'total' => round($total, 2),
+            'paid' => round($paid, 2), 'balance' => round($total - $paid, 2), 'tax_label' => $label];
+    }
+
+    /** État d'une facture : paid (soldée), late (échéance dépassée), partial (en partie payée), due (rien de payé). */
+    private static function state(array $invoice, array $totals): string
+    {
+        if ($totals['balance'] <= 0) {
+            return 'paid';
+        }
+        if ($invoice['due_on'] !== null && $invoice['due_on'] < date('Y-m-d')) {
+            return 'late';
+        }
+
+        return $totals['paid'] > 0 ? 'partial' : 'due';
+    }
+
+    /** Contenu du PDF de la facture, déjà traduit et formaté (JEKExport.invoiceDocDefinition). */
+    private function pdf(array $invoice, array $r, array $lines, array $payments, array $totals, string $state): array
+    {
+        $rows = [];
+        foreach ($lines as $i => $line) {
+            $sub = $line['sku'] . ' · ' . format_money($line['unit_price']) . ' / ' . $line['unit'];
+            if ((float) $line['discount'] > 0) {
+                $sub .= ' · ' . t('invoices.discount_of', ['rate' => format_qty($line['discount'])]);
+            }
+            $sub .= ' · ' . ((float) $line['tax_rate'] > 0 ? t('invoices.total_tax', ['rate' => format_qty($line['tax_rate'])]) : t('products.tax_none'));
+            if ((float) $line['returned_quantity'] > 0) {
+                $sub .= ' · ' . t('credits.returned_of', ['quantity' => format_qty($line['returned_quantity']), 'unit' => $line['unit']]);
+            }
+            $rows[] = ['no' => (string) ($i + 1), 'label' => $line['product_name'], 'sub' => $sub, 'visits' => format_qty($line['billed']) . ' ' . $line['unit'], 'amount' => format_money($line['line_total'])];
+        }
+        $summary = [[t('invoices.total_gross'), format_money($totals['gross'])]];
+        if ($totals['discount'] > 0) {
+            $summary[] = [t('invoices.total_discount'), '− ' . format_money($totals['discount'])];
+        }
+        $summary[] = [t('invoices.total_net'), format_money($totals['net'])];
+        if ($totals['tax'] > 0) {
+            $summary[] = [$totals['tax_label'], format_money($totals['tax'])];
+        }
+        $summary[] = [t('invoices.total_ttc'), format_money($totals['total'])];
+        if ($totals['paid'] > 0) {
+            $summary[] = [t('invoices.total_paid'), '− ' . format_money($totals['paid'])];
+        }
+
+        return [
+            'doc' => 'invoice', 'site' => '', 'word' => t('invoices.word'), 'number' => $invoice['reference'],
+            'stamp' => t('invoice_state.' . $state), 'state' => $state,
+            'customer' => ['title' => t('invoices.billed_to'), 'lines' => array_values(array_filter([$r['customer_name'], $r['customer_contact'], $r['customer_phone'], $r['customer_address']]))],
+            'meta' => array_values(array_filter([
+                [t('fields.invoiced_on'), format_date($invoice['invoiced_on']), false],
+                $invoice['due_on'] !== null ? [t('fields.invoice_due_on'), format_date($invoice['due_on']), false] : null,
+                [t('entity.reservation'), $r['reference'], false],
+                $r['customer_ref'] ? [t('fields.customer_ref'), $r['customer_ref'], false] : null,
+                [t('invoices.total_ttc'), format_money($totals['total']), true],
+            ])),
+            'head' => ['#', t('fields.product_id'), t('fields.quantity'), t('invoices.amount_net')],
+            'lines' => $rows,
+            'payments' => ['title' => t('invoices.payments'), 'rows' => array_map(static fn (array $p): array => [
+                format_date($p['paid_on']), t('payment_method.' . $p['method']) . ($p['reference'] ? ' · ' . $p['reference'] : ''), format_money($p['amount']),
+            ], $payments)],
+            'notes' => array_values(array_filter([$r['notes'], t('invoices.pdf_note', ['warehouse' => $r['warehouse_name']])])),
+            'totals' => $summary,
+            'due' => [t($totals['balance'] > 0 ? 'invoices.balance' : 'invoices.settled'), format_money(max(0.0, $totals['balance']))],
+            'footer' => $invoice['reference'] . ' · ' . format_date($invoice['invoiced_on']),
+            'file' => strtolower($invoice['reference']) . '.pdf',
+            'title' => t('invoices.word') . ' ' . $invoice['reference'],
+            'signatures' => SalesDocuments::signatures([[t('sign.issued_by'), null], [t('sign.customer'), $r['customer_name']]])['signatures'],
+            'sign' => SalesDocuments::signatures([])['sign'],
+        ];
+    }
+
+    private function filters(Request $request): array
+    {
+        $payment = $request->string('payment');
+        $isDate = static fn (?string $d): bool => $d !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1;
+
+        return [
+            'payment' => in_array($payment, Reservation::PAYMENTS, true) ? $payment : null,
+            'customer_id' => $request->int('customer_id'),
+            'from' => $isDate($request->string('from')) ? $request->string('from') : null,
+            'to' => $isDate($request->string('to')) ? $request->string('to') : null,
+        ];
+    }
+}

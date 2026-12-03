@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Functional;
+
+use App\Core\App;
+use Tests\DatabaseTestCase;
+
+/** Parcours HTTP : connexion, droits par rôle, en-têtes de sécurité, écrans du socle. */
+final class HttpTest extends DatabaseTestCase
+{
+    public function testAnonymousIsRedirectedToLoginAndLoginOpensDashboard(): void
+    {
+        $this->createUser('admin', 'admin@test.local');
+        $session = $this->sessionFor(null);
+
+        $home = $this->http($session, 'GET', '/');
+        self::assertSame(302, $home->status);
+        self::assertStringEndsWith('/login', $home->headers['Location']);
+        self::assertSame(401, $this->http($session, 'GET', '/notifications', [], ['X-Requested-With' => 'XMLHttpRequest'])->status);
+
+        $page = $this->http($session, 'GET', '/login');
+        self::assertSame(200, $page->status);
+        self::assertStringContainsString('JEK', $page->body);
+        self::assertSame(App::CSP, $page->headers['Content-Security-Policy']);
+        self::assertDoesNotMatchRegularExpression('/<script(?![^>]*(src=|type="application\/json"))/', $page->body, 'Aucun script inline (CSP)');
+
+        $bad = $this->http($session, 'POST', '/login', ['email' => 'admin@test.local', 'password' => 'faux']);
+        self::assertSame(422, $bad->status);
+        self::assertSame(1, (int) $this->value("SELECT COUNT(*) FROM activity_log WHERE action = 'login_failed'"));
+
+        $ok = $this->http($session, 'POST', '/login', ['email' => 'Admin@Test.local', 'password' => self::PASSWORD]);
+        self::assertSame(302, $ok->status);
+        $dashboard = $this->http($session, 'GET', '/');
+        self::assertSame(200, $dashboard->status);
+        self::assertStringContainsString('data-drill=', $dashboard->body);
+        self::assertStringContainsString('chart-movements', $dashboard->body);
+        self::assertDoesNotMatchRegularExpression('/<script(?![^>]*(src=|type="application\/json"))/', $dashboard->body, 'Aucun script inline (CSP)');
+
+        self::assertSame(302, $this->http($session, 'POST', '/logout')->status);
+        self::assertSame(302, $this->http($session, 'GET', '/')->status);
+        self::assertSame(['login_failed', 'login', 'logout'], array_column($this->db->fetchAll('SELECT action FROM activity_log ORDER BY id'), 'action'));
+    }
+
+    public function testPostWithoutCsrfTokenIsRejected(): void
+    {
+        $session = $this->sessionFor($this->createUser('admin'));
+        $response = $this->http($session, 'POST', '/users', ['_csrf' => 'mauvais', 'email' => 'x@test.local']);
+        self::assertSame(419, $response->status);
+        self::assertSame(1, (int) $this->value('SELECT COUNT(*) FROM users'));
+    }
+
+    public function testAccountLocksAfterRepeatedFailures(): void
+    {
+        $id = $this->createUser('viewer', 'lock@test.local');
+        $session = $this->sessionFor(null);
+        for ($i = 0; $i < 6; $i++) {
+            $this->http($session, 'POST', '/login', ['email' => 'lock@test.local', 'password' => 'faux']);
+        }
+        self::assertNotNull($this->value('SELECT locked_until FROM users WHERE id = :id', ['id' => $id]));
+        $locked = $this->http($session, 'POST', '/login', ['email' => 'lock@test.local', 'password' => self::PASSWORD]);
+        self::assertSame(422, $locked->status);
+
+        // L'administrateur le voit dans la cloche ; le gestionnaire voit les échecs du jour ; la consultation ne voit rien.
+        $items = fn (string $role): array => array_column(
+            json_decode($this->http($this->sessionFor($this->createUser($role)), 'GET', '/notifications')->body, true)['items'],
+            'count',
+            'key'
+        );
+        self::assertSame(1, $items('admin')['users_locked']);
+        self::assertSame(['login_failed'], array_keys($items('manager')));
+        self::assertSame([], $items('viewer'));
+    }
+
+    public function testPermissionsByRole(): void
+    {
+        $matrix = [
+            'admin' => ['/' => 200, '/products' => 200, '/products/create' => 200, '/products/data?draw=1' => 200, '/movements' => 200, '/movements/create' => 200,
+                '/movements/data?draw=1' => 200, '/suppliers' => 200, '/suppliers/create' => 200, '/suppliers/data?draw=1' => 200, '/settings' => 200,
+                '/users' => 200, '/users/create' => 200, '/users/data?draw=1' => 200, '/activity' => 200, '/activity/data?draw=1' => 200, '/activity/summary' => 200, '/search?q=te' => 200],
+            'manager' => ['/' => 200, '/products' => 200, '/products/create' => 200, '/movements/create' => 200, '/suppliers' => 200, '/settings' => 403, '/users' => 403,
+                '/users/data?draw=1' => 403, '/activity' => 200, '/activity/data?draw=1' => 200, '/search?q=te' => 200],
+            'clerk' => ['/' => 200, '/products' => 200, '/products/create' => 403, '/movements' => 200, '/movements/create' => 200, '/suppliers' => 403, '/settings' => 403, '/activity' => 403],
+            'viewer' => ['/' => 200, '/products' => 200, '/products/data?draw=1' => 200, '/movements' => 200, '/movements/create' => 403, '/suppliers' => 403, '/users' => 403,
+                '/activity' => 403, '/activity/data?draw=1' => 403, '/notifications' => 200],
+        ];
+        foreach ($matrix as $role => $paths) {
+            $session = $this->sessionFor($this->createUser($role));
+            foreach ($paths as $path => $status) {
+                self::assertSame($status, $this->http($session, 'GET', $path)->status, "$role $path");
+            }
+        }
+        // Le menu ne propose que les pages autorisées.
+        $viewerHome = $this->http($this->sessionFor($this->createUser('viewer')), 'GET', '/')->body;
+        self::assertStringContainsString('/products"', $viewerHome);
+        self::assertStringNotContainsString('/users"', $viewerHome);
+        self::assertStringNotContainsString('/suppliers"', $viewerHome);
+        self::assertStringNotContainsString('/activity"', $viewerHome);
+        self::assertStringNotContainsString('/movements/create', $viewerHome, 'Pas de raccourci de saisie sans le droit');
+        self::assertSame(404, $this->http($this->sessionFor($this->createUser('admin')), 'GET', '/inconnu')->status);
+    }
+
+    public function testLocaleSwitchIsRememberedForTheAccount(): void
+    {
+        $id = $this->createUser('viewer');
+        $session = $this->sessionFor($id);
+        self::assertStringContainsString('Tableau de bord', $this->http($session, 'GET', '/')->body);
+        self::assertSame(302, $this->http($session, 'POST', '/locale', ['locale' => 'en', 'back' => '/'])->status);
+        self::assertStringContainsString('Dashboard', $this->http($session, 'GET', '/')->body);
+        self::assertSame('en', $this->value('SELECT locale FROM users WHERE id = :id', ['id' => $id]));
+    }
+}

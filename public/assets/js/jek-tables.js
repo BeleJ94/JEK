@@ -1,0 +1,659 @@
+/*
+ * Définitions des colonnes des tableaux DataTables (server-side).
+ * Chaque colonne : data (nom côté serveur, sert au tri — doit figurer dans SORTABLE du repository, sinon orderable: false),
+ * title, html(row) pour l'affichage, text(row) pour les exports Excel/PDF. Module pur, testable sous Node.
+ * Un nouveau module ajoute sa définition dans defs (et ses types Excel dans XL).
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory(require('./jek-core.js'));
+  } else {
+    root.JEKTables = factory(root.JEKCore);
+  }
+})(typeof self !== 'undefined' ? self : this, function (Core) {
+  'use strict';
+
+  var esc = Core.escapeHtml;
+
+  function definitions(t, locale, base) {
+    base = base || '';
+    var dateTime = function (v) { return Core.formatDate(v, locale, true); };
+    var date = function (v) { return v ? Core.formatDate(v, locale) : '—'; };
+    var money = function (v) { return Core.formatMoney(v, locale); };
+    var withUnit = function (v, r) { return qty(v, locale) + ' ' + r.unit; };
+    var signed = function (v, r) { var n = Number(v); return n === 0 ? '—' : (n < 0 ? '−' : '+') + qty(Math.abs(n), locale) + ' ' + r.unit; };
+    var skuCol = { data: 'sku', title: t('fields.sku'), className: 'nowrap', html: function (r) { return '<strong>' + esc(r.sku) + '</strong>'; }, text: function (r) { return r.sku; } };
+    var nameCol = { data: 'name', title: t('fields.name'), html: function (r) { return '<strong>' + esc(r.name) + '</strong>'; }, text: function (r) { return r.name; } };
+    var productCol = { data: 'name', title: t('fields.product_id'), html: function (r) {
+      return '<strong>' + esc(r.name) + '</strong><span class="cell-id__sub">' + esc(r.sku) + '</span>';
+    }, text: function (r) { return r.sku + ' — ' + r.name; } };
+    var categoryCol = { data: 'category_name', title: t('fields.category_id'), text: function (r) { return r.category_name || '—'; } };
+    var articleCol = { data: 'product_name', title: t('fields.product_id'), html: function (r) {
+      return '<strong>' + esc(r.product_name) + '</strong><span class="cell-id__sub">' + esc(r.sku) + '</span>';
+    }, text: function (r) { return r.sku + ' — ' + r.product_name; } };
+    var qtyCol = function (data, title, tone) {
+      return { data: data, title: title, className: 'dt-right nowrap', html: function (r) {
+        return Number(r[data]) === 0 ? '<span class="muted">—</span>' : '<strong class="qty' + (tone ? ' qty--' + tone : '') + '">' + esc(qty(r[data], locale)) + '</strong> <span class="muted">' + esc(r.unit) + '</span>';
+      }, text: function (r) { return withUnit(r[data], r); } };
+    };
+    /**
+     * Quantité réservée d'un article : au clic, la fenêtre de détail liste les réservations ouvertes (articles et clients).
+     * payment : 'paid' | 'unpaid' | null (toutes).
+     */
+    var reservedCol = function (data, title, payment) {
+      return { data: data, title: title, className: 'dt-right nowrap', html: function (r) {
+        if (!(Number(r[data]) > 0)) return '<span class="muted">—</span>';
+        var params = { product_id: r.id, status: 'open' };
+        if (payment) params.payment = payment;
+        var spec = {
+          table: 'reservation_lines', source: base + '/reservations/lines', title: title + ' — ' + r.name, params: params,
+          page: base + '/reservations?product_id=' + encodeURIComponent(r.id) + '&status=open' + (payment ? '&payment=' + payment : ''),
+          row: base + '/reservations/{id}', chips: []
+        };
+        return '<button type="button" class="link-btn cell-drill" title="' + esc(t('js.reserved_detail')) + '" data-drill="' + esc(JSON.stringify(spec)) + '">'
+          + esc(withUnit(r[data], r)) + '</button>';
+      }, text: function (r) { return withUnit(r[data], r); } };
+    };
+    var levelCol = { data: 'is_active', title: t('fields.state'), html: function (r) {
+      var level = stockLevel(r);
+      return Core.badge({ inactive: 'muted', out: 'danger', low: 'warning', ok: 'success' }[level], t('stock_level.' + level));
+    }, text: function (r) { return t('stock_level.' + stockLevel(r)); } };
+
+    var defs = {
+      users: {
+        order: [[0, 'asc']],
+        columns: [
+          { data: 'name', title: t('fields.name'), html: function (r) { return '<strong>' + esc(r.name) + '</strong>'; } },
+          { data: 'email', title: t('fields.email') },
+          { data: 'role', title: t('fields.role'), text: function (r) { return t('role.' + r.role); } },
+          { data: 'is_active', title: t('fields.state'), html: function (r) {
+            var state = userState(r);
+            return Core.badge({ active: 'success', inactive: 'muted', locked: 'danger' }[state], t('user_state.' + state));
+          }, text: function (r) { return t('user_state.' + userState(r)); } },
+          { data: 'last_login_at', title: t('js.last_login'), className: 'nowrap', text: function (r) { return dateTime(r.last_login_at); } }
+        ]
+      },
+
+      products: {
+        previewIcon: 'package',
+        previewSub: function (r) { return r.category_name || ''; },
+        order: [[1, 'asc']],
+        columns: [
+          { data: 'sku', title: t('fields.sku'), className: 'nowrap', html: function (r) { return '<strong>' + esc(r.sku) + '</strong>'; }, text: function (r) { return r.sku; } },
+          { data: 'name', title: t('fields.name'), html: function (r) {
+            return '<strong>' + esc(r.name) + '</strong>' + (r.barcode ? '<span class="cell-id__sub">' + esc(r.barcode) + '</span>' : '');
+          }, text: function (r) { return r.name; } },
+          { data: 'category_name', title: t('fields.category_id'), text: function (r) { return r.category_name || '—'; } },
+          { data: 'quantity', title: t('stock_state.good'), className: 'dt-right nowrap', html: function (r) {
+            return '<strong class="qty qty--' + stockLevel(r) + '">' + esc(qty(r.quantity, locale)) + '</strong> <span class="muted">' + esc(r.unit) + '</span>';
+          }, text: function (r) { return qty(r.quantity, locale) + ' ' + r.unit; } },
+          reservedCol('reserved_quantity', t('js.reserved'), null),
+          qtyCol('bad_quantity', t('stock_state.bad'), 'out'),
+          { data: 'alert_threshold', title: t('fields.alert_threshold'), className: 'dt-right nowrap', text: function (r) { return Number(r.alert_threshold) > 0 ? qty(r.alert_threshold, locale) : '—'; } },
+          { data: 'cost', title: t('fields.cost'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return Core.formatMoney(r.cost, locale); } },
+          { data: 'price', title: t('fields.price'), className: 'dt-right nowrap', text: function (r) { return r.price === null ? '—' : Core.formatMoney(r.price, locale); } },
+          { data: 'value', title: t('js.stock_value'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return Core.formatMoney(r.value, locale); } },
+          { data: 'is_active', title: t('fields.state'), html: function (r) {
+            var level = stockLevel(r);
+            return Core.badge({ inactive: 'muted', out: 'danger', low: 'warning', ok: 'success' }[level], t('stock_level.' + level));
+          }, text: function (r) { return t('stock_level.' + stockLevel(r)); } }
+        ]
+      },
+
+      movements: {
+        previewIcon: 'arrow-left-right',
+        previewSub: function (r) { return r.product_name + ' · ' + Core.formatDate(r.moved_on, locale); },
+        order: [[0, 'desc']],
+        columns: [
+          { data: 'reference', title: t('fields.reference'), className: 'nowrap', html: function (r) { return '<strong>' + esc(r.reference) + '</strong>'; }, text: function (r) { return r.reference; } },
+          { data: 'moved_on', title: t('js.date'), className: 'nowrap', text: function (r) { return Core.formatDate(r.moved_on, locale); } },
+          { data: 'type', title: t('fields.type'), className: 'nowrap', html: function (r) {
+            var sub = movementSub(r, t);
+            return Core.badge({ 'in': 'success', out: 'warning', transfer: 'info', adjust: 'neutral', downgrade: 'danger', restore: 'info' }[r.type], t('movement_type.' + r.type))
+              + (sub ? '<span class="cell-id__sub">' + esc(sub) + '</span>' : '');
+          }, text: function (r) { var sub = movementSub(r, t); return t('movement_type.' + r.type) + (sub ? ' · ' + sub : ''); } },
+          { data: 'product_name', title: t('fields.product_id'), html: function (r) {
+            return '<strong>' + esc(r.product_name) + '</strong><span class="cell-id__sub">' + esc(r.sku) + '</span>';
+          }, text: function (r) { return r.sku + ' — ' + r.product_name; } },
+          { data: 'warehouse_name', title: t('fields.warehouse_id'), html: function (r) {
+            return esc(r.warehouse_name) + (r.to_warehouse_name ? ' <span class="muted">→</span> ' + esc(r.to_warehouse_name) : '');
+          }, text: function (r) { return r.warehouse_name + (r.to_warehouse_name ? ' → ' + r.to_warehouse_name : ''); } },
+          { data: 'quantity', title: t('fields.quantity'), className: 'dt-right nowrap', html: function (r) {
+            return '<strong class="qty qty--' + movementTone(r) + '">' + esc(signedQty(r, locale)) + '</strong> <span class="muted">' + esc(r.unit) + '</span>';
+          }, text: function (r) { return signedQty(r, locale) + ' ' + r.unit; } },
+          { data: 'balance_after', title: t('js.balance_after'), className: 'dt-right nowrap', html: function (r) {
+            return esc(qty(r.balance_after, locale) + ' ' + r.unit) + (r.state === 'bad' ? '<span class="cell-id__sub">' + esc(t('stock_state.bad')) + '</span>' : '');
+          }, text: function (r) { return qty(r.balance_after, locale) + ' ' + r.unit + (r.state === 'bad' ? ' (' + t('stock_state.bad') + ')' : ''); } },
+          { data: 'unit_cost', title: t('fields.unit_cost'), perm: 'costs', orderable: false, className: 'dt-right nowrap', text: function (r) { return r.unit_cost === null ? '—' : Core.formatMoney(r.unit_cost, locale); } },
+          { data: 'document', title: t('js.document'), orderable: false, text: function (r) { return [r.voucher_reference, r.document, r.supplier_name].filter(Boolean).join(' · '); } },
+          { data: 'user_name', title: t('js.user'), text: function (r) { return r.user_name || '—'; } }
+        ]
+      },
+
+      vouchers: {
+        previewIcon: 'file-stack',
+        previewSub: function (r) { return t('voucher_type.' + r.type) + ' · ' + Core.formatDate(r.moved_on, locale); },
+        order: [[1, 'desc']],
+        columns: [
+          { data: 'reference', title: t('fields.reference'), className: 'nowrap', html: function (r) { return '<strong>' + esc(r.reference) + '</strong>'; }, text: function (r) { return r.reference; } },
+          { data: 'moved_on', title: t('js.date'), className: 'nowrap', text: function (r) { return Core.formatDate(r.moved_on, locale); } },
+          { data: 'type', title: t('fields.type'), className: 'nowrap', html: function (r) {
+            var sub = movementSub(r, t);
+            return Core.badge({ 'in': 'success', out: 'warning', transfer: 'info', adjust: 'neutral', downgrade: 'danger', restore: 'info' }[r.type], t('voucher_type.' + r.type))
+              + (sub ? '<span class="cell-id__sub">' + esc(sub) + '</span>' : '');
+          }, text: function (r) { var sub = movementSub(r, t); return t('voucher_type.' + r.type) + (sub ? ' · ' + sub : ''); } },
+          { data: 'warehouse_name', title: t('fields.warehouse_id'), html: function (r) {
+            return esc(r.warehouse_name) + (r.to_warehouse_name ? ' <span class="muted">→</span> ' + esc(r.to_warehouse_name) : '');
+          }, text: function (r) { return r.warehouse_name + (r.to_warehouse_name ? ' → ' + r.to_warehouse_name : ''); } },
+          { data: 'items', title: t('js.delivery_items'), html: function (r) {
+            return '<strong>' + esc(r.items) + '</strong><span class="cell-id__sub cell-clip">' + esc(r.articles || '') + '</span>';
+          }, text: function (r) { return r.articles || ''; } },
+          { data: 'document', title: t('js.document'), text: function (r) { return [r.document, r.supplier_name].filter(Boolean).join(' · ') || '—'; } },
+          { data: 'user_name', title: t('js.user'), text: function (r) { return r.user_name || '—'; } },
+          { data: 'signed_at', title: t('js.voucher_proof'), html: function (r) {
+            return Core.badge(r.signed_at ? 'success' : 'warning', t('voucher_state.' + (r.signed_at ? 'signed' : 'unsigned')));
+          }, text: function (r) { return t('voucher_state.' + (r.signed_at ? 'signed' : 'unsigned')); } }
+        ]
+      },
+
+      suppliers: {
+        order: [[0, 'asc']],
+        columns: [
+          { data: 'name', title: t('fields.name'), html: function (r) {
+            return '<strong>' + esc(r.name) + '</strong>' + (r.email ? '<span class="cell-id__sub">' + esc(r.email) + '</span>' : '');
+          }, text: function (r) { return r.name; } },
+          { data: 'contact', title: t('fields.contact'), text: function (r) { return r.contact || '—'; } },
+          { data: 'phone', title: t('fields.phone'), className: 'nowrap', text: function (r) { return r.phone || '—'; } },
+          { data: 'entries', title: t('js.supplier_entries'), className: 'dt-right' },
+          { data: 'last_entry', title: t('js.supplier_last_entry'), className: 'nowrap', text: function (r) { return r.last_entry ? Core.formatDate(r.last_entry, locale) : '—'; } },
+          { data: 'is_active', title: t('fields.state'), html: function (r) {
+            return Core.badge(Number(r.is_active) ? 'success' : 'muted', t('user_state.' + (Number(r.is_active) ? 'active' : 'inactive')));
+          }, text: function (r) { return t('user_state.' + (Number(r.is_active) ? 'active' : 'inactive')); } }
+        ]
+      },
+
+      customers: {
+        order: [[0, 'asc']],
+        columns: [
+          { data: 'name', title: t('fields.name'), html: function (r) {
+            return '<strong>' + esc(r.name) + '</strong>' + (r.email ? '<span class="cell-id__sub">' + esc(r.email) + '</span>' : '');
+          }, text: function (r) { return r.name; } },
+          { data: 'contact', title: t('fields.contact'), text: function (r) { return r.contact || '—'; } },
+          { data: 'phone', title: t('fields.phone'), className: 'nowrap', text: function (r) { return r.phone || '—'; } },
+          { data: 'open_reservations', title: t('js.open_reservations'), className: 'dt-right' },
+          { data: 'balance', title: t('js.invoice_balance'), className: 'dt-right nowrap', html: function (r) {
+            return Number(r.balance) > 0 ? '<strong>' + esc(money(r.balance)) + '</strong>' : '<span class="muted">—</span>';
+          }, text: function (r) { return money(r.balance); } },
+          { data: 'last_reservation', title: t('js.last_reservation'), className: 'nowrap', text: function (r) { return date(r.last_reservation); } },
+          { data: 'is_active', title: t('fields.state'), html: function (r) {
+            return Core.badge(Number(r.is_active) ? 'success' : 'muted', t('user_state.' + (Number(r.is_active) ? 'active' : 'inactive')));
+          }, text: function (r) { return t('user_state.' + (Number(r.is_active) ? 'active' : 'inactive')); } }
+        ]
+      },
+
+      // Répertoire : une ligne par réservation.
+      reservations: {
+        previewIcon: 'bookmark-check',
+        previewSub: function (r) { return r.customer_name + ' · ' + Core.formatDate(r.reserved_on, locale); },
+        order: [[0, 'desc']],
+        columns: [
+          { data: 'reference', title: t('fields.reference'), className: 'nowrap', html: function (r) {
+            return '<strong>' + esc(r.reference) + '</strong>' + (r.invoice_reference ? '<span class="cell-id__sub">' + esc(r.invoice_reference) + '</span>' : '');
+          }, text: function (r) { return r.reference; } },
+          { data: 'reserved_on', title: t('js.date'), className: 'nowrap', text: function (r) { return date(r.reserved_on); } },
+          { data: 'customer_name', title: t('fields.customer_id'), html: function (r) {
+            return '<strong>' + esc(r.customer_name) + '</strong>' + (r.customer_phone ? '<span class="cell-id__sub">' + esc(r.customer_phone) + '</span>' : '');
+          }, text: function (r) { return r.customer_name; } },
+          { data: 'items', title: t('fields.lines'), html: function (r) {
+            return '<span class="cell-clip" title="' + esc(r.articles || '') + '">' + Core.badge('muted', String(r.items)) + ' ' + esc(r.articles || '') + '</span>';
+          }, text: function (r) { return r.articles || ''; } },
+          { data: 'warehouse_name', title: t('fields.warehouse_id') },
+          { data: 'total', title: t('js.invoice_total'), className: 'dt-right nowrap', text: function (r) { return money(r.total); } },
+          { data: 'paid_amount', title: t('js.invoice_paid'), className: 'dt-right nowrap', html: function (r) {
+            return Number(r.paid_amount) > 0 ? esc(money(r.paid_amount)) : '<span class="muted">—</span>';
+          }, text: function (r) { return money(r.paid_amount); } },
+          { data: 'balance', title: t('js.invoice_balance'), className: 'dt-right nowrap', html: function (r) {
+            return r.status !== 'cancelled' && Number(r.balance) > 0 ? '<strong>' + esc(money(r.balance)) + '</strong>' : '<span class="muted">—</span>';
+          }, text: function (r) { return money(r.balance); } },
+          { data: 'delivered_pct', title: t('js.delivery'), className: 'nowrap', html: function (r) {
+            var pct = Number(r.delivered_pct || 0);
+            if (r.status === 'cancelled' || pct <= 0) return '<span class="muted">—</span>';
+            return Core.badge(pct >= 100 ? 'info' : 'warning', pct >= 100 ? t('js.delivery_done') : pct + ' %');
+          }, text: function (r) { return Number(r.delivered_pct || 0) + ' %'; } },
+          { data: 'status', title: t('fields.state'), html: function (r) {
+            var state = reservationState(r);
+            return Core.badge({ unpaid: 'warning', paid: 'success', delivered: 'info', delivered_unpaid: 'warning', cancelled: 'muted' }[state], t('reservation_state.' + state));
+          }, text: function (r) { return t('reservation_state.' + reservationState(r)); } }
+        ]
+      },
+
+      // Détail par article réservé (fenêtre ouverte depuis les rapports).
+      reservation_lines: {
+        previewIcon: 'bookmark-check',
+        previewSub: function (r) { return r.customer_name + ' · ' + Core.formatDate(r.reserved_on, locale); },
+        order: [[0, 'desc']],
+        columns: [
+          { data: 'reference', title: t('fields.reference'), className: 'nowrap', html: function (r) { return '<strong>' + esc(r.reference) + '</strong>'; }, text: function (r) { return r.reference; } },
+          { data: 'reserved_on', title: t('js.date'), className: 'nowrap', text: function (r) { return date(r.reserved_on); } },
+          { data: 'customer_name', title: t('fields.customer_id'), html: function (r) {
+            return '<strong>' + esc(r.customer_name) + '</strong>' + (r.customer_phone ? '<span class="cell-id__sub">' + esc(r.customer_phone) + '</span>' : '');
+          }, text: function (r) { return r.customer_name; } },
+          articleCol,
+          { data: 'warehouse_name', title: t('fields.warehouse_id') },
+          qtyCol('quantity', t('fields.quantity')),
+          { data: 'amount', title: t('js.amount'), className: 'dt-right nowrap', text: function (r) { return money(r.amount); } },
+          { data: 'status', title: t('fields.state'), html: function (r) {
+            var state = reservationState(r);
+            return Core.badge({ unpaid: 'warning', paid: 'success', delivered: 'info', delivered_unpaid: 'warning', cancelled: 'muted' }[state], t('reservation_state.' + state));
+          }, text: function (r) { return t('reservation_state.' + reservationState(r)); } }
+        ]
+      },
+
+      deliveries: {
+        previewIcon: 'truck',
+        previewSub: function (r) { return r.customer_name + ' · ' + Core.formatDate(r.delivered_on, locale); },
+        order: [[0, 'desc']],
+        columns: [
+          { data: 'reference', title: t('fields.reference'), className: 'nowrap', html: function (r) { return '<strong>' + esc(r.reference) + '</strong>'; }, text: function (r) { return r.reference; } },
+          { data: 'delivered_on', title: t('fields.delivered_on'), className: 'nowrap', text: function (r) { return date(r.delivered_on); } },
+          { data: 'customer_name', title: t('fields.customer_id'), html: function (r) {
+            return '<strong>' + esc(r.customer_name) + '</strong>' + (r.customer_phone ? '<span class="cell-id__sub">' + esc(r.customer_phone) + '</span>' : '');
+          }, text: function (r) { return r.customer_name; } },
+          { data: 'reservation_reference', title: t('entity.reservation'), className: 'nowrap' },
+          { data: 'items', title: t('js.delivery_items'), html: function (r) {
+            return '<strong>' + esc(r.items) + '</strong><span class="cell-id__sub cell-clip">' + esc(r.articles || '') + '</span>';
+          }, text: function (r) { return r.articles || ''; } },
+          { data: 'received_by', title: t('fields.received_by'), text: function (r) { return r.received_by || '—'; } },
+          { data: 'signed_at', title: t('js.delivery_signed'), html: function (r) {
+            return Core.badge(r.signed_at ? 'success' : 'warning', t('delivery_state.' + (r.signed_at ? 'signed' : 'unsigned')));
+          }, text: function (r) { return t('delivery_state.' + (r.signed_at ? 'signed' : 'unsigned')); } }
+        ]
+      },
+
+      invoices: {
+        previewIcon: 'receipt-text',
+        previewSub: function (r) { return r.customer_name + ' · ' + Core.formatDate(r.invoiced_on, locale); },
+        order: [[0, 'desc']],
+        columns: [
+          { data: 'reference', title: t('fields.reference'), className: 'nowrap', html: function (r) { return '<strong>' + esc(r.reference) + '</strong>'; }, text: function (r) { return r.reference; } },
+          { data: 'invoiced_on', title: t('js.invoice_date'), className: 'nowrap', text: function (r) { return date(r.invoiced_on); } },
+          { data: 'customer_name', title: t('fields.customer_id'), html: function (r) {
+            return '<strong>' + esc(r.customer_name) + '</strong>' + (r.customer_phone ? '<span class="cell-id__sub">' + esc(r.customer_phone) + '</span>' : '');
+          }, text: function (r) { return r.customer_name; } },
+          { data: 'reservation_reference', title: t('entity.reservation'), className: 'nowrap' },
+          { data: 'total', title: t('js.invoice_total'), className: 'dt-right nowrap', text: function (r) { return money(r.total); } },
+          { data: 'paid_amount', title: t('js.invoice_paid'), className: 'dt-right nowrap', text: function (r) { return money(r.paid_amount); } },
+          { data: 'balance', title: t('js.invoice_balance'), className: 'dt-right nowrap', html: function (r) {
+            return Number(r.balance) > 0 ? '<strong>' + esc(money(r.balance)) + '</strong>' : '<span class="muted">—</span>';
+          }, text: function (r) { return money(r.balance); } },
+          { data: 'due_on', title: t('js.invoice_due'), className: 'nowrap', text: function (r) { return date(r.due_on); } },
+          { data: 'paid_on', title: t('fields.state'), html: function (r) {
+            var state = invoiceState(r);
+            return Core.badge({ paid: 'success', partial: 'warning', due: 'info', late: 'danger', cancelled: 'muted' }[state], t('invoice_state.' + state));
+          }, text: function (r) { return t('invoice_state.' + invoiceState(r)); } }
+        ]
+      },
+
+      // ---- Rapports
+      report_good: {
+        order: [[1, 'asc']],
+        columns: [
+          skuCol, nameCol, categoryCol,
+          { data: 'quantity', title: t('stock_state.good'), className: 'dt-right nowrap', html: function (r) {
+            return '<strong class="qty qty--' + stockLevel(r) + '">' + esc(qty(r.quantity, locale)) + '</strong> <span class="muted">' + esc(r.unit) + '</span>';
+          }, text: function (r) { return withUnit(r.quantity, r); } },
+          reservedCol('reserved_quantity', t('js.reserved'), null),
+          qtyCol('available', t('js.available')),
+          { data: 'alert_threshold', title: t('fields.alert_threshold'), className: 'dt-right nowrap', text: function (r) { return Number(r.alert_threshold) > 0 ? qty(r.alert_threshold, locale) : '—'; } },
+          { data: 'cost', title: t('fields.cost'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return money(r.cost); } },
+          { data: 'value', title: t('js.stock_value'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return money(r.value); } },
+          levelCol
+        ]
+      },
+
+      report_bad: {
+        order: [[3, 'desc']],
+        columns: [
+          skuCol, nameCol, categoryCol,
+          qtyCol('bad_quantity', t('stock_state.bad'), 'out'),
+          qtyCol('quantity', t('stock_state.good')),
+          { data: 'cost', title: t('fields.cost'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return money(r.cost); } },
+          { data: 'bad_value', title: t('js.bad_value'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return money(r.bad_value); } }
+        ]
+      },
+
+      // Tableau de bord : les deux mêmes rapports, en version courte (l'essentiel en quelques colonnes).
+      dash_good: {
+        order: [[0, 'asc']],
+        columns: [
+          productCol,
+          { data: 'quantity', title: t('stock_state.good'), className: 'dt-right nowrap', html: function (r) {
+            return '<strong class="qty qty--' + stockLevel(r) + '">' + esc(qty(r.quantity, locale)) + '</strong> <span class="muted">' + esc(r.unit) + '</span>';
+          }, text: function (r) { return withUnit(r.quantity, r); } },
+          reservedCol('reserved_quantity', t('js.reserved'), null),
+          qtyCol('available', t('js.available')),
+          levelCol
+        ]
+      },
+
+      dash_bad: {
+        order: [[1, 'desc']],
+        columns: [
+          productCol,
+          qtyCol('bad_quantity', t('stock_state.bad'), 'out'),
+          qtyCol('quantity', t('stock_state.good')),
+          { data: 'bad_value', title: t('js.bad_value'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return money(r.bad_value); } }
+        ]
+      },
+
+      report_supply: {
+        order: [[5, 'desc']],
+        columns: [
+          { data: 'supplier_name', title: t('fields.supplier_id'), html: function (r) {
+            return r.supplier_name ? '<strong>' + esc(r.supplier_name) + '</strong>' : '<span class="muted">' + esc(t('js.no_supplier')) + '</span>';
+          }, text: function (r) { return r.supplier_name || t('js.no_supplier'); } },
+          articleCol,
+          { data: 'entries', title: t('js.supplier_entries'), className: 'dt-right' },
+          qtyCol('quantity', t('fields.quantity')),
+          qtyCol('bad_quantity', t('js.of_which_bad'), 'out'),
+          { data: 'amount', title: t('js.amount'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return money(r.amount); } },
+          { data: 'last_entry', title: t('js.supplier_last_entry'), className: 'nowrap', text: function (r) { return date(r.last_entry); } }
+        ]
+      },
+
+      report_movements: {
+        order: [[1, 'asc']],
+        columns: [
+          skuCol, nameCol, categoryCol,
+          qtyCol('opening', t('js.opening')),
+          qtyCol('qty_in', t('js.series_in'), 'in'),
+          qtyCol('qty_out', t('js.series_out'), 'out'),
+          { data: 'transfers', title: t('js.transfers_net'), className: 'dt-right nowrap', text: function (r) { return signed(r.transfers, r); } },
+          { data: 'adjusted', title: t('js.adjusted'), className: 'dt-right nowrap', text: function (r) { return signed(r.adjusted, r); } },
+          { data: 'downgraded', title: t('js.downgraded'), className: 'dt-right nowrap', text: function (r) { return Number(r.downgraded) === 0 ? '—' : withUnit(r.downgraded, r); } },
+          { data: 'closing', title: t('js.closing'), className: 'dt-right nowrap', html: function (r) {
+            return '<strong>' + esc(qty(r.closing, locale)) + '</strong> <span class="muted">' + esc(r.unit) + '</span>';
+          }, text: function (r) { return withUnit(r.closing, r); } }
+        ]
+      },
+
+      report_reservations: {
+        order: [[1, 'asc']],
+        columns: [
+          skuCol, nameCol, categoryCol,
+          qtyCol('quantity', t('stock_state.good')),
+          reservedCol('reserved_unpaid', t('reservation_state.unpaid'), 'unpaid'),
+          reservedCol('reserved_paid', t('reservation_state.paid'), 'paid'),
+          qtyCol('available', t('js.available'), 'in'),
+          { data: 'reserved_amount', title: t('js.reserved_amount'), className: 'dt-right nowrap', text: function (r) { return Number(r.reserved_amount) > 0 ? money(r.reserved_amount) : '—'; } }
+        ]
+      },
+
+      activity: {
+        order: [[0, 'desc']],
+        columns: [
+          { data: 'created_at', title: t('js.date'), className: 'nowrap', text: function (r) { return dateTime(r.created_at); } },
+          { data: 'user_name', title: t('js.user'), html: function (r) {
+            return '<strong>' + esc(actorName(r, t)) + '</strong>';
+          }, text: function (r) { return actorName(r, t); } },
+          { data: 'entity_type', title: t('fields.entity_type'), text: function (r) { return t('entity.' + r.entity_type) + (r.entity_id ? ' #' + r.entity_id : ''); } },
+          { data: 'action', title: t('js.action'), html: function (r) {
+            return '<span class="badge badge--plain log-action log-action--' + actionTone(r.action) + '">' + esc(t('action.' + r.action)) + '</span>';
+          }, text: function (r) { return t('action.' + r.action); } },
+          { data: 'summary', title: t('js.summary'), orderable: false, html: function (r) {
+            return esc(r.summary) + diffHtml(activityDiff(r, t));
+          }, text: function (r) { return (r.summary || '') + diffText(activityDiff(r, t)); } }
+        ]
+      }
+    };
+
+    // Types Excel : les exports écrivent de vrais nombres / dates (tri, filtres, sommes) avec un format adapté.
+    // type : date | datetime | int | dec | qty | money ; unit : suffixe affiché ; blankZero : cellule vide si 0.
+    var XL = {
+      users: { last_login_at: { type: 'datetime' } },
+      products: { quantity: { type: 'qty' }, reserved_quantity: { type: 'qty' }, bad_quantity: { type: 'qty' }, alert_threshold: { type: 'qty' }, cost: { type: 'money' }, price: { type: 'money' }, value: { type: 'money' } },
+      customers: { open_reservations: { type: 'int' }, last_reservation: { type: 'date' }, balance: { type: 'money' } },
+      reservations: { reserved_on: { type: 'date' }, total: { type: 'money' }, paid_amount: { type: 'money' }, balance: { type: 'money' } },
+      reservation_lines: { reserved_on: { type: 'date' }, quantity: { type: 'qty' }, amount: { type: 'money' } },
+      deliveries: { delivered_on: { type: 'date' } },
+      invoices: { invoiced_on: { type: 'date' }, total: { type: 'money' }, paid_amount: { type: 'money' }, balance: { type: 'money' }, due_on: { type: 'date' } },
+      dash_good: { quantity: { type: 'qty' }, reserved_quantity: { type: 'qty' }, available: { type: 'qty' } },
+      dash_bad: { bad_quantity: { type: 'qty' }, quantity: { type: 'qty' }, bad_value: { type: 'money' } },
+      report_good: { quantity: { type: 'qty' }, reserved_quantity: { type: 'qty' }, available: { type: 'qty' }, alert_threshold: { type: 'qty' }, cost: { type: 'money' }, value: { type: 'money' } },
+      report_bad: { bad_quantity: { type: 'qty' }, quantity: { type: 'qty' }, cost: { type: 'money' }, bad_value: { type: 'money' } },
+      report_supply: { entries: { type: 'int' }, quantity: { type: 'qty' }, bad_quantity: { type: 'qty' }, amount: { type: 'money' }, last_entry: { type: 'date' } },
+      report_movements: { opening: { type: 'qty' }, qty_in: { type: 'qty' }, qty_out: { type: 'qty' }, transfers: { type: 'qty' }, adjusted: { type: 'qty' }, downgraded: { type: 'qty' }, closing: { type: 'qty' } },
+      report_reservations: { quantity: { type: 'qty' }, reserved_unpaid: { type: 'qty' }, reserved_paid: { type: 'qty' }, available: { type: 'qty' }, reserved_amount: { type: 'money' } },
+      vouchers: { moved_on: { type: 'date' }, items: { type: 'int' } },
+      movements: { moved_on: { type: 'date' }, balance_after: { type: 'qty' }, unit_cost: { type: 'money' } },
+      suppliers: { entries: { type: 'int' }, last_entry: { type: 'date' } },
+      activity: { created_at: { type: 'datetime' } }
+    };
+    // Tableau de bord : réservations en cours, en version courte (client, articles, total, reste à payer, date, état).
+    defs.dash_reservations = {
+      order: [[4, 'desc']],
+      columns: [2, 3, 5, 7, 1, 9].map(function (i) { return defs.reservations.columns[i]; })
+    };
+
+    Object.keys(XL).forEach(function (name) {
+      defs[name].columns.forEach(function (col) {
+        if (XL[name][col.data]) col.xl = XL[name][col.data];
+      });
+    });
+    return defs;
+  }
+
+  /** Quantité sans décimales inutiles (3 → « 3 », 2,5 → « 2,5 », jusqu'à trois décimales). */
+  function qty(value, locale) {
+    var n = Number(value);
+    if (!isFinite(n)) return '';
+    var d = Math.round(n) === n ? 0 : (Math.round(n * 10) === n * 10 ? 1 : (Math.round(n * 100) === n * 100 ? 2 : 3));
+    return Core.formatNumber(n, locale, d);
+  }
+
+  /** État du stock d'un article : désactivé > rupture > stock bas (au seuil d'alerte ou en dessous) > en stock. */
+  function stockLevel(row) {
+    if (!Number(row.is_active)) return 'inactive';
+    var q = Number(row.quantity);
+    if (q <= 0) return 'out';
+    return q <= Number(row.alert_threshold) ? 'low' : 'ok';
+  }
+
+  /** Sens d'un mouvement pour le dépôt d'origine : entrée (+), sortie (−), transfert (⇄), écart d'inventaire signé. */
+  function movementTone(row) {
+    if (row.type === 'in' || row.type === 'restore') return 'in';
+    if (row.type === 'out' || row.type === 'downgrade') return 'out';
+    if (row.type === 'transfer') return 'move';
+    return Number(row.quantity) < 0 ? 'out' : 'in';
+  }
+
+  /** Ligne sous le type d'un mouvement : son motif, et « mauvais état » quand il touche ce stock sans être un changement d'état. */
+  function movementSub(row, t) {
+    var swap = row.type === 'downgrade' || row.type === 'restore';
+    return [
+      row.type === 'in' || row.type === 'out' || swap ? t('movement_reason.' + row.reason) : '',
+      row.state === 'bad' && !swap ? t('stock_state.bad') : ''
+    ].filter(Boolean).join(' · ');
+  }
+
+  /** État affiché d'une réservation : annulée > livrée (payée ou non) > réservée (payée ou non). */
+  function reservationState(row) {
+    if (row.status === 'cancelled') return 'cancelled';
+    if (row.status === 'delivered') return row.paid_on ? 'delivered' : 'delivered_unpaid';
+    return row.paid_on ? 'paid' : 'unpaid';
+  }
+
+  /** État affiché d'une facture : soldée > échéance dépassée > payée en partie > à payer. */
+  function invoiceState(row) {
+    if (row.status === 'cancelled') return 'cancelled';
+    if (Number(row.balance) <= 0) return 'paid';
+    var d = new Date();
+    var today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    if (row.due_on && row.due_on < today) return 'late';
+    return Number(row.paid_amount) > 0 ? 'partial' : 'due';
+  }
+
+  function signedQty(row, locale) {
+    var n = Number(row.quantity);
+    if (row.type === 'transfer') return '⇄ ' + qty(n, locale);
+    // Changement d'état, vu du bon état : un déclassement le diminue, une remise en état l'augmente.
+    if (row.type === 'downgrade') return '↘ ' + qty(n, locale);
+    if (row.type === 'restore') return '↗ ' + qty(n, locale);
+    if (row.type === 'out') return '−' + qty(n, locale);
+    return (n < 0 ? '−' : '+') + qty(Math.abs(n), locale);
+  }
+
+  /** État d'un compte : verrouillé (échecs de connexion) > inactif > actif. */
+  function userState(row) {
+    if (Number(row.is_locked)) return 'locked';
+    return Number(row.is_active) ? 'active' : 'inactive';
+  }
+
+  /** Date / date-heure SQL → Date UTC (Excel l'affiche telle quelle, sans décalage de fuseau). */
+  function sqlDate(v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(String(v || ''));
+    return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0))) : null;
+  }
+
+  function unitFormat(base, unit) {
+    return unit ? base + '" ' + String(unit).replace(/"/g, '') + '"' : base;
+  }
+
+  /**
+   * Valeur native d'une cellule pour Excel : { v: nombre | Date | null, fmt: code de format } ;
+   * null si la colonne est textuelle (l'export utilise alors le texte affiché).
+   */
+  function cellValue(column, row, locale) {
+    var xl = column.xl;
+    if (!xl) return null;
+    var raw = row[column.data];
+    if (xl.type === 'date' || xl.type === 'datetime') {
+      var d = sqlDate(raw);
+      var dfmt = locale === 'en' ? 'yyyy-mm-dd' : 'dd/mm/yyyy';
+      return { v: d, fmt: xl.type === 'datetime' ? dfmt + ' hh:mm' : dfmt };
+    }
+    if (raw === null || raw === undefined || raw === '' || !isFinite(Number(raw))) return { v: null, fmt: null };
+    var n = Number(raw);
+    if (xl.blankZero && n === 0) return { v: null, fmt: null };
+    switch (xl.type) {
+      case 'money': return { v: n, fmt: '#,##0.00" ' + Core.currency().replace(/"/g, '') + '"' };
+      case 'qty': return { v: n, fmt: unitFormat(Math.round(n) === n ? '#,##0' : '#,##0.00', row.unit) };
+      case 'dec': return { v: n, fmt: unitFormat('#,##0.0', xl.unit) };
+      default: return { v: n, fmt: unitFormat('#,##0', xl.unit) };
+    }
+  }
+
+  function parseJson(value) {
+    if (!value) return null;
+    try { return JSON.parse(value); } catch (e) { return null; }
+  }
+
+  function scalar(v) {
+    if (v === null || v === undefined || v === '') return '∅';
+    return typeof v === 'object' ? JSON.stringify(v) : String(v);
+  }
+
+  /** Auteur d'une entrée : compte, tâche planifiée (« system ») ou identifiant saisi sans session. */
+  function actorName(row, t) {
+    if (!row.user_name) return t('js.log_anonymous');
+    return row.user_name === 'system' && !row.user_id ? t('js.log_system') : String(row.user_name);
+  }
+
+  /** Famille d'une action, pour la couleur de sa pastille. */
+  function actionTone(action) {
+    if (action === 'create') return 'add';
+    if (action === 'archive' || action === 'delete') return 'remove';
+    if (action === 'login_failed') return 'alert';
+    if (action === 'login' || action === 'logout') return 'session';
+    return 'change';
+  }
+
+  // Champs dont la valeur est un code traduit : champ => groupe du catalogue
+  // (ou { type d'élément: groupe } si le même champ change de sens selon l'élément).
+  var VALUE_GROUPS = {
+    role: 'role',
+    type: { stock_movement: 'movement_type' },
+    state: { stock_movement: 'stock_state' },
+    reason: { stock_movement: 'movement_reason' }
+  };
+
+  function fieldLabel(key, t) {
+    var label = t('fields.' + key);
+    return label === 'fields.' + key ? key : label;
+  }
+
+  function valueLabel(key, value, entityType, t) {
+    var group = VALUE_GROUPS[key];
+    if (group && typeof group === 'object') group = group[entityType];
+    if (!group || value === null || value === undefined || value === '' || typeof value === 'object') return scalar(value);
+    var label = t(group + '.' + value);
+    return label === group + '.' + value ? scalar(value) : label;
+  }
+
+  /**
+   * Détail lisible d'une entrée du journal : libellés de champs et valeurs traduits.
+   * Modification → { label, before, after } ; création / événement (un seul côté) → { label, value }.
+   */
+  function activityDiff(row, t) {
+    var before = parseJson(row.before_data);
+    var after = parseJson(row.after_data);
+    var type = row.entity_type;
+    if (before && after) {
+      return Object.keys(after).map(function (key) {
+        return { label: fieldLabel(key, t), before: valueLabel(key, before[key], type, t), after: valueLabel(key, after[key], type, t) };
+      });
+    }
+    var only = after || before;
+    if (!only || typeof only !== 'object') return [];
+    return Object.keys(only).filter(function (key) {
+      return only[key] !== null && only[key] !== '';
+    }).map(function (key) {
+      return { label: fieldLabel(key, t), value: valueLabel(key, only[key], type, t) };
+    });
+  }
+
+  function changes(entries) {
+    return entries.filter(function (e) { return e.before !== undefined; });
+  }
+
+  function diffHtml(entries) {
+    entries = changes(entries);
+    if (!entries.length) return '';
+    return '<div class="diff">' + entries.map(function (e) {
+      return '<div>' + esc(e.label) + ' : <del>' + esc(e.before) + '</del> → <ins>' + esc(e.after) + '</ins></div>';
+    }).join('') + '</div>';
+  }
+
+  function diffText(entries) {
+    entries = changes(entries);
+    return entries.length ? ' [' + entries.map(function (e) { return e.label + ': ' + e.before + ' → ' + e.after; }).join('; ') + ']' : '';
+  }
+
+  /** Valeur texte d'une cellule (exports), à partir de la définition de colonne. */
+  function cellText(column, row) {
+    if (typeof column.text === 'function') return column.text(row);
+    var v = row[column.data];
+    return v === null || v === undefined ? '' : String(v);
+  }
+
+  /** Valeur HTML d'une cellule (affichage), toujours échappée. */
+  function cellHtml(column, row) {
+    if (typeof column.html === 'function') return column.html(row);
+    return esc(cellText(column, row));
+  }
+
+  return {
+    cellValue: cellValue,
+    definitions: definitions,
+    activityDiff: activityDiff,
+    actorName: actorName,
+    actionTone: actionTone,
+    userState: userState,
+    stockLevel: stockLevel,
+    reservationState: reservationState,
+    qty: qty,
+    signedQty: signedQty,
+    cellText: cellText,
+    cellHtml: cellHtml
+  };
+});

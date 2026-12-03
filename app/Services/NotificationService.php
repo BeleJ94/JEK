@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Repositories\ActivityLogRepository;
+use App\Repositories\ProductRepository;
+use App\Repositories\UserRepository;
+use App\Security\CurrentUser;
+
+/**
+ * Points d'attention de la cloche et pastilles du menu. Chaque point :
+ * key (stable, sert aux pastilles data-nav-badge et au suivi « nouveau »), count, level (bad | warn | info),
+ * icon (Lucide), label, puis drill (fenêtre de détail) ou link (page).
+ * Un point n'est émis que si l'utilisateur a le droit d'ouvrir son détail.
+ */
+final class NotificationService
+{
+    public function __construct(
+        private readonly UserRepository $users,
+        private readonly ActivityLogRepository $activity,
+        private readonly ProductRepository $products,
+    ) {
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function items(CurrentUser $user): array
+    {
+        $items = [];
+        if ($user->can('stock.view')) {
+            $counts = $this->products->counts();
+            $drill = static fn (string $level, string $title): array => [
+                'table' => 'products', 'source' => url('/products/data'), 'title' => $title, 'params' => ['level' => $level],
+                'page' => url('/products', ['level' => $level]), 'row' => url('/products/{id}'), 'chips' => [],
+            ];
+            if ($counts['out'] > 0) {
+                $items[] = [
+                    'key' => 'stock_out', 'count' => $counts['out'], 'level' => 'bad', 'icon' => 'package-x',
+                    'label' => t('notify.stock_out', ['count' => $counts['out']]), 'drill' => $drill('out', t('notify.stock_out_title')),
+                ];
+            }
+            if ($counts['low'] > 0) {
+                $items[] = [
+                    'key' => 'stock_low', 'count' => $counts['low'], 'level' => 'warn', 'icon' => 'triangle-alert',
+                    'label' => t('notify.stock_low', ['count' => $counts['low']]), 'drill' => $drill('low', t('notify.stock_low_title')),
+                ];
+            }
+        }
+        if ($user->can('users.manage')) {
+            $locked = $this->users->counts()['locked'];
+            if ($locked > 0) {
+                $items[] = [
+                    'key' => 'users_locked', 'count' => $locked, 'level' => 'bad', 'icon' => 'lock',
+                    'label' => t('notify.users_locked', ['count' => $locked]),
+                    'drill' => [
+                        'table' => 'users', 'source' => url('/users/data'), 'title' => t('notify.users_locked_title'),
+                        'params' => ['state' => 'locked'], 'page' => url('/users'), 'row' => url('/users/{id}/edit'), 'chips' => [],
+                    ],
+                ];
+            }
+        }
+        if ($user->can('activity.view')) {
+            $failed = $this->activity->countSince(date('Y-m-d') . ' 00:00:00', 'login_failed');
+            if ($failed > 0) {
+                $items[] = [
+                    'key' => 'login_failed', 'count' => $failed, 'level' => 'warn', 'icon' => 'shield-alert',
+                    'label' => t('notify.login_failed', ['count' => $failed]),
+                    'link' => url('/activity', ['action' => 'login_failed', 'from' => date('Y-m-d')]),
+                ];
+            }
+        }
+
+        return $items;
+    }
+}

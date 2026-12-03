@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\DataTableRequest;
+use App\Core\Request;
+use App\Core\Response;
+use App\Domain\Movement;
+use App\Repositories\ProductRepository;
+use App\Repositories\ReferenceRepository;
+use App\Repositories\StockRepository;
+use App\Repositories\SupplierRepository;
+use App\Services\StockService;
+
+/** Mouvements de stock : journal filtrable et saisie d'un mouvement. */
+final class MovementController extends Controller
+{
+    public function __construct(
+        ControllerContext $ctx,
+        private readonly StockRepository $stock,
+        private readonly ProductRepository $products,
+        private readonly ReferenceRepository $reference,
+        private readonly SupplierRepository $suppliers,
+        private readonly StockService $service,
+    ) {
+        parent::__construct($ctx);
+    }
+
+    public function index(Request $request): Response
+    {
+        $user = $this->user();
+
+        return $this->render('movements/index', [
+            'title' => t('nav.movements'),
+            'filters' => $this->filters($request),
+            'product' => ($id = $request->int('product_id')) !== null ? $this->products->find($id) : null,
+            'categories' => $this->reference->categories(),
+            'warehouses' => $this->reference->warehouses(),
+            'suppliers' => $this->suppliers->options(),
+            'today' => $this->stock->dayCounts(date('Y-m-d')),
+            'types' => $this->types(),
+            'canMove' => $user->can('stock.move'),
+            'canCosts' => $user->can('costs.view'),
+        ]);
+    }
+
+    public function data(Request $request): Response
+    {
+        $dt = DataTableRequest::fromQuery($request->query, StockRepository::SORTABLE, ['m.id', 'DESC']);
+        $result = $this->stock->datatable($dt, $this->filters($request));
+        if (!$this->user()->can('costs.view')) {
+            foreach ($result['data'] as &$row) {
+                unset($row['unit_cost']);
+            }
+        }
+
+        return $this->json($result);
+    }
+
+    public function create(Request $request): Response
+    {
+        $types = $this->types();
+        $type = $request->string('type');
+        $type = in_array($type, $types, true) ? $type : $types[0];
+        $back = $request->int('product_id');
+
+        return $this->render('movements/form', [
+            'title' => t('movements.new'),
+            'types' => $types,
+            'type' => (string) old('type', $type),
+            'state' => Movement::state('', (string) old('state', $request->string('state'))),
+            'productId' => old('product_id', $back),
+            'lines' => is_array(old('lines')) ? old('lines') : [],
+            'warehouseId' => old('warehouse_id', $request->int('warehouse_id')),
+            'back' => $back,
+            'products' => $this->products->options(),
+            'warehouses' => $this->reference->warehouses(true),
+            'suppliers' => $this->suppliers->options(),
+            'canCosts' => $this->user()->can('costs.view'),
+        ]);
+    }
+
+    public function store(Request $request): Response
+    {
+        // Saisie par lot (tableau des articles du formulaire) ou mouvement d'un seul article.
+        $lines = $request->body['lines'] ?? null;
+        $ids = is_array($lines) ? $this->service->recordBatch($request->body, $lines) : [$this->service->record($request->body)];
+        $movement = $this->stock->find($ids[0]) ?? [];
+        $message = count($ids) > 1
+            ? t('movements.saved_batch', ['voucher' => $movement['voucher_reference'] ?? '', 'count' => count($ids), 'type' => t('movement_type.' . ($movement['type'] ?? 'in')), 'warehouse' => $movement['warehouse_name'] ?? ''])
+            : t('movements.saved', [
+                'reference' => $movement['voucher_reference'] ?? $movement['reference'] ?? '', 'product' => $movement['product_name'] ?? '',
+                'balance' => format_qty($movement['balance_after'] ?? 0) . ' ' . ($movement['unit'] ?? ''), 'warehouse' => $movement['warehouse_name'] ?? '',
+            ]);
+        // Saisie en série : « Enregistrer et continuer » rouvre le formulaire sur le même type et le même dépôt.
+        if ($request->string('then') === 'again') {
+            $this->ctx->session->flash('success', $message);
+
+            return Response::redirect(url('/movements/create', ['type' => $movement['type'] ?? null, 'warehouse_id' => $movement['warehouse_id'] ?? null]));
+        }
+        $back = $request->int('back');
+        $voucher = $movement['voucher_id'] ?? null;
+
+        return $this->saved($request, $back !== null ? '/products/' . $back : ($voucher !== null ? '/vouchers/' . $voucher : '/movements'), $message);
+    }
+
+    /** Types de mouvement que l'utilisateur peut saisir. */
+    private function types(): array
+    {
+        $user = $this->user();
+
+        return array_values(array_filter(Movement::TYPES, static fn (string $type): bool => $user->can(Movement::permission($type))));
+    }
+
+    private function filters(Request $request): array
+    {
+        $type = $request->string('type');
+        $reason = $request->string('reason');
+        $state = $request->string('state');
+        $from = $request->string('from');
+        $to = $request->string('to');
+        $isDate = static fn (?string $d): bool => $d !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1;
+
+        return [
+            'type' => in_array($type, Movement::TYPES, true) ? $type : null,
+            'reason' => in_array($reason, Movement::reasons(), true) ? $reason : null,
+            'state' => in_array($state, Movement::STATES, true) ? $state : null,
+            'product_id' => $request->int('product_id'),
+            'warehouse_id' => $request->int('warehouse_id'),
+            'supplier_id' => $request->int('supplier_id'),
+            'category_id' => $request->int('category_id'),
+            'from' => $isDate($from) ? $from : null,
+            'to' => $isDate($to) ? $to : null,
+        ];
+    }
+}

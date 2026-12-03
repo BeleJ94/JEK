@@ -1,0 +1,182 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\DataTableRequest;
+use App\Core\HttpException;
+use App\Core\Request;
+use App\Core\Response;
+use App\Domain\Reservation;
+use App\Repositories\CustomerRepository;
+use App\Repositories\ProductRepository;
+use App\Repositories\ReferenceRepository;
+use App\Repositories\ReservationRepository;
+use App\Services\ReservationService;
+
+/** Réservations des clients : liste filtrable, saisie (plusieurs articles), fiche avec paiements, livraisons, facture et annulation. */
+final class ReservationController extends Controller
+{
+    public function __construct(
+        ControllerContext $ctx,
+        private readonly ReservationRepository $reservations,
+        private readonly CustomerRepository $customers,
+        private readonly ProductRepository $products,
+        private readonly ReferenceRepository $reference,
+        private readonly ReservationService $service,
+    ) {
+        parent::__construct($ctx);
+    }
+
+    public function index(Request $request): Response
+    {
+        return $this->render('reservations/index', [
+            'title' => t('nav.reservations'),
+            'filters' => self::filters($request),
+            'customers' => $this->customers->options(),
+            'warehouses' => $this->reference->warehouses(),
+            'open' => $this->reservations->totals(['status' => Reservation::OPEN]),
+            'canManage' => $this->user()->can('reservations.manage'),
+        ]);
+    }
+
+    public function data(Request $request): Response
+    {
+        $dt = DataTableRequest::fromQuery($request->query, ReservationRepository::SORTABLE, ['r.id', 'DESC']);
+        $filters = self::filters($request);
+        $t = $this->reservations->totals($filters);
+
+        // Totaux des réservations qui répondent aux filtres (tableau de bord : pastilles au-dessus de la liste).
+        return $this->json($this->reservations->datatable($dt, $filters) + ['totals' => [
+            'count' => format_number($t['count']), 'amount' => format_money($t['amount']),
+            'unpaid' => format_number($t['unpaid']), 'unpaid_amount' => format_money($t['unpaid_amount']),
+            'paid' => format_number($t['paid']), 'paid_amount' => format_money($t['paid_amount']),
+        ]]);
+    }
+
+    /** Détail par article réservé : fenêtre « qui a réservé cet article » des rapports. */
+    public function lines(Request $request): Response
+    {
+        $dt = DataTableRequest::fromQuery($request->query, ReservationRepository::LINE_SORTABLE, ['r.id', 'DESC']);
+
+        return $this->json($this->reservations->lineDatatable($dt, self::filters($request)));
+    }
+
+    public function create(Request $request): Response
+    {
+        return $this->render('reservations/form', [
+            'title' => t('reservations.new'),
+            'customers' => $this->customers->options(),
+            'products' => $this->products->options(),
+            'warehouses' => $this->reference->warehouses(true),
+            'customerId' => old('customer_id', $request->int('customer_id')),
+            'productId' => $request->int('product_id'),
+            'warehouseId' => old('warehouse_id', $request->int('warehouse_id')),
+            'lines' => is_array(old('lines')) ? old('lines') : [],
+        ]);
+    }
+
+    public function store(Request $request): Response
+    {
+        $id = $this->service->create($request->body);
+        $reservation = $this->reservations->find($id) ?? [];
+        $message = t('reservations.saved', ['reference' => $reservation['reference'] ?? '', 'customer' => $reservation['customer_name'] ?? '']);
+        // Saisie en série : une autre réservation pour le même client.
+        if ($request->string('then') === 'again') {
+            $this->ctx->session->flash('success', $message);
+
+            return Response::redirect(url('/reservations/create', ['customer_id' => $reservation['customer_id'] ?? null, 'warehouse_id' => $reservation['warehouse_id'] ?? null]));
+        }
+
+        return $this->saved($request, '/reservations/' . $id, $message);
+    }
+
+    public function show(Request $request, array $params): Response
+    {
+        $reservation = $this->reservations->find($this->id($params)) ?? throw HttpException::notFound();
+        $lines = $this->reservations->lines((int) $reservation['id']);
+
+        return $this->render('reservations/show', [
+            'title' => $reservation['reference'],
+            'r' => $reservation,
+            'lines' => $lines,
+            'payments' => $this->reservations->payments((int) $reservation['id']),
+            'deliveries' => $this->reservations->deliveries((int) $reservation['id']),
+            'credits' => $this->reservations->creditNotes((int) $reservation['id']),
+            'totals' => InvoiceController::totals($lines, (float) $reservation['total'], (float) $reservation['paid_amount']),
+            'state' => Reservation::state((string) $reservation['status'], $reservation['paid_on']),
+            'canManage' => $this->user()->can('reservations.manage'),
+        ]);
+    }
+
+    public function pay(Request $request, array $params): Response
+    {
+        $this->service->pay($this->id($params), $request->body);
+
+        return $this->saved($request, $this->back($request, $params), t('reservations.paid_saved'));
+    }
+
+    public function deliver(Request $request, array $params): Response
+    {
+        $this->service->deliver($this->id($params), $request->body);
+
+        return $this->saved($request, '/reservations/' . $this->id($params), t('reservations.delivered_saved'));
+    }
+
+    public function cancel(Request $request, array $params): Response
+    {
+        $this->service->cancel($this->id($params), $request->body);
+
+        return $this->saved($request, '/reservations/' . $this->id($params), t('reservations.cancelled_saved'));
+    }
+
+    /** Retour du client : la marchandise rentre en stock et un avoir diminue ce qu'il doit. */
+    public function returnGoods(Request $request, array $params): Response
+    {
+        $this->service->returnGoods($this->id($params), $request->body);
+
+        return $this->saved($request, '/reservations/' . $this->id($params), t('reservations.returned_saved'));
+    }
+
+    /** Crée la facture de la réservation et l'ouvre. */
+    public function invoice(Request $request, array $params): Response
+    {
+        $invoiceId = $this->service->invoice($this->id($params), $request->body);
+
+        // Fiche vivante : la page de la facture remplace celle de la réservation.
+        if ($request->wantsJson()) {
+            $this->ctx->session->flash('success', t('invoices.created'));
+
+            return $this->json(['ok' => true, 'redirect' => url('/invoices/' . $invoiceId)]);
+        }
+
+        return $this->saved($request, '/invoices/' . $invoiceId, t('invoices.created'));
+    }
+
+    /** Page de retour après un encaissement : la facture si l'action en vient, sinon la réservation. */
+    private function back(Request $request, array $params): string
+    {
+        $invoice = $request->int('invoice_id');
+
+        return $invoice !== null ? '/invoices/' . $invoice : '/reservations/' . $this->id($params);
+    }
+
+    public static function filters(Request $request): array
+    {
+        $status = $request->string('status');
+        $payment = $request->string('payment');
+        $isDate = static fn (?string $d): bool => $d !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1;
+
+        return [
+            'status' => in_array($status, Reservation::STATUSES, true) ? $status : null,
+            'payment' => in_array($payment, Reservation::PAYMENTS, true) ? $payment : null,
+            'customer_id' => $request->int('customer_id'),
+            'product_id' => $request->int('product_id'),
+            'warehouse_id' => $request->int('warehouse_id'),
+            'category_id' => $request->int('category_id'),
+            'from' => $isDate($request->string('from')) ? $request->string('from') : null,
+            'to' => $isDate($request->string('to')) ? $request->string('to') : null,
+        ];
+    }
+}
