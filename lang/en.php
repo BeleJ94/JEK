@@ -171,6 +171,7 @@ return [
     'nav.home' => 'Home',
     'nav.skip' => 'Skip to content',
     'nav.menu' => 'Menu',
+    'nav.more' => 'More',
     'nav.main' => 'Main navigation',
     'nav.breadcrumb' => 'Breadcrumb',
     'nav.language' => 'Language',

@@ -159,6 +159,10 @@ $navGroup = static function (array $g, array $links) use ($currentPath, $badge, 
                     <?= $navLink($entry) ?>
                 <?php endif; ?>
             <?php endforeach; ?>
+            <?php /* Entrées qui ne tiennent pas sur la ligne : regroupées ici par js/app.js (écran étroit). */ ?>
+            <li class="hnav__item hnav__group hnav__more" data-hnav data-hnav-more hidden><button type="button" class="hnav__link" aria-haspopup="true" aria-expanded="false" aria-controls="hnav-more">
+                <i data-lucide="more-horizontal"></i><span><?= e(t('nav.more')) ?></span><i data-lucide="chevron-down" class="hnav__caret"></i></button>
+                <ul class="hnav__menu hnav__menu--end" id="hnav-more"></ul></li>
         </ul>
     </nav>
     <div class="main">

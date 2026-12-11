@@ -253,8 +253,8 @@
         var start = prev ? prev.balance : null;
         var facts = '<div class="liq-facts">'
           + (start !== null ? '<div><span>' + esc(t('js.treasury_opening')) + '</span><strong>' + esc(money(start)) + '</strong></div>' : '')
-          + '<div><span>' + esc(t('js.treasury_in')) + '</span><strong class="text-success">+' + esc(money(inSum)) + '</strong></div>'
-          + '<div><span>' + esc(t('js.treasury_out')) + '</span><strong class="text-danger">−' + esc(money(outSum)) + '</strong></div>'
+          + '<div><span>' + esc(t('js.treasury_in')) + '</span><strong class="' + (inSum ? 'text-success' : 'muted') + '">' + (inSum ? '+' : '') + esc(money(inSum)) + '</strong></div>'
+          + '<div><span>' + esc(t('js.treasury_out')) + '</span><strong class="' + (outSum ? 'text-danger' : 'muted') + '">' + (outSum ? '−' : '') + esc(money(outSum)) + '</strong></div>'
           + '<div class="liq-facts__key"><span>' + esc(d.real ? t('js.treasury_balance_end') : t('js.treasury_balance_projected')) + '</span><strong>' + esc(money(p.balance)) + '</strong></div></div>';
         var body = rows.length
           ? '<div class="liq-list"><table class="table"><tbody>' + rows.join('') + '</tbody></table></div>'

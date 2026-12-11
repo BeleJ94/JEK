@@ -171,6 +171,7 @@ return [
     'nav.home' => 'Accueil',
     'nav.skip' => 'Aller au contenu',
     'nav.menu' => 'Menu',
+    'nav.more' => 'Plus',
     'nav.main' => 'Navigation principale',
     'nav.breadcrumb' => 'Fil d\'Ariane',
     'nav.language' => 'Langue',

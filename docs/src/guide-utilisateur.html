@@ -454,6 +454,7 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
 <h2>Le répertoire des comptes</h2>
 <p>Un tableau de tous les comptes : nature, numéro, solde, entrées et sorties du jour, nombre de mouvements et état (pour une caisse, son statut de clôture avec un bouton <strong>Caisse du jour</strong>). Il se filtre par nature et par état (actifs par défaut), se trie par colonne et se recherche par nom, code ou numéro. Au-dessus, les totaux suivent les filtres : solde total, espèces, mobile money, banque, entrées et sorties du jour, nombre de comptes. <strong>Excel</strong> et <strong>PDF</strong> exportent la liste filtrée avec ces totaux et les filtres appliqués. Un clic sur une ligne ouvre la fiche du compte. La Direction y ajoute un compte (bouton <strong>Ajouter un compte</strong>).</p>
 <figure><img src="img/tr-comptes.png" alt=""><figcaption>Comptes de trésorerie : totaux, filtres, exports, et un accès direct à la Caisse du jour pour chaque caisse.</figcaption></figure>
+<figure><img src="img/win-compte.png" alt=""><figcaption>Fenêtre « Ajouter un compte » : code, nom, nature, numéro, solde et date d'ouverture.</figcaption></figure>
 <h2>Les paiements clients entrent tout seuls</h2>
 <p>Chaque paiement encaissé sur une réservation (chapitre 9) crée automatiquement une recette « Paiement client » dans le compte de son mode de paiement : espèces et « autre » vont en caisse, mobile money sur le compte Mobile money, virement et chèque en banque. Il n'y a rien à ressaisir. Les paiements reçus avant la mise en place de la trésorerie ont été repris.</p>
 <h2>Le tableau de bord</h2>
@@ -466,6 +467,7 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
   <li><strong>Comptes</strong> : une carte par compte (solde, mouvements du jour, statut de clôture des caisses) ; un clic ouvre la fiche du compte.</li>
   <li><strong>Échéances à régler</strong> : celles en retard et des 30 prochains jours ; les suivantes sont repliées sous « Plus tard ».</li>
 </ul>
+<div class="grid2"><figure><img src="img/win-jour-reel.png" alt=""><figcaption>Clic sur un jour passé : solde de début, entrées, sorties et mouvements réels.</figcaption></figure><figure><img src="img/win-jour-prevu.png" alt=""><figcaption>Clic sur un jour futur : factures clients et échéances attendues, solde prévu.</figcaption></figure></div>
 <h2>Les mouvements</h2>
 <p>En haut de la liste, des raccourcis filtrent en un clic : <strong>Tous / Entrées / Sorties</strong>, la période (<strong>Aujourd'hui</strong>, <strong>7 jours</strong>, <strong>Ce mois</strong>, <strong>Mois dernier</strong>, <strong>Tout</strong>) et <strong>Dépenses sans justificatif</strong>. Sous les filtres, une ligne résume la sélection : entrées − sorties = solde net, et le nombre de mouvements.</p>
 <p>Onglet <strong>Liste</strong> : chaque mouvement d'argent avec son compte, son type, sa catégorie, son montant, le solde du compte après lui et un symbole de justificatif. Filtres : compte, sens, catégorie, dates, type, justificatif ; les totaux (entrées, sorties, solde net) suivent les filtres. Export Excel et PDF.</p>
@@ -483,6 +485,7 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
 </table>
 <div class="note"><b>Règles</b>Aucun compte ne peut passer en négatif. Un mouvement ne se modifie pas et ne se supprime pas : une erreur se corrige par un mouvement inverse. On ne saisit ni à une date future ni à une date déjà clôturée.</div>
 <p>Un clic sur une ligne du journal ouvre la <strong>fiche du mouvement</strong> : montant, solde avant et après, compte, catégorie, tiers, pièce, réservation ou virement lié, auteur. La Direction et le Financier y joignent la photo du reçu ou de la facture (image ou PDF).</p>
+<figure><img src="img/win-mouvement.png" alt=""><figcaption>Fiche d'un mouvement : montant, soldes avant et après, détail, justificatif et exports.</figcaption></figure>
 <h2>La caisse du jour et la clôture</h2>
 <p>Une page par caisse et par jour, à suivre de haut en bas. Les flèches, le calendrier et <strong>Aujourd'hui</strong> changent de journée ; sans date, la page s'ouvre sur le premier jour non clôturé.</p>
 <figure><img src="img/tr-caisse.png" alt=""><figcaption>Caisse du jour : le calcul du jour, la consigne, les écritures et la clôture guidée.</figcaption></figure>
@@ -491,6 +494,8 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
   <li><strong>Écritures</strong> : <strong>Encaissement</strong>, <strong>Décaissement</strong> et <strong>Verser</strong> (vers la banque ou le mobile money) ouvrent une fenêtre de saisie à la date de la journée, sans quitter la page. Chaque ligne montre le libellé, la catégorie, le tiers et le montant ; « Justificatif manquant » signale une dépense sans reçu.</li>
   <li><strong>Clôture de la journée</strong> (à droite) : répondez à « Combien y a-t-il dans la caisse ? » en saisissant le montant, ou ouvrez <strong>Compter par billets et pièces</strong> : le montant se calcule alors tout seul. L'écart avec le solde théorique s'affiche pendant la saisie ; s'il y en a un, un champ demande de l'expliquer. Cliquez ensuite sur <strong>Clôturer la journée</strong>.</li>
 </ol>
+<div class="grid2"><figure><img src="img/win-encaissement.png" alt=""><figcaption>Fenêtre « Encaissement » : saisie sans quitter la Caisse du jour.</figcaption></figure><figure><img src="img/win-verser.png" alt=""><figcaption>Fenêtre « Verser » : sortie de caisse vers la banque, disponible affiché.</figcaption></figure></div>
+<figure><img src="img/win-comptage.png" alt=""><figcaption>Comptage par billets et pièces : le montant compté se calcule tout seul.</figcaption></figure>
 <p>Un écart crée un mouvement « Écart de caisse » qui aligne le solde sur le compté ; le détail du comptage reste consultable sur la journée, qui est ensuite verrouillée. Le bouton imprimante produit le brouillard du jour en PDF (soldes, écritures, comptage), à faire signer. L'<strong>historique des clôtures</strong>, replié en bas de page, se filtre « avec écart » et s'exporte. La clôture reste facultative : une caisse jamais clôturée n'est pas signalée en retard.</p>
 <h2>Les échéances</h2>
 <p>Le bloc <strong>Échéances à régler</strong>, en bas du tableau de bord, recense les sorties et entrées à venir : loyer, salaires, échéance fournisseur, apport attendu… Chaque échéance a un sens, une catégorie, un libellé, un montant, une date, un compte (facultatif) et une répétition (une fois ou chaque mois). Statuts : En retard, Sous 7 jours, Prévue, Réglée.</p>
@@ -499,6 +504,7 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
   <li>Le jour venu, cliquez sur <strong>Régler</strong> : confirmez le compte, le montant et la date. Le mouvement réel est enregistré et relié à l'échéance ; une échéance mensuelle crée aussitôt celle du mois suivant.</li>
   <li>Une échéance non réglée peut être supprimée ; une fois réglée, elle quitte le bloc et son paiement figure dans les mouvements.</li>
 </ol>
+<figure><img src="img/win-echeance.png" alt=""><figcaption>Fenêtre « Nouvelle échéance » : sens, catégorie, montant, date, compte et répétition mensuelle.</figcaption></figure>
 <h2>La position de trésorerie</h2>
 <p>Ouverte par <strong>Position détaillée</strong> sur le tableau de bord, sur 7, 14 ou 30 jours. En haut, le calcul de la période : solde d'aujourd'hui + entrées − sorties = <strong>solde prévu</strong> au dernier jour, puis le <strong>point bas</strong> de la période : en vert s'il reste positif, en alerte orange si la trésorerie passe sous zéro (avec la date). Les factures clients déjà échues sont rappelées à part, sans être comptées.</p>
 <figure><img src="img/tr-position.png" alt=""><figcaption>Position de trésorerie sur 30 jours : point bas, détail par compte et solde de fin de journée.</figcaption></figure>

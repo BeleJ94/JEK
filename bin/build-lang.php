@@ -187,6 +187,7 @@ $catalogue = [
     'nav.home' => ['Accueil', 'Home'],
     'nav.skip' => ['Aller au contenu', 'Skip to content'],
     'nav.menu' => ['Menu', 'Menu'],
+    'nav.more' => ['Plus', 'More'],
     'nav.main' => ['Navigation principale', 'Main navigation'],
     'nav.breadcrumb' => ['Fil d\'Ariane', 'Breadcrumb'],
     'nav.language' => ['Langue', 'Language'],
