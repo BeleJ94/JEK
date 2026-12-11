@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Jek company — Présentation du logiciel</title>
+<!-- Source de docs/JEK-Presentation.pdf. Régénérer : php bin/build-docs.php -->
+<link rel="stylesheet" href="doc.css">
+</head>
+<body>
+
+<section class="cover">
+  <img class="logo" src="../../public/assets/img/logo.png" alt="Jek company">
+  <div class="band">
+    <small>PRÉSENTATION DU LOGICIEL</small>
+    <h2>Le stock et les ventes de l'entreprise, dans un seul outil</h2>
+    <p>La gestion de stock par dépôt, les bons qui justifient chaque mouvement, un tableau de bord graphique, la tendance des ventes, cinq rapports de pilotage, et la vente de la réservation au paiement.</p>
+  </div>
+  <footer>
+    <img src="img/logo-belej.png" alt="BELEJ-CONSULTING">
+    <div><strong>Logiciel édité par BELEJ-CONSULTING</strong><br>b2b@belej-consulting.com · www.belej-consulting.com</div>
+    <div class="right">Jek company<br>Version du 11 décembre 2026</div>
+  </footer>
+</section>
+
+<h1><span class="n">1</span>En bref</h1>
+<p class="lead">Le logiciel tient le stock de l'entreprise, article par article et dépôt par dépôt, et produit les indicateurs et les rapports qui permettent de le piloter. Il suit aussi chaque vente, de la réservation du client jusqu'au dernier paiement.</p>
+<p>Il est conçu pour une entreprise qui vend à d'autres entreprises, à la demande, à partir d'un stock réparti dans un ou plusieurs dépôts. Il s'utilise dans un navigateur, en français ou en anglais.</p>
+<div class="cards">
+  <div><strong>Un stock exact, à tout moment</strong>La quantité de chaque article, par dépôt, en bon état et en mauvais état, avec ce qui est déjà réservé pour un client et ce qui reste à vendre.</div>
+  <div><strong>Un tableau de bord qui se lit d'un coup d'œil</strong>Cinq graphiques interactifs : mouvements, santé du stock, stock par dépôt, valeur du stock, ventes et encaissements.</div>
+  <div><strong>Savoir ce qui se vend</strong>Les articles classés en forte, moyenne et faible demande, avec leur tendance par rapport à la période précédente.</div>
+  <div><strong>Chaque mouvement justifié</strong>Toute entrée, sortie ou transfert a son bon numéroté, imprimable et signé ; la version signée est conservée dans le logiciel.</div>
+  <div><strong>Cinq rapports pour décider</strong>Bon état, mauvais état, réservations, approvisionnements, mouvements par article : filtrés en un clic, exportés en Excel ou en PDF.</div>
+  <div><strong>La vente sans ressaisie</strong>La réservation d'un client produit la facture, les bons de livraison et le suivi des paiements.</div>
+  <div><strong>La trésorerie au jour le jour</strong> <span class="new">NOUVEAU</span>Caisse, mobile money et banque : soldes, dépenses justifiées, clôture de caisse par billets, échéancier et prévision.</div>
+</div>
+<h2>Les questions auxquelles il répond</h2>
+<table>
+  <tr><th>Question</th><th>Où se trouve la réponse</th></tr>
+  <tr><td>Combien me reste-t-il de cet article, et où ?</td><td>Articles &amp; stock : un clic sur la ligne affiche sa fiche de stock.</td></tr>
+  <tr><td>Comment se porte mon stock aujourd'hui ?</td><td>Tableau de bord : santé du stock, stock par dépôt, valeur du stock.</td></tr>
+  <tr><td>Qu'est-ce qui se vend le plus, et est-ce que ça monte ?</td><td>Panneau « Tendance des ventes » de la page Articles.</td></tr>
+  <tr><td>Qu'est-ce que je peux encore vendre ?</td><td>Rapport « Produits en bon état » : réservé et non réservé.</td></tr>
+  <tr><td>Que dois-je racheter ?</td><td>Tableau de bord et tendance des ventes : ruptures, stock bas, articles de forte demande.</td></tr>
+  <tr><td>Que vaut mon stock, et comment a-t-il évolué ?</td><td>Graphique « Valeur du stock » et rapports, au coût moyen pondéré.</td></tr>
+  <tr><td>Combien ai-je vendu et encaissé ? Que me doit-on ?</td><td>Graphique « Ventes et encaissements », reste à encaisser, comptes clients.</td></tr>
+  <tr><td>Combien ai-je perdu en marchandise abîmée ?</td><td>Rapport « Produits en mauvais état ».</td></tr>
+  <tr><td>Qu'est-ce qui est réservé, et est-ce payé ?</td><td>Rapport « Réservé, payé, non réservé ».</td></tr>
+  <tr><td>Qu'ai-je acheté, et à quel fournisseur ?</td><td>Rapport « Approvisionnements ».</td></tr>
+  <tr><td>Combien d'argent ai-je, et où ?</td><td>Trésorerie › Tableau de bord : solde total et par compte, prévision à 30 jours.</td></tr>
+  <tr><td>Ma caisse est-elle juste ?</td><td>Trésorerie › Comptes de trésorerie › Caisse du jour : comptage par billets, écart, clôture du jour.</td></tr>
+  <tr><td>Pourquoi le stock a-t-il baissé ?</td><td>Journal des mouvements (stock avant, quantité, stock après), rapport « Mouvements par article » et bons de stock.</td></tr>
+</table>
+
+<h1><span class="n">2</span>Le tableau de bord <span class="new">NOUVEAU</span></h1>
+<p>L'accueil donne la situation du jour en indicateurs cliquables et en cinq graphiques interactifs. Chaque graphique affiche une infobulle détaillée au survol et ouvre le détail au clic : les articles concernés, les mouvements d'un jour, les articles d'un dépôt.</p>
+<table>
+  <tr><th>Graphique</th><th>Ce qu'il apporte</th></tr>
+  <tr><td>Évolution des mouvements</td><td>Entrées, sorties et autres mouvements sur 7, 30 ou 90 jours, moyenne mobile sur 7 jours, comparaison avec la période précédente.</td></tr>
+  <tr><td>Santé du stock</td><td>La part des articles en stock, en stock bas, en rupture ou désactivés ; un clic ouvre la liste filtrée.</td></tr>
+  <tr><td>Stock par dépôt</td><td>Disponible, réservé et mauvais état de chaque dépôt, en quantités ou en valeur.</td></tr>
+  <tr><td>Valeur du stock</td><td>Évolution sur 30, 90 ou 180 jours, avec la variation, le plus haut et le plus bas.</td></tr>
+  <tr><td>Ventes et encaissements</td><td>Réservé, facturé et encaissé jour par jour ou semaine par semaine, et le reste à encaisser.</td></tr>
+</table>
+<div class="cards three">
+  <div><strong>Lisible</strong>Courbes douces, couleurs constantes d'un graphique à l'autre, chiffres clés au-dessus de chaque courbe.</div>
+  <div><strong>Interactif</strong>Choix de la période, séries à afficher ou masquer, infobulles, clic pour descendre dans le détail.</div>
+  <div><strong>Adapté au rôle</strong>Chacun ne voit que les graphiques et les montants que son rôle autorise.</div>
+</div>
+
+<h1><span class="n">3</span>La gestion de stock</h1>
+<p>Le stock est tenu en continu : chaque opération le met à jour immédiatement, pour chaque article et chaque dépôt.</p>
+<figure><img src="img/pres/articles.png" alt=""><figcaption>Articles &amp; stock : le niveau de chaque article, avec recherche, filtres et export.</figcaption></figure>
+<div class="cards three">
+  <div><strong>Plusieurs dépôts</strong>Entrepôt, magasin, véhicule : le stock est suivi par dépôt, et les transferts entre dépôts sont tracés.</div>
+  <div><strong>Bon et mauvais état</strong>La marchandise abîmée, périmée ou défectueuse est comptée à part : elle ne peut pas être vendue par erreur.</div>
+  <div><strong>Réservé et non réservé</strong>Ce qui est promis à un client est mis de côté ; le logiciel montre ce qui reste réellement à vendre.</div>
+  <div><strong>Seuils d'alerte</strong>Chaque article a son seuil. Les ruptures et les stocks bas remontent au tableau de bord et dans les alertes.</div>
+  <div><strong>Valeur du stock</strong>Le coût saisi à chaque achat met à jour le coût moyen de l'article ; valeur et marge sont calculées automatiquement.</div>
+  <div><strong>Inventaire</strong>La quantité comptée remplace la quantité théorique ; l'écart est enregistré et reste visible.</div>
+</div>
+<h2>La tendance des ventes <span class="new">NOUVEAU</span></h2>
+<p>À côté de la liste des articles, un panneau classe les articles selon ce qui a réellement été livré aux clients, retours déduits :</p>
+<ul>
+  <li><strong>Forte demande</strong> : les articles qui font 80 % des ventes ; <strong>demande moyenne</strong> : les 15 % suivants ; <strong>faible demande</strong> : le reste.</li>
+  <li>Une <strong>tendance</strong> par article (en hausse, stable, en baisse, nouveau), comparée à la période précédente.</li>
+  <li>Une période de 30 jours à un an, et les mêmes filtres que la liste (catégorie, dépôt).</li>
+</ul>
+<p>C'est l'outil pour décider quoi racheter en priorité et repérer le stock qui dort.</p>
+<h2>Des fenêtres d'aperçu <span class="new">NOUVEAU</span></h2>
+<p>Un clic sur un article, un mouvement ou un bon de stock ouvre un résumé sans quitter la liste : chiffres clés, stock par dépôt, derniers mouvements. Le résumé s'exporte tel quel en Excel ou en PDF ; « Voir plus de détails » ouvre la fiche complète.</p>
+<h2>La fiche d'un article</h2>
+<figure><img src="img/pres/fiche-article.png" alt=""><figcaption>Position de stock, prix, valeur, marge, stock par dépôt, réservations en cours et derniers mouvements.</figcaption></figure>
+
+<h1><span class="n">4</span>Des mouvements toujours justifiés</h1>
+<p>Toute variation de stock passe par un mouvement. Une même saisie peut porter sur plusieurs articles, et donne lieu à un seul bon. Le journal des mouvements montre pour chacun le <strong>stock avant</strong>, la quantité et le <strong>stock après</strong>.</p>
+<table>
+  <tr><th>Mouvement</th><th>À quoi il sert</th><th>Bon créé</th></tr>
+  <tr><td>Entrée</td><td>Achat, production, retour, stock initial.</td><td>Bon d'entrée BE</td></tr>
+  <tr><td>Sortie</td><td>Consommation interne, perte, casse, périmé, retour fournisseur.</td><td>Bon de sortie BS</td></tr>
+  <tr><td>Transfert</td><td>Déplacement d'un dépôt à un autre.</td><td>Bon de transfert BT</td></tr>
+  <tr><td>Inventaire</td><td>Alignement du stock sur la quantité comptée.</td><td>Fiche d'inventaire INV</td></tr>
+  <tr><td>Déclassement, remise en état</td><td>Passage du bon état au mauvais état, et inversement.</td><td>Bon de changement d'état BC</td></tr>
+</table>
+<figure><img src="img/pres/bon-entree.png" alt=""><figcaption>Un bon d'entrée : le fournisseur, les articles reçus, leur valeur et le justificatif signé.</figcaption></figure>
+<ul>
+  <li><strong>Imprimé et signé</strong> : chaque bon sort en PDF avec le logo et les cadres de signature (remis par, reçu par, approuvé par).</li>
+  <li><strong>Justificatif conservé</strong> : le bon signé ou la pièce du fournisseur est déposé sur la fiche du bon (scan ou photo).</li>
+  <li><strong>Rien ne s'efface</strong> : un bon enregistré ne se modifie pas ; une erreur se corrige par un bon inverse, et les deux restent visibles.</li>
+  <li><strong>Contrôles à la saisie</strong> : une sortie supérieure au stock disponible est refusée ; le stock réservé à un client est protégé.</li>
+</ul>
+
+<h1><span class="n">5</span>Les rapports</h1>
+<p>Cinq rapports donnent la situation du stock et son évolution. Chacun affiche ses totaux en tête, se filtre par dépôt, catégorie ou période, et s'exporte en Excel ou en PDF.</p>
+<h2>Produits en bon état</h2>
+<p>Le stock vendable de chaque article : quantité en bon état, part déjà réservée, part encore disponible, seuil d'alerte, coût et valeur. En tête : nombre d'articles en stock, valeur du bon état, articles réservés, ruptures et stocks bas.</p>
+<figure><img src="img/pres/rapport-bon-etat.png" alt=""><figcaption>Produits en bon état : un clic sur une quantité réservée affiche les clients concernés.</figcaption></figure>
+<h2>Produits en mauvais état</h2>
+<p>La marchandise abîmée, périmée ou défectueuse : quantité et valeur par article, nombre de déclassements de la période et valeur déclassée. Le rapport montre ce que coûte la casse, et sur quels articles.</p>
+<figure><img src="img/pres/rapport-mauvais-etat.png" alt=""><figcaption>Produits en mauvais état, sur la période choisie.</figcaption></figure>
+<h2>Réservé, payé, non réservé</h2>
+<p>Pour chaque article : ce qui est réservé mais pas encore payé, ce qui est réservé et payé, et ce qui n'est pas encore réservé. En tête : le montant restant à encaisser et le montant encaissé qui reste à livrer. Un clic sur une quantité affiche les réservations et les clients.</p>
+<figure><img src="img/pres/rapport-reserve.png" alt=""><figcaption>Réservé, payé, non réservé : la situation des réservations, article par article.</figcaption></figure>
+<h2>Approvisionnements</h2>
+<p>Les achats de la période, par fournisseur et par article : nombre d'entrées, quantité reçue, part arrivée en mauvais état, montant acheté et date de la dernière entrée.</p>
+<figure><img src="img/pres/rapport-appro.png" alt=""><figcaption>Approvisionnements : ce qui a été acheté, à qui et pour combien.</figcaption></figure>
+<h2>Mouvements par article</h2>
+<p>Pour chaque article, sur la période : stock de début, entrées, sorties, transferts, écarts d'inventaire, déclassements et stock de fin. Le rapport explique toute variation de stock ; un clic sur un article ouvre le détail de ses mouvements.</p>
+<figure><img src="img/pres/rapport-mouvements.png" alt=""><figcaption>Mouvements par article : du stock de début au stock de fin de période.</figcaption></figure>
+<h2>Ce que tous les rapports ont en commun</h2>
+<div class="cards three">
+  <div><strong>Totaux en tête</strong>Les chiffres clés se recalculent à chaque changement de filtre.</div>
+  <div><strong>Filtres et recherche</strong>Dépôt, catégorie, fournisseur, période, niveau de stock, selon le rapport.</div>
+  <div><strong>Export Excel et PDF</strong>L'export reprend ce qui est affiché, filtres et totaux compris.</div>
+</div>
+
+<h1><span class="n">6</span>La vente, de la réservation au paiement</h1>
+<p>Une vente suit toujours le même chemin. Chaque étape reprend les données de la précédente.</p>
+<div class="chain">
+  <div><strong>Demande</strong>Une entreprise cliente commande</div>
+  <div><strong>Réservation</strong>Le stock est mis de côté</div>
+  <div><strong>Facture</strong>Créée automatiquement</div>
+  <div><strong>Livraison</strong>En une ou plusieurs fois</div>
+  <div><strong>Encaissement</strong>En un ou plusieurs paiements</div>
+</div>
+<figure><img src="img/pres/reservation.png" alt=""><figcaption>La fiche d'une réservation réunit les articles, la facture, les livraisons et les paiements.</figcaption></figure>
+<ul>
+  <li><strong>Livraisons partielles</strong> : chaque livraison a son bon de livraison, signé par le client et conservé dans le logiciel.</li>
+  <li><strong>Paiements libres</strong> : acompte, plusieurs versements ou paiement avant livraison.</li>
+  <li><strong>Retours</strong> : la marchandise reprise revient en stock, en bon ou en mauvais état, et donne lieu à un avoir.</li>
+  <li><strong>Documents</strong> : facture, bon de livraison et avoir sortent en PDF avec le logo et les cadres de signature.</li>
+</ul>
+
+<h1><span class="n">7</span>La trésorerie <span class="new">NOUVEAU</span></h1>
+<p class="lead">L'argent de l'entreprise est suivi compte par compte (caisse, mobile money, banque), avec la même rigueur que le stock : chaque mouvement est numéroté, rattaché à un compte et justifié.</p>
+<div class="chain">
+  <div><strong>Encaissement</strong>Le paiement client entre seul dans le bon compte</div>
+  <div><strong>Dépenses</strong>Catégorisées, avec leur reçu</div>
+  <div><strong>Virements</strong>Entre caisse, mobile money et banque</div>
+  <div><strong>Clôture</strong>Comptage par billets, écart tracé</div>
+  <div><strong>Prévision</strong>Échéances et factures à venir</div>
+</div>
+<div class="cards">
+  <div><strong>Tableau de bord</strong>Disponible aujourd'hui, solde prévu à 30 jours, ce qui est à traiter ; courbe de liquidité dont chaque point s'ouvre sur le détail du jour ; échéances à régler en un clic.</div>
+  <div><strong>Comptes de trésorerie</strong>Le répertoire des caisses, mobile money et banques : totaux, filtres, Excel et PDF ; une fiche par compte et, pour une caisse, la Caisse du jour (saisie, comptage, clôture, brouillard).</div>
+  <div><strong>Mouvements</strong>L'historique filtré en un clic et sa synthèse : résultat de trésorerie comparé à la période précédente, d'où vient et où va l'argent, relevé par compte, en Excel ou PDF.</div>
+</div>
+<figure><img src="img/tr-dashboard.png" alt=""><figcaption>Le tableau de bord de la trésorerie : ce qui est disponible, ce qui est à traiter, et la liquidité réelle et prévue.</figcaption></figure>
+<p>Garde-fous : aucun compte ne passe en négatif, un mouvement ne se modifie pas (il se corrige par un mouvement inverse), une journée clôturée est verrouillée.</p>
+
+<h1><span class="n">8</span>Rôles, sécurité et traçabilité</h1>
+<p>Chaque utilisateur ne voit et ne fait que ce que son rôle autorise. Les montants sont retirés par le serveur lui-même pour les rôles qui ne doivent pas les voir : ils n'apparaissent ni à l'écran, ni dans les exports.</p>
+<div class="cards">
+  <div><strong>Direction</strong>Accès complet : paramètres, utilisateurs, coûts, rapports, journal d'activité, comptes de trésorerie.</div>
+  <div><strong>Gestionnaire de stock</strong>Articles, fournisseurs, inventaires, réservations, clients, coûts et rapports, en plus des opérations courantes.</div>
+  <div><strong>Magasinier</strong>Entrées, sorties, transferts et livraisons, <strong>en quantités seulement</strong> : aucun prix, montant ni paiement.</div>
+  <div><strong>Financier</strong> <span class="new">NOUVEAU</span>Tous les chiffres : coûts, valeur du stock, factures, paiements, comptes clients, rapports. Encaisse et corrige les factures ; tient la trésorerie (dépenses, virements, clôtures, échéancier) ; ne touche pas au stock.</div>
+  <div><strong>Audit</strong> <span class="new">NOUVEAU</span>Lecture seule de tout, montants compris ; contrôle automatique des mouvements de stock et rapport d'audit. N'enregistre rien.</div>
+  <div><strong>Consultation</strong>Lecture seule du stock, des réservations, des factures et des livraisons, sans les coûts.</div>
+</div>
+<ul>
+  <li>Accès par compte personnel ; après 5 mots de passe erronés, le compte est verrouillé 15 minutes.</li>
+  <li>Journal d'activité : créations, modifications, suppressions et connexions, avec l'auteur et la date.</li>
+  <li>Confirmation avant enregistrement des opérations importantes.</li>
+  <li>Justificatifs protégés : les bons signés déposés ne sont consultables que par un utilisateur connecté.</li>
+</ul>
+<p>Pour aller plus loin : le <strong>Guide utilisateur</strong> (mode d'emploi de chaque module) et le <strong>Cahier de tests</strong> (vérification pas à pas).</p>
+<div class="note"><b>Éditeur du logiciel</b>BELEJ-CONSULTING · E-mail : b2b@belej-consulting.com · Site web : www.belej-consulting.com</div>
+
+</body>
+</html>

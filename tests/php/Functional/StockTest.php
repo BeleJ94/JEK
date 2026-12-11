@@ -272,8 +272,8 @@ final class StockTest extends DatabaseTestCase
         self::assertArrayNotHasKey('cost', $row);
         self::assertArrayNotHasKey('value', $row);
         self::assertArrayNotHasKey('unit_cost', json_decode($this->http($viewer, 'GET', '/movements/data?draw=1')->body, true)['data'][0]);
-        self::assertStringContainsString('"can":{"costs":false}', $this->http($viewer, 'GET', '/products')->body);
-        self::assertStringContainsString('"can":{"costs":true}', $this->http($session, 'GET', '/products')->body);
+        self::assertStringContainsString('"can":{"costs":false,"amounts":true}', $this->http($viewer, 'GET', '/products')->body);
+        self::assertStringContainsString('"can":{"costs":true,"amounts":true}', $this->http($session, 'GET', '/products')->body);
 
         // Cloche : rupture (bloquant) et stock bas (à prévoir), avec leur fenêtre de détail.
         $items = array_column($json('/notifications')['items'], null, 'key');

@@ -16,12 +16,16 @@ final class StockRepository extends Repository
         'product_name' => 'p.name',
         'warehouse_name' => 'w.name',
         'quantity' => 'm.quantity',
+        'balance_before' => 'balance_before',
         'balance_after' => 'm.balance_after',
         'user_name' => 'u.last_name',
     ];
 
     private const SELECT = "m.id, m.reference, m.type, m.state, m.reason, m.product_id, m.warehouse_id, m.to_warehouse_id, m.quantity, m.unit_cost,
-        m.balance_after, m.supplier_id, m.document, m.moved_on, m.notes, m.created_at, m.voucher_id, v.reference AS voucher_reference,
+        m.balance_after,
+        -- Stock avant (même dépôt, même état que balance_after) : on retire l'effet du mouvement (Movement::sign ; ajustement = écart signé)
+        ROUND(m.balance_after - CASE WHEN m.type IN ('in', 'downgrade', 'adjust') THEN m.quantity ELSE -m.quantity END, 3) AS balance_before,
+        m.supplier_id, m.document, m.moved_on, m.notes, m.created_at, m.voucher_id, v.reference AS voucher_reference,
         p.sku, p.name AS product_name, p.unit, w.name AS warehouse_name, tw.name AS to_warehouse_name, s.name AS supplier_name,
         CONCAT(u.first_name, ' ', u.last_name) AS user_name";
 

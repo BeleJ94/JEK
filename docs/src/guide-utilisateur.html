@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Jek company — Guide utilisateur</title>
+<!--
+  Source du guide utilisateur. Pour régénérer docs/JEK-Guide-utilisateur.pdf :
+  php bin/build-docs.php
+-->
+<link rel="stylesheet" href="doc.css">
+</head>
+<body>
+
+<section class="cover">
+  <img class="logo" src="../../public/assets/img/logo.png" alt="Jek company">
+  <div class="band">
+    <small>GUIDE UTILISATEUR</small>
+    <h2>Logiciel de gestion de stock et de ventes</h2>
+    <p>Présentation du logiciel et mode d'emploi de chaque module : tableau de bord, stock, tendance des ventes, réservations, factures, livraisons, encaissements et rapports.</p>
+  </div>
+  <footer>
+    <img src="img/logo-belej.png" alt="BELEJ-CONSULTING">
+    <div><strong>Logiciel édité par BELEJ-CONSULTING</strong><br>b2b@belej-consulting.com · www.belej-consulting.com</div>
+    <div class="right">Jek company<br>Version du 11 décembre 2026</div>
+  </footer>
+</section>
+
+<h1>Sommaire</h1>
+<ul class="toc">
+  <li><span>1</span>Présentation du logiciel</li>
+  <li><span>2</span>Premiers pas</li>
+  <li><span>3</span>Rôles et droits</li>
+  <li><span>4</span>Tableau de bord</li>
+  <li><span>5</span>Articles et stock</li>
+  <li><span>6</span>Mouvements de stock</li>
+  <li><span>7</span>Clients et fournisseurs</li>
+  <li><span>8</span>Réservations</li>
+  <li><span>9</span>Factures et encaissements</li>
+  <li><span>10</span>Livraisons et bon signé</li>
+  <li><span>11</span>Retours et avoirs</li>
+  <li><span>12</span>Documents imprimés</li>
+  <li><span>13</span>Rapports</li>
+  <li><span>14</span>Administration</li>
+  <li><span>15</span>Audit des mouvements</li>
+  <li><span>16</span>Trésorerie</li>
+  <li><span>17</span>Règles à retenir</li>
+  <li><span>18</span>Questions fréquentes</li>
+</ul>
+<div class="note"><b>Nouveautés de cette version</b>
+Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 3) · tableau de bord à cinq graphiques interactifs (chapitre 4) · panneau <strong>Tendance des ventes</strong> et fenêtres d'aperçu sur les listes (chapitre 5) · colonne <strong>Stock avant</strong> dans le journal des mouvements (chapitre 6) · rôle <strong>Audit</strong> et page <strong>Audit des mouvements</strong> (chapitre 15) · <strong>Trésorerie</strong> : tableau de bord (à traiter, courbe de liquidité détaillée au clic, échéances), répertoire des comptes avec exports et caisse du jour, mouvements et synthèse comparée à la période précédente, position avec point bas (chapitre 16).</div>
+
+<!-- 1 -->
+<h1><span class="n">1</span>Présentation du logiciel</h1>
+<p>Le logiciel tient le stock de l'entreprise et suit chaque vente du début à la fin, de la demande du client jusqu'au dernier paiement, sans rien saisir deux fois.</p>
+<h2>À quoi il sert</h2>
+<ul>
+  <li><strong>Connaître le stock à tout moment</strong> : quantité de chaque article par dépôt, en bon état et en mauvais état, avec ce qui est déjà réservé pour un client.</li>
+  <li><strong>Vendre à des entreprises</strong> : une demande de client devient une réservation, qui produit sa facture, ses bons de livraison et le suivi de ses paiements.</li>
+  <li><strong>Savoir qui doit quoi</strong> : factures payées, payées en partie, en retard ; solde de chaque client.</li>
+  <li><strong>Piloter</strong> : graphiques du tableau de bord, articles les plus demandés, rapports exportables.</li>
+  <li><strong>Garder la trace</strong> : chaque opération est numérotée, datée et rattachée à son auteur dans le journal d'activité.</li>
+</ul>
+<h2>La chaîne de vente</h2>
+<p>Une vente suit toujours le même chemin. Chaque étape reprend les données de la précédente.</p>
+<div class="chain">
+  <div><strong>Demande</strong>Une entreprise cliente commande</div>
+  <div><strong>Réservation</strong>Le stock est mis de côté</div>
+  <div><strong>Facture</strong>Créée automatiquement</div>
+  <div><strong>Livraison</strong>En une ou plusieurs fois</div>
+  <div><strong>Encaissement</strong>En un ou plusieurs paiements</div>
+</div>
+<div class="note"><b>À savoir</b>Un paiement peut être reçu à tout moment, y compris avant la livraison. La facture peut être corrigée (prix et remises) après sa création.</div>
+<h2>Les modules</h2>
+<table>
+  <tr><th>Module</th><th>Ce qu'on y fait</th></tr>
+  <tr><td>Tableau de bord</td><td>Indicateurs du jour et cinq graphiques interactifs : mouvements, santé du stock, stock par dépôt, valeur du stock, ventes et encaissements ; réservations en cours, articles à réapprovisionner.</td></tr>
+  <tr><td>Articles &amp; stock</td><td>Catalogue des articles, niveau de stock par dépôt, fiche de synthèse de chaque article, panneau de tendance des ventes (forte, moyenne, faible demande).</td></tr>
+  <tr><td>Mouvements</td><td>Entrées, sorties, transferts entre dépôts, inventaires, déclassements et remises en état ; le bon de stock qui justifie chaque mouvement.</td></tr>
+  <tr><td>Réservations</td><td>Commandes des clients : articles réservés, livraisons, paiements, retours.</td></tr>
+  <tr><td>Factures</td><td>Répertoire des factures, état de paiement, correction des montants, impression PDF.</td></tr>
+  <tr><td>Livraisons</td><td>Bons de livraison, dépôt du bon signé par le client.</td></tr>
+  <tr><td>Documents imprimés</td><td>Facture, bons et avoir en PDF, avec le logo et les cadres de signature.</td></tr>
+  <tr><td>Rapports</td><td>Cinq rapports de stock et d'activité, exportables en Excel et en PDF.</td></tr>
+  <tr><td>Clients &amp; fournisseurs</td><td>Fiches des clients (avec leur compte) et des fournisseurs.</td></tr>
+  <tr><td>Administration</td><td>Dépôts, catégories, utilisateurs, journal d'activité.</td></tr>
+</table>
+
+<!-- 2 -->
+<h1><span class="n">2</span>Premiers pas</h1>
+<h2>Se connecter</h2>
+<ol class="steps">
+  <li>Ouvrez l'adresse du logiciel dans votre navigateur.</li>
+  <li>Saisissez votre adresse e-mail et votre mot de passe, puis validez.</li>
+  <li>Vous arrivez sur le tableau de bord.</li>
+</ol>
+<div class="note warn"><b>Attention</b>Après 5 mots de passe erronés de suite, le compte est verrouillé pendant 15 minutes. La Direction voit les comptes verrouillés dans le menu Utilisateurs.</div>
+<h2>Se repérer dans l'écran</h2>
+<ul>
+  <li><strong>Menu bleu en haut</strong> : un clic ouvre un module. Vous ne voyez que les modules auxquels votre rôle donne accès.</li>
+  <li><strong>Fil d'Ariane</strong> sous le menu : il indique où vous êtes et permet de remonter d'un niveau.</li>
+  <li><strong>Recherche</strong> en haut de page, ou raccourci <strong>Ctrl + K</strong>.</li>
+  <li><strong>Cloche</strong> : alertes à traiter (articles en rupture ou sous le seuil, comptes verrouillés, connexions refusées).</li>
+  <li><strong>FR / EN</strong> : langue de l'interface.</li>
+</ul>
+<h2>Les listes</h2>
+<p>Toutes les listes fonctionnent de la même façon :</p>
+<ul>
+  <li>un champ <strong>Rechercher</strong> et des filtres au-dessus du tableau ;</li>
+  <li>un clic sur un titre de colonne trie la liste ;</li>
+  <li>un clic sur une ligne ouvre la fiche, ou une <strong>fenêtre d'aperçu</strong> sur les listes d'articles, de mouvements et de bons de stock (voir ci-dessous) ;</li>
+  <li>les boutons <strong>Excel</strong> et <strong>PDF</strong> exportent ce qui est affiché, filtres compris.</li>
+</ul>
+<h2>La fenêtre d'aperçu <span class="new">NOUVEAU</span></h2>
+<p>Sur les listes <strong>Articles</strong>, <strong>Journal des mouvements</strong> et <strong>Bons de stock</strong>, un clic sur une ligne ouvre une fenêtre qui résume l'élément sans quitter la liste : chiffres clés, détail et derniers mouvements. Trois boutons en bas de la fenêtre :</p>
+<ul>
+  <li><strong>Voir plus de détails</strong> : ouvre la fiche complète ;</li>
+  <li><strong>Excel</strong> et <strong>PDF</strong> : exportent le contenu de la fenêtre.</li>
+</ul>
+<h2>Les enregistrements</h2>
+<p>Avant d'enregistrer une opération importante, une fenêtre récapitule ce qui va être fait et demande confirmation. Si une saisie est refusée, le champ en cause est signalé avec la raison du refus ; rien n'est enregistré tant que l'erreur n'est pas corrigée.</p>
+
+<!-- 3 -->
+<h1><span class="n">3</span>Rôles et droits</h1>
+<p>Chaque utilisateur a un rôle. Le rôle décide de ce qu'il voit et de ce qu'il peut enregistrer.</p>
+<table class="roles">
+<tr><th>Action</th><th>Direction</th><th>Gestionnaire de stock</th><th>Magasinier</th><th>Financier</th><th>Consultation</th><th>Audit</th></tr>
+  <tr><td>Voir le tableau de bord, les articles, le stock, les mouvements, les réservations et les livraisons (en quantités)</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+  <tr><td>Voir les prix, montants et factures</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+  <tr><td>Enregistrer une entrée, une sortie, un transfert, un déclassement</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Livrer, déposer un bon signé, enregistrer un retour</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Réserver, annuler une réservation</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Encaisser un paiement, modifier les montants d'une facture</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Voir les clients et leur compte</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td></tr>
+  <tr><td>Gérer les clients</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Créer et modifier les articles, faire un inventaire, une remise en état, gérer les fournisseurs</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Voir les coûts d'achat, la valeur du stock, les rapports</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td></tr>
+  <tr><td>Consulter le journal d'activité</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td></tr>
+  <tr><td>Gérer les dépôts, les catégories et les utilisateurs</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Voir la trésorerie : soldes, journal, clôtures, rapport des comptes</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td></tr>
+  <tr><td>Saisir une dépense, une recette, un virement ; clôturer la caisse</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Créer et paramétrer les comptes de trésorerie</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Auditer les mouvements (page Audit, rapport d'audit)</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td></tr>
+</table>
+<div class="note"><b>Magasinier</b>Le Magasinier travaille en quantités : il ne voit aucun prix, montant, coût ni paiement, nulle part dans le logiciel (listes, fiches, fenêtres d'aperçu, exports, graphiques). Il reçoit, sort, transfère et livre la marchandise.</div>
+<div class="note"><b>Audit</b>Le compte Audit voit tout, montants et coûts compris, mais n'enregistre rien. Il dispose de la page <strong>Audit des mouvements</strong> (chapitre 15). Le Gestionnaire de stock n'y a pas accès : on ne contrôle pas ses propres saisies.</div>
+<div class="note"><b>Financier</b>Le Financier voit tous les chiffres : coûts, valeur du stock, prix, factures, paiements, comptes clients et rapports. Il encaisse et corrige les montants des factures, mais ne réserve pas, ne livre pas et n'enregistre aucun mouvement de stock.</div>
+
+<!-- 4 -->
+<h1><span class="n">4</span>Tableau de bord <span class="new">NOUVEAU</span></h1>
+<p>L'accueil réunit les indicateurs du jour et cinq graphiques interactifs. Chaque graphique se lit de la même façon : survolez-le pour afficher une infobulle détaillée, cliquez sur un point, une part ou une barre pour ouvrir le détail dans une fenêtre, filtrable et exportable en Excel ou en PDF. Le lien <strong>Afficher les données</strong> donne les chiffres sous forme de tableau.</p>
+<h2>Indicateurs</h2>
+<p>Articles actifs, ruptures, stocks bas, valeur du stock et mouvements du jour. Un clic sur un indicateur ouvre une fenêtre de détail filtrable et exportable.</p>
+<h2>Les graphiques</h2>
+<table>
+  <tr><th>Graphique</th><th>Ce qu'il montre et comment l'utiliser</th><th>Visible par</th></tr>
+  <tr><td>Évolution des mouvements</td><td>Courbes des entrées, sorties et autres mouvements sur 7, 30 ou 90 jours, avec une moyenne mobile sur 7 jours. Les cartes au-dessus de la courbe donnent le total de chaque série et son évolution par rapport à la période précédente ; un clic sur une carte affiche ou masque sa courbe. Un clic sur un jour ouvre ses mouvements.</td><td>Tous</td></tr>
+  <tr><td>Santé du stock</td><td>Anneau des articles en stock, en stock bas, en rupture et désactivés. Au survol, le centre affiche le nombre et le pourcentage ; un clic ouvre la liste des articles concernés dans une fenêtre.</td><td>Tous</td></tr>
+  <tr><td>Stock par dépôt</td><td>Barres du disponible, du réservé et du mauvais état de chaque dépôt. La bascule <strong>Quantités / Valeur</strong> n'apparaît que pour ceux qui voient les coûts. Un clic sur un dépôt ouvre ses articles dans une fenêtre.</td><td>Tous</td></tr>
+  <tr><td>Valeur du stock</td><td>Courbe de la valeur du stock sur 30, 90 ou 180 jours, avec la valeur actuelle, la variation, le plus haut et le plus bas de la période. Un clic sur un jour ouvre les mouvements qui ont fait varier la valeur.</td><td>Direction, Gestionnaire, Financier</td></tr>
+  <tr><td>Ventes et encaissements</td><td>Courbes du réservé, du facturé et de l'encaissé, regroupées par semaine au-delà de 30 jours. Une carte <strong>Reste à encaisser</strong> s'affiche en orange s'il reste de l'argent à recevoir. Un clic sur un point ouvre, selon la courbe la plus proche : les réservations faites, les factures émises ou les factures encaissées ce jour-là (ou cette semaine-là).</td><td>Direction, Gestionnaire, Financier, Consultation</td></tr>
+</table>
+<div class="note warn"><b>Lire les chiffres</b>La valeur passée du stock est <strong>estimée</strong> : elle est recalculée à partir des mouvements, au coût actuel de chaque article. Les quantités par dépôt additionnent toutes les unités (sacs, litres, pièces) : elles donnent un ordre de grandeur, pas un total physique.</div>
+<h2>Plus bas sur la page</h2>
+<p>Les réservations en cours des clients et les articles à réapprovisionner, chacun avec ses filtres et ses exports.</p>
+
+<!-- 5 -->
+<h1><span class="n">5</span>Articles et stock</h1>
+<h2>Deux états de marchandise</h2>
+<ul>
+  <li><strong>Bon état</strong> : la marchandise vendable. C'est elle que l'on réserve et que l'on livre.</li>
+  <li><strong>Mauvais état</strong> : la marchandise abîmée, périmée ou défectueuse. Elle est comptée à part et n'est jamais vendue.</li>
+</ul>
+<p>Dans le bon état, le logiciel distingue le <strong>réservé</strong> (promis à un client) et le <strong>non réservé</strong> (encore disponible à la vente).</p>
+<h2>Créer un article</h2>
+<ol class="steps">
+  <li>Menu Articles &amp; stock, bouton de création.</li>
+  <li>Renseignez la référence, le nom, la catégorie et l'unité (pièce, carton, sac…).</li>
+  <li>Indiquez le prix de vente et le seuil d'alerte : en dessous de cette quantité, l'article passe en « Stock bas ».</li>
+  <li>Réglez la TVA : activée ou non pour cet article, avec son taux (16 % proposé par défaut).</li>
+  <li>Enregistrez. Le stock se constitue ensuite par une entrée (chapitre 6).</li>
+</ol>
+<div class="note"><b>TVA par article</b>Si la TVA est activée sur un article, elle est calculée automatiquement sur chaque réservation et chaque facture qui le contient. Le taux en vigueur au moment de la réservation est conservé sur la facture.</div>
+<h2>La liste des articles et sa fenêtre d'aperçu</h2>
+<p>La liste occupe la partie principale de la page. Un clic sur une ligne ouvre la <strong>fiche de stock</strong> de l'article dans une fenêtre : stock en bon état, réservé, disponible, mauvais état, stock par dépôt et 8 derniers mouvements. Les boutons <strong>Voir plus de détails</strong>, <strong>Excel</strong> et <strong>PDF</strong> sont en bas de la fenêtre.</p>
+<h2>Le panneau Tendance des ventes <span class="new">NOUVEAU</span></h2>
+<p>À droite de la liste, un panneau discret classe les articles selon leur demande, calculée sur les <strong>quantités livrées</strong>, retours déduits :</p>
+<table>
+  <tr><th>Classe</th><th>Règle</th></tr>
+  <tr><td>Forte demande</td><td>Les articles qui font ensemble 80 % des ventes.</td></tr>
+  <tr><td>Demande moyenne</td><td>Les 15 % suivants.</td></tr>
+  <tr><td>Faible demande</td><td>Le reste, y compris les articles sans vente sur la période.</td></tr>
+</table>
+<ul>
+  <li><strong>Période</strong> : 30, 90, 180 ou 365 jours. Chaque article est comparé à la période précédente de même durée : <em>en hausse</em>, <em>stable</em>, <em>en baisse</em> (écart de plus de 10 %), <em>nouveau</em> ou <em>aucune vente</em>.</li>
+  <li><strong>Onglets Forte / Moyenne / Faible</strong> : affichent la liste de chaque classe, avec la part des ventes et une mini-courbe mensuelle.</li>
+  <li><strong>Filtres</strong> : la catégorie et le dépôt choisis au-dessus de la liste s'appliquent aussi au panneau.</li>
+  <li>Un clic sur un article du panneau ouvre sa <strong>fenêtre de tendance</strong> : quantités vendues, part des ventes, évolution, ventes mois par mois et stock disponible, avec les mêmes boutons Voir plus de détails, Excel et PDF.</li>
+</ul>
+<h2>La fiche d'un article</h2>
+<figure><img src="img/article.png" alt=""><figcaption>Fiche d'un article : position de stock, prix et valeur, derniers mouvements, stock par dépôt, réservations en cours.</figcaption></figure>
+<ul>
+  <li><strong>Position de stock</strong> : bon état, réservé, non réservé, mauvais état. La jauge montre en vert le non réservé, en bleu le réservé ; le repère orange marque le seuil d'alerte.</li>
+  <li><strong>Prix et valeur</strong> : prix de vente, coût d'achat (coût moyen pondéré), marge unitaire, valeur du stock. Les coûts ne sont visibles que de la Direction, du Gestionnaire de stock et du Financier ; le Magasinier ne voit pas ce bloc.</li>
+  <li><strong>Derniers mouvements</strong> : chaque ligne rappelle le numéro de son bon de stock ; un clic ouvre le bon.</li>
+  <li><strong>Boutons</strong> : Entrée, Sortie, Réserver ; le menu « Plus » donne Transfert, Inventaire, Déclassement, Modifier, Désactiver.</li>
+</ul>
+<div class="note warn"><b>Suppression</b>Un article qui a déjà des mouvements ne peut pas être supprimé : son historique doit rester. On le désactive pour qu'il ne soit plus proposé.</div>
+
+<!-- 6 -->
+<h1><span class="n">6</span>Mouvements de stock</h1>
+<p>Toute variation de stock passe par un mouvement. Chaque mouvement reçoit un numéro (<strong>MV-AAAAMM-0001</strong>) et ne peut pas passer inaperçu : il figure dans l'historique de l'article et dans le journal.</p>
+<p>Le menu Mouvements se déroule en deux entrées : le <strong>Journal des mouvements</strong> (une ligne par article mouvementé) et les <strong>Bons de stock</strong> (un bon par saisie, qui réunit tous ses articles).</p>
+<table>
+  <tr><th>Type</th><th>Effet sur le stock</th><th>Exemples de motif</th></tr>
+  <tr><td>Entrée</td><td>Augmente le stock d'un dépôt, en bon ou en mauvais état</td><td>Achat, production, stock initial</td></tr>
+  <tr><td>Sortie</td><td>Diminue le stock d'un dépôt</td><td>Consommation interne, perte ou casse, périmé, retour fournisseur</td></tr>
+  <tr><td>Transfert</td><td>Déplace une quantité d'un dépôt vers un autre</td><td>Du dépôt principal vers le magasin</td></tr>
+  <tr><td>Inventaire</td><td>Aligne le stock du logiciel sur la quantité réellement comptée</td><td>Écart d'inventaire</td></tr>
+  <tr><td>Déclassement</td><td>Fait passer une quantité du bon état au mauvais état</td><td>Abîmé ou cassé, périmé, défaut de fabrication</td></tr>
+  <tr><td>Remise en état</td><td>Fait repasser une quantité du mauvais état au bon état</td><td>Réparé, erreur de tri</td></tr>
+</table>
+<h2>Le journal des mouvements</h2>
+<p>Chaque ligne indique la date, le numéro, l'article, le dépôt, le type, puis <strong>Stock avant</strong> <span class="new">NOUVEAU</span>, <strong>Quantité</strong> et <strong>Stock après</strong> : on lit d'un coup d'œil d'où l'on part, ce qui a bougé et où l'on arrive. Un clic sur une ligne ouvre la fenêtre d'aperçu du mouvement, avec les mêmes informations, le motif, l'auteur et le bon de stock lié.</p>
+<h2>Enregistrer un mouvement</h2>
+<figure><img src="img/mouvement.png" alt=""><figcaption>Nouveau mouvement : on choisit le type, le dépôt et le motif, puis on saisit une quantité sur chaque article concerné.</figcaption></figure>
+<ol class="steps">
+  <li>Menu Mouvements, nouveau mouvement (ou bouton Entrée / Sortie depuis la fiche d'un article).</li>
+  <li>Choisissez le type, le dépôt, l'état de la marchandise, le motif et la date. Pour un achat, indiquez le fournisseur et le numéro de pièce.</li>
+  <li>Recherchez les articles et saisissez la quantité sur chaque ligne concernée. Plusieurs articles peuvent être traités en une fois.</li>
+  <li>Vérifiez la sélection à droite, puis Enregistrer. Le logiciel crée le bon de stock de cette saisie et affiche sa fiche, prête à imprimer.</li>
+</ol>
+<div class="note warn"><b>Une vente ne se saisit pas ici</b>La sortie de stock d'une vente est créée automatiquement par la livraison d'une réservation. Une sortie manuelle avec le motif « Vente » est refusée, pour éviter de sortir deux fois la même marchandise.</div>
+<div class="note"><b>Coût d'achat</b>À chaque entrée d'achat, le coût unitaire saisi met à jour le coût moyen pondéré de l'article, qui sert à valoriser le stock. Le Magasinier saisit les quantités ; le coût est vu et renseigné par la Direction ou le Gestionnaire de stock.</div>
+<h2>Le bon de stock</h2>
+<p>Chaque mouvement saisi est justifié par un bon. Un seul bon réunit tous les articles d'une même saisie : une réception de dix articles donne un bon d'entrée de dix lignes.</p>
+<table>
+  <tr><th>Mouvement</th><th>Bon créé</th><th>Numéro</th></tr>
+  <tr><td>Entrée</td><td>Bon d'entrée</td><td>BE-AAAA-0001</td></tr>
+  <tr><td>Sortie</td><td>Bon de sortie</td><td>BS-AAAA-0001</td></tr>
+  <tr><td>Transfert</td><td>Bon de transfert</td><td>BT-AAAA-0001</td></tr>
+  <tr><td>Inventaire</td><td>Fiche d'inventaire</td><td>INV-AAAA-0001</td></tr>
+  <tr><td>Déclassement, remise en état</td><td>Bon de changement d'état</td><td>BC-AAAA-0001</td></tr>
+</table>
+<figure><img src="img/bon-entree.png" alt=""><figcaption>Fiche d'un bon d'entrée : fournisseur, pièce, articles reçus avec leur coût, valeur du bon et dépôt du justificatif.</figcaption></figure>
+<ol class="steps">
+  <li>Après l'enregistrement, ou depuis Mouvements › Bons de stock, ouvrez le bon. Un clic sur une ligne de la liste affiche d'abord sa fenêtre d'aperçu (articles du bon, justificatif) ; <strong>Voir plus de détails</strong> ouvre la fiche.</li>
+  <li>Cliquez sur Imprimer le bon (PDF) et faites-le signer (chapitre 12).</li>
+  <li>Dans le bloc Justificatif, déposez le scan ou la photo du bon signé, ou la pièce du fournisseur, avec le nom du signataire.</li>
+  <li>Le bon passe de « Sans justificatif » à « Justifié ». Le bouton Voir le justificatif l'affiche à tout moment.</li>
+</ol>
+<ul>
+  <li>Le répertoire des bons se filtre par type, dépôt, fournisseur, justificatif et période. Il compte les bons qui n'ont pas encore de justificatif.</li>
+  <li>Le justificatif est facultatif : PDF, JPG ou PNG, 8 Mo au plus, un seul fichier par bon (un nouveau dépôt remplace le précédent).</li>
+  <li>Les coûts et la valeur du bon n'apparaissent que sur un bon d'entrée, pour la Direction, le Gestionnaire de stock et le Financier.</li>
+</ul>
+<div class="note warn"><b>Un bon ne se modifie pas</b>Une erreur se corrige par un bon inverse (une sortie pour annuler une entrée de trop) ou par un inventaire. La trace des deux opérations est conservée.</div>
+<div class="note"><b>Ventes</b>La livraison d'une réservation a déjà son bon de livraison, et un retour client son avoir : ces mouvements n'ont pas de bon de stock en plus.</div>
+
+<!-- 7 -->
+<h1><span class="n">7</span>Clients et fournisseurs</h1>
+<h2>Clients</h2>
+<p>Les clients sont des entreprises. Chaque fiche porte le nom, le contact, le téléphone et l'adresse, repris sur les factures et les bons de livraison.</p>
+<p>La fiche client présente son compte : total facturé, total payé, solde restant dû, réservations et derniers paiements. La liste des clients affiche le solde de chacun. Les clients sont consultés par la Direction, le Gestionnaire de stock et le Financier.</p>
+<h2>Fournisseurs</h2>
+<p>Les fournisseurs servent à rattacher les entrées d'achat. La liste indique pour chacun le nombre d'entrées et la date de la dernière. Le rapport « Approvisionnements » détaille les achats par fournisseur.</p>
+
+<!-- 8 -->
+<h1><span class="n">8</span>Réservations</h1>
+<p>La réservation est le point de départ de toute vente. Elle met le stock de côté pour le client et crée aussitôt sa facture. Seuls la Direction et le Gestionnaire de stock réservent.</p>
+<h2>Créer une réservation</h2>
+<figure><img src="img/reservation-new.png" alt=""><figcaption>Nouvelle réservation : client, dépôt, puis une ligne par article avec quantité, prix, remise et TVA.</figcaption></figure>
+<ol class="steps">
+  <li>Menu Réservations, nouvelle réservation (ou bouton Réserver depuis la fiche d'un article).</li>
+  <li>Choisissez le client, le dépôt, la date, et au besoin la référence du bon de commande du client et la date de livraison prévue.</li>
+  <li>Ajoutez les articles : quantité, prix unitaire (le prix de vente est proposé), remise éventuelle. La TVA de chaque article s'applique seule.</li>
+  <li>Si le client verse un acompte, saisissez-le avec son mode de paiement.</li>
+  <li>Enregistrez. La réservation reçoit son numéro (RES-AAAA-0001) et sa facture (FAC-AAAA-0001).</li>
+</ol>
+<div class="note warn"><b>Contrôle du disponible</b>On ne peut pas réserver plus que le stock non réservé du dépôt choisi. La ligne en cause est signalée et rien n'est enregistré.</div>
+<h2>La fiche d'une réservation</h2>
+<figure><img src="img/reservation.png" alt=""><figcaption>Fiche d'une réservation : articles, totaux, formulaire de livraison, paiements et bons de livraison.</figcaption></figure>
+<p>Tout se fait depuis cette fiche : livrer (chapitre 10), encaisser (chapitre 9), enregistrer un retour (chapitre 11), ouvrir la facture, annuler. Chacun n'y voit que les blocs que son rôle autorise : le Magasinier y voit les articles et les quantités à livrer, sans prix ni paiements.</p>
+<h2>États d'une réservation</h2>
+<table>
+  <tr><th>État</th><th>Signification</th></tr>
+  <tr><td>Réservé, non payé</td><td>Stock mis de côté, il reste à livrer et à encaisser.</td></tr>
+  <tr><td>Réservé, payé</td><td>Entièrement payée, il reste à livrer.</td></tr>
+  <tr><td>Livré, non payé</td><td>Tout est livré, il reste un solde à encaisser.</td></tr>
+  <tr><td>Livré</td><td>Tout est livré et payé.</td></tr>
+  <tr><td>Annulé</td><td>Réservation annulée, le stock est redevenu disponible.</td></tr>
+</table>
+<p>Le Magasinier, qui ne voit pas les paiements, voit seulement « Réservé » ou « Livré ».</p>
+<div class="note warn"><b>Annulation</b>Une réservation ne peut être annulée que si rien n'a encore été livré. Sa facture garde son numéro et passe à l'état « Annulée » ; elle ne compte plus dans les totaux.</div>
+
+<!-- 9 -->
+<h1><span class="n">9</span>Factures et encaissements</h1>
+<h2>La facture</h2>
+<p>La facture naît avec la réservation : il n'y a rien à ressaisir. Elle porte une échéance à 30 jours et il n'y en a qu'une par réservation.</p>
+<figure><img src="img/facture.png" alt=""><figcaption>Fiche d'une facture : lignes, remises, TVA, paiements reçus et reste à payer.</figcaption></figure>
+<ul>
+  <li><strong>Imprimer</strong> : le bouton PDF affiche la facture, prête à imprimer ou à envoyer, avec le logo et les cadres de signature (chapitre 12).</li>
+  <li><strong>Modifier les montants</strong> : la Direction, le Gestionnaire de stock et le Financier peuvent corriger la facture ligne par ligne (prix unitaire et remise). Les totaux, la TVA et le reste à payer sont recalculés.</li>
+  <li><strong>Répertoire</strong> : le menu Factures liste toutes les factures avec leur total, le payé, le reste à payer et l'échéance.</li>
+</ul>
+<table>
+  <tr><th>État de la facture</th><th>Signification</th></tr>
+  <tr><td>À payer</td><td>Aucun paiement reçu, échéance non dépassée.</td></tr>
+  <tr><td>Payée en partie</td><td>Un ou plusieurs paiements reçus, il reste un solde.</td></tr>
+  <tr><td>En retard</td><td>Échéance dépassée avec un solde restant.</td></tr>
+  <tr><td>Payée</td><td>Soldée.</td></tr>
+  <tr><td>Annulée</td><td>La réservation a été annulée.</td></tr>
+</table>
+<h2>Encaisser un paiement</h2>
+<p>L'encaissement est fait par la Direction, le Gestionnaire de stock ou le Financier.</p>
+<ol class="steps">
+  <li>Ouvrez la réservation ou sa facture.</li>
+  <li>Dans le bloc Paiements, saisissez le montant (le reste à payer est proposé), le mode de paiement, la date et la référence du paiement.</li>
+  <li>Cliquez sur Encaisser.</li>
+</ol>
+<p>Modes de paiement : espèces, mobile money, virement, chèque, autre. Une facture peut recevoir autant de paiements que nécessaire, avant ou après la livraison.</p>
+<p>Chaque paiement entre aussitôt en <strong>trésorerie</strong>, dans le compte de son mode de paiement (chapitre 16).</p>
+
+<!-- 10 -->
+<h1><span class="n">10</span>Livraisons et bon signé</h1>
+<p>Une réservation peut être livrée en une fois ou en plusieurs. Chaque livraison produit son propre bon de livraison (BL-AAAA-0001) et sort la marchandise du stock. La livraison est faite par la Direction, le Gestionnaire de stock ou le Magasinier.</p>
+<h2>Livrer</h2>
+<ol class="steps">
+  <li>Ouvrez la réservation, bloc Livrer.</li>
+  <li>Le reste à livrer de chaque article est proposé. Pour une livraison partielle, modifiez les quantités ; mettez 0 pour ne pas livrer un article cette fois.</li>
+  <li>Indiquez la date et cliquez sur Livrer. Le bon de livraison est créé.</li>
+</ol>
+<h2>Faire signer et déposer le bon</h2>
+<figure><img src="img/livraison.png" alt=""><figcaption>Fiche d'un bon de livraison : les trois étapes, le détail livré et le dépôt du bon signé.</figcaption></figure>
+<ol class="steps">
+  <li>Ouvrez le bon (menu Livraisons, ou depuis la réservation) et cliquez sur Bon de livraison (PDF) pour l'imprimer.</li>
+  <li>Le client signe le bon à la réception de la marchandise, dans le cadre « Reçu par le client » ; le livreur signe le cadre « Livré par ».</li>
+  <li>Scannez ou photographiez le bon signé, puis déposez le fichier dans le bloc Bon signé, avec le nom de la personne qui a signé.</li>
+  <li>Le bon passe de « À signer » à « Signé ». Le bouton Voir le bon signé l'affiche à tout moment.</li>
+</ol>
+<div class="note"><b>Fichier accepté</b>PDF, JPG ou PNG, 8 Mo au plus. Un seul fichier par bon : un nouveau dépôt remplace le précédent. Pour un bon de plusieurs pages, réunissez-les dans un seul PDF.</div>
+<div class="note"><b>Suivi</b>Le menu Livraisons affiche le nombre de bons qui attendent encore leur version signée. Le filtre « À signer » en donne la liste.</div>
+
+<!-- 11 -->
+<h1><span class="n">11</span>Retours et avoirs</h1>
+<p>Quand un client rend de la marchandise déjà livrée, on enregistre un retour depuis la fiche de la réservation.</p>
+<ol class="steps">
+  <li>Ouvrez la réservation, bloc Retours et avoirs.</li>
+  <li>Indiquez la quantité rendue pour chaque article, le motif et l'état de la marchandise reprise : bon état (elle redevient vendable) ou mauvais état.</li>
+  <li>Enregistrez. Un avoir est créé (AV-AAAA-0001), imprimable en PDF.</li>
+</ol>
+<ul>
+  <li>La marchandise rentre en stock dans l'état indiqué.</li>
+  <li>Le montant de l'avoir est déduit de ce que le client doit.</li>
+  <li>Si le client avait déjà tout payé, la fiche affiche « À rembourser au client » avec le montant.</li>
+</ul>
+<div class="note warn"><b>Limites</b>On ne peut retourner que ce qui a été livré. Un retour concerne un seul état de marchandise à la fois : si une partie est en bon état et l'autre abîmée, faites deux retours.</div>
+
+<!-- 12 -->
+<h1><span class="n">12</span>Documents imprimés</h1>
+<p>La facture, le bon de livraison, l'avoir et les bons de stock s'impriment en PDF depuis leur fiche. Tous ont la même présentation : le logo de l'entreprise en haut à gauche, le type et le numéro du document à droite, les lignes d'articles, les totaux, puis les cadres de signature.</p>
+<figure><img src="img/bon-imprime.png" alt=""><figcaption>Un bon d'entrée imprimé : logo, articles reçus, valeur du bon et trois cadres de signature.</figcaption></figure>
+<h2>Qui signe quoi</h2>
+<p>Chaque cadre porte le rôle du signataire, le nom du dépôt, du fournisseur ou du client quand il est connu, puis les lignes « Nom » et « Date » et la place pour la signature et le cachet.</p>
+<table>
+  <tr><th>Document</th><th>Cadres de signature</th></tr>
+  <tr><td>Facture</td><td>Établi par · Le client</td></tr>
+  <tr><td>Bon de livraison</td><td>Livré par (dépôt) · Reçu par le client</td></tr>
+  <tr><td>Avoir</td><td>Établi par · Le client</td></tr>
+  <tr><td>Bon d'entrée</td><td>Remis par (fournisseur) · Reçu par (dépôt) · Approuvé par</td></tr>
+  <tr><td>Bon de sortie</td><td>Remis par (dépôt) · Reçu par · Approuvé par</td></tr>
+  <tr><td>Bon de transfert</td><td>Expédié par (dépôt de départ) · Reçu par (dépôt d'arrivée) · Approuvé par</td></tr>
+  <tr><td>Fiche d'inventaire</td><td>Compté par · Approuvé par</td></tr>
+  <tr><td>Bon de déclassement ou de remise en état</td><td>Constaté par · Approuvé par</td></tr>
+</table>
+<div class="note"><b>Bon usage</b>Imprimez le document, faites-le signer, puis déposez sa version signée sur la fiche du bon (chapitres 6 et 10) : le papier peut alors être classé, la preuve reste dans le logiciel.</div>
+
+<!-- 13 -->
+<h1><span class="n">13</span>Rapports</h1>
+<p>Les rapports sont réservés à la Direction, au Gestionnaire de stock et au Financier. Chacun se filtre (période, dépôt, catégorie selon le rapport) et s'exporte en Excel ou en PDF.</p>
+<table>
+  <tr><th>Rapport</th><th>Ce qu'il montre</th></tr>
+  <tr><td>Produits en bon état</td><td>Stock vendable de chaque article : ce qui est réservé et ce qui reste disponible, avec sa valeur.</td></tr>
+  <tr><td>Produits en mauvais état</td><td>Marchandise abîmée, périmée ou défectueuse, et ce qui l'y a fait passer sur la période.</td></tr>
+  <tr><td>Réservé, payé, non réservé</td><td>Pour chaque article : réservé non payé, réservé payé, pas encore réservé. Un clic sur une quantité affiche les clients concernés.</td></tr>
+  <tr><td>Approvisionnements</td><td>Entrées d'achat de la période, par fournisseur et par article.</td></tr>
+  <tr><td>Mouvements par article</td><td>Stock de début et de fin de période, et ce qui l'a fait varier (entrées, sorties, transferts, inventaires, déclassements).</td></tr>
+</table>
+<p>Pour suivre la demande article par article, utilisez aussi le panneau <strong>Tendance des ventes</strong> de la page Articles (chapitre 5).</p>
+
+<!-- 14 -->
+<h1><span class="n">14</span>Administration</h1>
+<h2>Paramètres</h2>
+<figure><img src="img/parametres.png" alt=""><figcaption>Paramètres : dépôts et catégories, modifiables sur place.</figcaption></figure>
+<ul>
+  <li><strong>Dépôts</strong> : lieux où le stock est tenu (entrepôt, magasin, véhicule…). Chaque ligne se modifie sur place ; la coche en bout de ligne enregistre.</li>
+  <li><strong>Catégories</strong> : familles d'articles, qui servent de filtre dans les listes et les rapports.</li>
+  <li>La dernière ligne de chaque bloc sert à ajouter un dépôt ou une catégorie.</li>
+</ul>
+<div class="note warn"><b>Désactiver un dépôt</b>Un dépôt qui contient encore du stock ne peut pas être désactivé : transférez ou sortez d'abord son stock.</div>
+<h2>Utilisateurs</h2>
+<p>La Direction crée les comptes, attribue à chacun son rôle (chapitre 3 : Direction, Gestionnaire de stock, Magasinier, Financier, Consultation, Audit) et active ou désactive un compte. Un compte désactivé ne peut plus se connecter ; son historique est conservé.</p>
+<h2>Journal d'activité</h2>
+<p>Le journal enregistre qui a fait quoi et quand : créations, modifications, suppressions, connexions et connexions refusées. Il se filtre par action, type d'élément, utilisateur et période, et chaque entrée renvoie à la fiche concernée.</p>
+
+<!-- 15 -->
+<h1><span class="n">15</span>Audit des mouvements <span class="new">NOUVEAU</span></h1>
+<p>La page <strong>Audit</strong> (menu du même nom, comptes Direction et Audit) contrôle automatiquement chaque mouvement de stock et montre ce qui mérite une explication. Elle est en lecture seule : rien n'y est enregistré.</p>
+<h2>Les filtres</h2>
+<p>Une seule barre de filtres pilote toute la page : période (30 jours, 90 jours, un an ou dates libres), dépôt, auteur de la saisie, type de mouvement et contrôle. Chiffres, graphique et piste d'audit suivent immédiatement.</p>
+<h2>L'indice de conformité</h2>
+<p>C'est la part des mouvements de la période qui ne présentent <strong>aucune exception</strong>, c'est-à-dire aucun contrôle de gravité haute ou moyenne. Objectif : 95 % ou plus.</p>
+<table>
+  <tr><th>Indice</th><th>Appréciation</th></tr>
+  <tr><td>95 % et plus</td><td>Maîtrisé</td></tr>
+  <tr><td>De 85 à 95 %</td><td>À surveiller</td></tr>
+  <tr><td>Moins de 85 %</td><td>À traiter</td></tr>
+</table>
+<p>À côté : mouvements audités et nombre d'auteurs, valeur mouvementée, nombre et valeur des exceptions, exceptions de gravité haute. Un clic sur un chiffre filtre la piste d'audit.</p>
+<h2>Les huit contrôles</h2>
+<table>
+  <tr><th>Contrôle</th><th>Gravité</th><th>Règle</th></tr>
+  <tr><td>Écart d'inventaire</td><td>Haute</td><td>Un inventaire a modifié le stock : à rapprocher de la fiche de comptage signée.</td></tr>
+  <tr><td>Saisie tardive</td><td>Haute</td><td>Mouvement saisi plus de 3 jours après sa date.</td></tr>
+  <tr><td>Perte ou déclassement</td><td>Moyenne</td><td>Sortie pour perte, péremption ou destruction, ou passage en mauvais état.</td></tr>
+  <tr><td>Forte valeur</td><td>Moyenne</td><td>Valeur d'au moins 5 fois la valeur moyenne d'un mouvement sur la période.</td></tr>
+  <tr><td>Achat sans pièce</td><td>Moyenne</td><td>Entrée d'achat sans fournisseur ou sans numéro de pièce.</td></tr>
+  <tr><td>Bon sans justificatif</td><td>Observation</td><td>Bon de stock de plus de 7 jours sans justificatif signé déposé.</td></tr>
+  <tr><td>Motif « Autre » non expliqué</td><td>Observation</td><td>Motif « Autre » sans aucune note.</td></tr>
+  <tr><td>Saisie hors heures</td><td>Observation</td><td>Saisi avant 7 h, après 20 h ou le week-end.</td></tr>
+</table>
+<p>Chaque contrôle a sa carte : nombre de mouvements concernés, valeur, part de la période. Une carte verte indique « Aucun écart ». Un clic sur une carte filtre la piste d'audit sur ce contrôle ; un second clic retire le filtre.</p>
+<div class="note"><b>Observations</b>Les contrôles de gravité « Observation » restent visibles et filtrables, mais ne comptent pas dans l'indice : un bon peut être justifié plus tard, et une saisie du soir n'est pas une faute en soi.</div>
+<h2>Chronologie et auteurs</h2>
+<ul>
+  <li><strong>Chronologie</strong> : mouvements sans exception et exceptions, par jour (par semaine au-delà de trois mois). Un clic sur une barre ouvre ses exceptions dans une fenêtre exportable.</li>
+  <li><strong>Par auteur</strong> : pour chaque personne, mouvements saisis, taux d'exceptions (vert, orange au-delà de 5 %, rouge au-delà de 15 %) et exceptions de gravité haute. Un clic sur une ligne ne garde que ses saisies.</li>
+</ul>
+<h2>La piste d'audit et la fiche de contrôle</h2>
+<p>La piste d'audit liste chaque mouvement avec sa date, sa date de saisie, le délai entre les deux, sa valeur, son auteur et ses signalements. Les pastilles au-dessus filtrent en un clic : tous, exceptions, sans exception, ou un contrôle.</p>
+<p>Un clic sur une ligne ouvre la <strong>fiche de contrôle</strong> du mouvement :</p>
+<ul>
+  <li>quantité, valeur, délai de saisie et nombre de signalements ;</li>
+  <li>les huit contrôles, chacun conforme ou avec la raison du signalement ;</li>
+  <li>la traçabilité : date, saisie, auteur, dépôt, motif, pièce, bon de stock et son justificatif, notes ;</li>
+  <li>les autres lignes du même bon, pour voir la saisie complète ;</li>
+  <li>« Voir plus de détails » ouvre le bon (ou l'article), Excel et PDF exportent la fiche.</li>
+</ul>
+<h2>Le rapport d'audit</h2>
+<p>Les boutons <strong>Rapport Excel</strong> et <strong>Rapport d'audit (PDF)</strong> produisent un rapport des filtres en cours : synthèse et périmètre, indice de conformité, tableau des contrôles, tableau des auteurs et règles appliquées. La piste d'audit s'exporte aussi seule, ligne par ligne.</p>
+<!-- 16 -->
+<h1><span class="n">16</span>Trésorerie <span class="new">NOUVEAU</span></h1>
+<p>Le menu <strong>Trésorerie</strong> suit l'argent de l'entreprise, compte par compte : <strong>Caisse principale</strong> (espèces), <strong>Mobile money</strong> et <strong>Banque</strong>. La Direction et le Financier y saisissent ; le Gestionnaire de stock et l'Audit consultent ; le Magasinier et la Consultation n'y ont pas accès.</p>
+<p>Le menu compte trois entrées : <strong>Tableau de bord</strong> (où en est-on ?), <strong>Comptes de trésorerie</strong> (le répertoire de tous les comptes) et <strong>Mouvements</strong> (l'historique). La <strong>Caisse du jour</strong> s'ouvre depuis le répertoire, la fiche d'une caisse ou le tableau de bord.</p>
+<h2>Le répertoire des comptes</h2>
+<p>Un tableau de tous les comptes : nature, numéro, solde, entrées et sorties du jour, nombre de mouvements et état (pour une caisse, son statut de clôture avec un bouton <strong>Caisse du jour</strong>). Il se filtre par nature et par état (actifs par défaut), se trie par colonne et se recherche par nom, code ou numéro. Au-dessus, les totaux suivent les filtres : solde total, espèces, mobile money, banque, entrées et sorties du jour, nombre de comptes. <strong>Excel</strong> et <strong>PDF</strong> exportent la liste filtrée avec ces totaux et les filtres appliqués. Un clic sur une ligne ouvre la fiche du compte. La Direction y ajoute un compte (bouton <strong>Ajouter un compte</strong>).</p>
+<figure><img src="img/tr-comptes.png" alt=""><figcaption>Comptes de trésorerie : totaux, filtres, exports, et un accès direct à la Caisse du jour pour chaque caisse.</figcaption></figure>
+<h2>Les paiements clients entrent tout seuls</h2>
+<p>Chaque paiement encaissé sur une réservation (chapitre 9) crée automatiquement une recette « Paiement client » dans le compte de son mode de paiement : espèces et « autre » vont en caisse, mobile money sur le compte Mobile money, virement et chèque en banque. Il n'y a rien à ressaisir. Les paiements reçus avant la mise en place de la trésorerie ont été repris.</p>
+<h2>Le tableau de bord</h2>
+<p>La page d'entrée du menu Trésorerie se lit de haut en bas.</p>
+<figure><img src="img/tr-dashboard.png" alt=""><figcaption>Tableau de bord : disponible aujourd'hui, solde prévu à 30 jours, à traiter et courbe de liquidité (un clic sur un point ouvre le détail du jour).</figcaption></figure>
+<ul>
+  <li><strong>Bandeau</strong> : l'argent <strong>disponible aujourd'hui</strong>, détaillé en espèces, mobile money et banque ; à droite, le <strong>solde prévu dans 30 jours</strong> avec les entrées attendues et les sorties prévues (un clic ouvre la position détaillée). Le bouton <strong>Caisse du jour</strong> mène directement à la saisie.</li>
+  <li><strong>À traiter</strong> : uniquement ce qui demande une action, et chaque ligne ouvre le bon écran : caisse à clôturer (avec le nombre de jours), échéances en retard, dépenses sans justificatif, factures clients en retard, écarts de caisse du mois. Quand tout est en ordre, le bloc affiche « Rien à traiter ».</li>
+  <li><strong>Évolution de la liquidité</strong> : une courbe du solde total, 30 jours réels en trait plein puis 15 jours de prévision en pointillé. Un clic sur un point ouvre une fenêtre de détail : solde de début, entrées, sorties et solde du jour, puis la liste des mouvements (jour passé) ou des factures clients et échéances attendues (jour futur), avec un lien vers les mouvements ou la position. <strong>Position détaillée</strong> ouvre le tableau jour par jour.</li>
+  <li><strong>Comptes</strong> : une carte par compte (solde, mouvements du jour, statut de clôture des caisses) ; un clic ouvre la fiche du compte.</li>
+  <li><strong>Échéances à régler</strong> : celles en retard et des 30 prochains jours ; les suivantes sont repliées sous « Plus tard ».</li>
+</ul>
+<h2>Les mouvements</h2>
+<p>En haut de la liste, des raccourcis filtrent en un clic : <strong>Tous / Entrées / Sorties</strong>, la période (<strong>Aujourd'hui</strong>, <strong>7 jours</strong>, <strong>Ce mois</strong>, <strong>Mois dernier</strong>, <strong>Tout</strong>) et <strong>Dépenses sans justificatif</strong>. Sous les filtres, une ligne résume la sélection : entrées − sorties = solde net, et le nombre de mouvements.</p>
+<p>Onglet <strong>Liste</strong> : chaque mouvement d'argent avec son compte, son type, sa catégorie, son montant, le solde du compte après lui et un symbole de justificatif. Filtres : compte, sens, catégorie, dates, type, justificatif ; les totaux (entrées, sorties, solde net) suivent les filtres. Export Excel et PDF.</p>
+<h2>Saisir une dépense, une recette ou un virement</h2>
+<ol class="steps">
+  <li>Cliquez sur <strong>Dépense</strong>, <strong>Recette</strong> ou <strong>Virement</strong> (tableau de bord, mouvements ou fiche d'un compte).</li>
+  <li>Indiquez la date, le montant et le compte : le solde actuel et le solde après l'opération s'affichent sous la liste.</li>
+  <li>Pour une dépense ou une recette, choisissez la catégorie, écrivez un libellé, précisez le tiers et le numéro de pièce. Pour un virement, choisissez le compte débité et le compte crédité.</li>
+  <li>Enregistrez : le mouvement reçoit un numéro TR-AAAA-0001 et vous revenez sur la page d'où vous êtes parti.</li>
+</ol>
+<table>
+  <tr><th>Sens</th><th>Catégories</th></tr>
+  <tr><td>Recette</td><td>Autre recette, apport en capital, emprunt reçu, remboursement reçu (les paiements clients sont automatiques)</td></tr>
+  <tr><td>Dépense</td><td>Achat fournisseur, transport et livraison, salaires, loyer, eau-électricité-internet, impôts et taxes, frais bancaires, entretien et réparations, remboursement client, autre dépense</td></tr>
+</table>
+<div class="note"><b>Règles</b>Aucun compte ne peut passer en négatif. Un mouvement ne se modifie pas et ne se supprime pas : une erreur se corrige par un mouvement inverse. On ne saisit ni à une date future ni à une date déjà clôturée.</div>
+<p>Un clic sur une ligne du journal ouvre la <strong>fiche du mouvement</strong> : montant, solde avant et après, compte, catégorie, tiers, pièce, réservation ou virement lié, auteur. La Direction et le Financier y joignent la photo du reçu ou de la facture (image ou PDF).</p>
+<h2>La caisse du jour et la clôture</h2>
+<p>Une page par caisse et par jour, à suivre de haut en bas. Les flèches, le calendrier et <strong>Aujourd'hui</strong> changent de journée ; sans date, la page s'ouvre sur le premier jour non clôturé.</p>
+<figure><img src="img/tr-caisse.png" alt=""><figcaption>Caisse du jour : le calcul du jour, la consigne, les écritures et la clôture guidée.</figcaption></figure>
+<ol class="steps">
+  <li><strong>En-tête</strong> : la caisse, la journée et son statut, puis le calcul du jour : solde de début + entrées − sorties = <strong>solde théorique</strong>. Juste dessous, une consigne indique quoi faire (saisir, clôturer une journée en retard, journée déjà clôturée).</li>
+  <li><strong>Écritures</strong> : <strong>Encaissement</strong>, <strong>Décaissement</strong> et <strong>Verser</strong> (vers la banque ou le mobile money) ouvrent une fenêtre de saisie à la date de la journée, sans quitter la page. Chaque ligne montre le libellé, la catégorie, le tiers et le montant ; « Justificatif manquant » signale une dépense sans reçu.</li>
+  <li><strong>Clôture de la journée</strong> (à droite) : répondez à « Combien y a-t-il dans la caisse ? » en saisissant le montant, ou ouvrez <strong>Compter par billets et pièces</strong> : le montant se calcule alors tout seul. L'écart avec le solde théorique s'affiche pendant la saisie ; s'il y en a un, un champ demande de l'expliquer. Cliquez ensuite sur <strong>Clôturer la journée</strong>.</li>
+</ol>
+<p>Un écart crée un mouvement « Écart de caisse » qui aligne le solde sur le compté ; le détail du comptage reste consultable sur la journée, qui est ensuite verrouillée. Le bouton imprimante produit le brouillard du jour en PDF (soldes, écritures, comptage), à faire signer. L'<strong>historique des clôtures</strong>, replié en bas de page, se filtre « avec écart » et s'exporte. La clôture reste facultative : une caisse jamais clôturée n'est pas signalée en retard.</p>
+<h2>Les échéances</h2>
+<p>Le bloc <strong>Échéances à régler</strong>, en bas du tableau de bord, recense les sorties et entrées à venir : loyer, salaires, échéance fournisseur, apport attendu… Chaque échéance a un sens, une catégorie, un libellé, un montant, une date, un compte (facultatif) et une répétition (une fois ou chaque mois). Statuts : En retard, Sous 7 jours, Prévue, Réglée.</p>
+<ol class="steps">
+  <li><strong>Nouvelle échéance</strong> (bouton du bloc) : remplissez la fenêtre et enregistrez.</li>
+  <li>Le jour venu, cliquez sur <strong>Régler</strong> : confirmez le compte, le montant et la date. Le mouvement réel est enregistré et relié à l'échéance ; une échéance mensuelle crée aussitôt celle du mois suivant.</li>
+  <li>Une échéance non réglée peut être supprimée ; une fois réglée, elle quitte le bloc et son paiement figure dans les mouvements.</li>
+</ol>
+<h2>La position de trésorerie</h2>
+<p>Ouverte par <strong>Position détaillée</strong> sur le tableau de bord, sur 7, 14 ou 30 jours. En haut, le calcul de la période : solde d'aujourd'hui + entrées − sorties = <strong>solde prévu</strong> au dernier jour, puis le <strong>point bas</strong> de la période : en vert s'il reste positif, en alerte orange si la trésorerie passe sous zéro (avec la date). Les factures clients déjà échues sont rappelées à part, sans être comptées.</p>
+<figure><img src="img/tr-position.png" alt=""><figcaption>Position de trésorerie sur 30 jours : point bas, détail par compte et solde de fin de journée.</figcaption></figure>
+<p>Le tableau <strong>Par compte et par jour</strong> présente un compte par ligne, avec son solde de début, le flux de chaque jour et son solde de fin ; un clic sur un compte (ou <strong>Tout déplier</strong>) affiche le détail par catégorie. Aujourd'hui reprend les mouvements enregistrés et les échéances en retard ; les jours suivants, les échéances et les factures clients arrivant à échéance. La ligne <strong>Solde fin de journée</strong> donne le cumul jour par jour. Les jours sans aucun flux sont masqués par défaut ; décochez la case pour les afficher.</p>
+<h2>La synthèse des mouvements</h2>
+<p>Onglet <strong>Synthèse</strong> de l'écran Mouvements. La période se choisit en un clic (<strong>Ce mois</strong>, <strong>Mois dernier</strong>, <strong>Ce trimestre</strong>, <strong>Cette année</strong>) ou par dates, pour tous les comptes ou un seul. La page se lit de haut en bas :</p>
+<figure><img src="img/tr-synthese.png" alt=""><figcaption>Synthèse : période en un clic, résultat de trésorerie comparé à la période précédente, d'où vient et où va l'argent.</figcaption></figure>
+<ul>
+  <li><strong>Résultat</strong> : solde de début + entrées − sorties = solde de fin, et le <strong>résultat de trésorerie</strong> (entrées − sorties, virements internes exclus) comparé à la période précédente de même durée.</li>
+  <li><strong>D'où vient l'argent</strong> et <strong>Où va l'argent</strong> : les catégories, de la plus importante à la plus petite, avec leur part en pourcentage ; un clic ouvre les mouvements correspondants.</li>
+  <li><strong>Relevé des comptes</strong> : solde de début, entrées, sorties, variation, solde de fin et nombre de mouvements de chaque compte ; un clic ouvre sa fiche.</li>
+  <li><strong>Encaissements attendus</strong> : factures clients en retard, à 7 jours, à 30 jours et plus tard.</li>
+</ul>
+<p><strong>Excel</strong> et <strong>PDF</strong> exportent la synthèse complète : le calcul de la période, le <strong>résultat de trésorerie</strong> (entrées et sorties hors virements internes), la période précédente avec ses entrées et sorties, et l'écart en montant et en pourcentage, puis le relevé, les catégories et les encaissements attendus.</p>
+<h2>Les comptes</h2>
+<p>Depuis le tableau de bord, un clic sur un compte ouvre la <strong>fiche du compte</strong>. En haut : le solde actuel et le mois en cours (solde au 1er + entrées − sorties), à côté des <strong>sorties du mois par catégorie</strong> (un clic ouvre les mouvements correspondants). Dessous, les mouvements du compte avec les mêmes raccourcis que l'écran Mouvements et, pour une caisse, l'historique de ses clôtures. Une caisse propose d'abord le bouton <strong>Caisse du jour</strong> ; une banque ou un compte mobile money, Recette, Dépense et Virement. La Direction crée un compte dans <strong>Trésorerie › Comptes de trésorerie</strong> (code, nom, nature, numéro, solde et date d'ouverture) et le renomme ou le désactive depuis sa fiche. La nature et le solde d'ouverture sont fixés à la création ; un compte qui contient encore de l'argent ne se désactive pas.</p>
+<figure><img src="img/tr-fiche.png" alt=""><figcaption>Fiche d'un compte : solde, mois en cours, sorties par catégorie et mouvements avec raccourcis de filtre.</figcaption></figure>
+
+<!-- 17 -->
+<h1><span class="n">17</span>Règles à retenir</h1>
+<table>
+  <tr><th>Règle</th><th>Pourquoi</th></tr>
+  <tr><td>Une vente commence toujours par une réservation.</td><td>C'est elle qui crée la facture, les bons et la sortie de stock : une seule saisie.</td></tr>
+  <tr><td>Tout mouvement saisi a son bon de stock.</td><td>Le bon réunit les articles de la saisie et reçoit le justificatif signé : chaque variation de stock est prouvée.</td></tr>
+  <tr><td>Un bon enregistré ne se modifie pas.</td><td>On le corrige par un bon inverse ou un inventaire, pour que rien ne disparaisse de l'historique.</td></tr>
+  <tr><td>Pas de sortie manuelle « Vente ».</td><td>La livraison sort déjà la marchandise ; une sortie manuelle la sortirait deux fois.</td></tr>
+  <tr><td>On ne réserve que le stock non réservé.</td><td>Pour ne pas promettre la même marchandise à deux clients.</td></tr>
+  <tr><td>Le mauvais état ne se vend pas.</td><td>Il est compté à part et sort par destruction, retour fournisseur ou remise en état.</td></tr>
+  <tr><td>Une réservation livrée, même en partie, ne s'annule plus.</td><td>La marchandise est chez le client : on passe par un retour et un avoir.</td></tr>
+  <tr><td>Un article qui a un historique se désactive, il ne se supprime pas.</td><td>Les mouvements et factures passés doivent rester lisibles.</td></tr>
+  <tr><td>Un dépôt non vide ne se désactive pas.</td><td>Son stock deviendrait invisible.</td></tr>
+  <tr><td>Le Magasinier ne voit que des quantités.</td><td>Les prix, coûts et paiements restent à la Direction, au Gestionnaire et au Financier.</td></tr>
+</table>
+
+<!-- 18 -->
+<h1><span class="n">18</span>Questions fréquentes</h1>
+<div class="faq">
+  <div><strong>Je ne vois pas un menu dont parle ce guide.</strong>Votre rôle n'y donne pas accès (chapitre 3). Adressez-vous à la Direction.</div>
+  <div><strong>Je suis Magasinier et je ne vois aucun prix.</strong>C'est voulu : votre rôle travaille en quantités. Les montants sont gérés par le Financier et la Direction.</div>
+  <div><strong>Le logiciel refuse ma réservation.</strong>La quantité demandée dépasse le stock non réservé du dépôt. Vérifiez la fiche de l'article : le stock est peut-être dans un autre dépôt (faites un transfert) ou déjà réservé.</div>
+  <div><strong>Le client paie avant d'être livré. Que faire ?</strong>Encaissez normalement depuis la réservation ou la facture. La livraison se fera ensuite.</div>
+  <div><strong>Le prix convenu a changé après la réservation.</strong>Ouvrez la facture et modifiez le prix unitaire ou la remise de la ligne. Les totaux sont recalculés.</div>
+  <div><strong>Le client ne prend qu'une partie de sa commande.</strong>Livrez les quantités remises aujourd'hui. Le reste demeure réservé et fera l'objet d'un autre bon de livraison.</div>
+  <div><strong>J'ai déposé le mauvais fichier comme bon signé.</strong>Déposez le bon fichier sur le même bon : il remplace le précédent.</div>
+  <div><strong>Le stock du logiciel ne correspond pas au comptage.</strong>Faites un mouvement d'inventaire avec la quantité réellement comptée. L'écart est tracé.</div>
+  <div><strong>De la marchandise est abîmée en dépôt.</strong>Faites un déclassement : elle passe en mauvais état et n'est plus proposée à la vente.</div>
+  <div><strong>Je me suis trompé dans un bon d'entrée.</strong>Le bon ne se modifie pas. Faites une sortie de la quantité en trop (ou un inventaire) : un second bon corrige le premier.</div>
+  <div><strong>Quels articles réapprovisionner en priorité ?</strong>Ceux de forte demande dans le panneau Tendance des ventes (chapitre 5), surtout s'ils sont en hausse et que leur stock disponible est bas.</div>
+  <div><strong>Pourquoi la valeur passée du stock a-t-elle changé ?</strong>Elle est recalculée au coût actuel des articles : si un coût a été modifié, les jours anciens le sont aussi (chapitre 4).</div>
+  <div><strong>Où retrouver le bon d'un mouvement ?</strong>Dans Mouvements › Bons de stock, ou depuis la fiche de l'article : le numéro du bon figure sur chaque mouvement.</div>
+  <div><strong>Mon compte est verrouillé.</strong>Attendez 15 minutes ou prévenez la Direction.</div>
+  <div><strong>Où voir ce qu'un client doit ?</strong>Sur sa fiche (menu Clients &amp; fournisseurs) : le solde et le détail de ses réservations et paiements.</div>
+</div>
+<div class="note"><b>Éditeur du logiciel</b>BELEJ-CONSULTING · E-mail : b2b@belej-consulting.com · Site web : www.belej-consulting.com</div>
+
+</body>
+</html>

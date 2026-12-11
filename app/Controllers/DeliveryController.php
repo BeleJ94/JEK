@@ -64,7 +64,7 @@ final class DeliveryController extends Controller
             'lines' => $lines,
             'others' => array_values(array_filter($this->reservations->deliveries((int) $reservation['id']), static fn (array $o): bool => (int) $o['id'] !== (int) $delivery['id'])),
             'pdf' => SalesDocuments::delivery($reservation, $delivery + ['lines' => $lines]),
-            'canManage' => $this->user()->can('reservations.manage'),
+            'canManage' => $this->user()->can('deliveries.manage'),
             'maxMb' => DeliveryService::MAX_BYTES / 1024 / 1024,
         ]);
     }

@@ -15,7 +15,7 @@ use App\Repositories\ActivityLogRepository;
  */
 final class ActivityController extends Controller
 {
-    public const ENTITY_TYPES = ['user', 'product', 'stock_movement', 'reservation', 'invoice', 'delivery', 'voucher', 'customer', 'supplier', 'category', 'warehouse'];
+    public const ENTITY_TYPES = ['user', 'product', 'stock_movement', 'reservation', 'invoice', 'delivery', 'voucher', 'customer', 'supplier', 'category', 'warehouse', 'treasury_movement', 'treasury_account', 'cash_closing', 'treasury_planned'];
 
     /** Actions journalisées (filtre « Action »). */
     public const ACTIONS = ['create', 'update', 'delete', 'login', 'login_failed', 'logout'];

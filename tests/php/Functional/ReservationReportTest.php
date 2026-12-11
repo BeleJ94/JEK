@@ -53,6 +53,79 @@ final class ReservationReportTest extends DatabaseTestCase
         return [(float) ($row['quantity'] ?? 0), (float) ($row['reserved_quantity'] ?? 0), (float) ($row['bad_quantity'] ?? 0)];
     }
 
+    public function testDemandRankingCountsDeliveriesNetOfReturnsAndClassifiesItems(): void
+    {
+        $service = $this->service($this->admin, ReservationService::class);
+        $today = date('Y-m-d');
+        $soap = $this->product(['name' => 'Savon']);
+        $rice = $this->product(['name' => 'Riz']);
+        $salt = $this->product(['name' => 'Sel']);
+        foreach ([$soap, $rice, $salt] as $p) {
+            $this->move(['type' => 'in', 'product_id' => $p, 'quantity' => '100', 'reason' => 'purchase']);
+        }
+        // Savon : 90 livrés puis 5 rendus = 85 ; riz : 15 livrés ; sel : rien. Une sortie « consommation » ne compte pas.
+        $id = $service->create(['customer_id' => $this->customer, 'warehouse_id' => 1, 'reserved_on' => $today, 'lines' => [$soap => ['quantity' => '90'], $rice => ['quantity' => '15']]]);
+        $service->deliver($id, ['delivered_on' => $today]);
+        $soapLine = (int) $this->value('SELECT id FROM reservation_lines WHERE reservation_id = :id AND product_id = :p', ['id' => $id, 'p' => $soap]);
+        $service->returnGoods($id, ['reason' => 'Abîmé', 'state' => 'good', 'returned_on' => $today, 'lines' => [$soapLine => '5']]);
+        $this->move(['type' => 'out', 'product_id' => $salt, 'quantity' => '30', 'reason' => 'consumption']);
+
+        $json = $this->json('/products/demand?draw=1&period=30');
+        $rows = array_column($json['data'], null, 'id');
+        self::assertEquals(85, $rows[$soap]['sold'], 'Livré moins les retours');
+        self::assertEquals(15, $rows[$rice]['sold']);
+        self::assertEquals(0, $rows[$salt]['sold'], 'La consommation n\'est pas une vente');
+        // 85 / 100 = 85 % : le savon commence à 0 % (forte) ; le riz commence à 85 % (moyenne) ; le sel n'a rien vendu (faible).
+        self::assertSame(['high', 'medium', 'low'], [$rows[$soap]['class'], $rows[$rice]['class'], $rows[$salt]['class']]);
+        self::assertSame([1, 2, 3], [$rows[$soap]['rank'], $rows[$rice]['rank'], $rows[$salt]['rank']]);
+        self::assertSame('new', $rows[$soap]['trend'], 'Aucune vente sur la période précédente');
+        self::assertCount(12, $rows[$soap]['months']);
+        self::assertEquals(85, end($rows[$soap]['months']));
+        self::assertSame('1', $json['totals']['high']);
+
+        // Filtres de classe et de tendance, tri par quantité croissante, accès en lecture pour la Consultation.
+        $low = $this->json('/products/demand?draw=1&period=30&demand_class=low', $this->createUser('viewer'));
+        self::assertSame([$salt], array_column($low['data'], 'id'));
+        self::assertSame('3', (string) $low['recordsTotal']);
+        $none = $this->json('/products/demand?draw=1&trend=none');
+        self::assertSame([$salt], array_column($none['data'], 'id'));
+        $asc = $this->json('/products/demand?draw=1&columns[0][data]=sold&order[0][column]=0&order[0][dir]=asc');
+        self::assertSame([$salt, $rice, $soap], array_column($asc['data'], 'id'));
+    }
+
+    public function testProductSummaryForTheDetailWindowHidesCostsWithoutTheRight(): void
+    {
+        $soap = $this->product(['name' => 'Savon', 'cost' => 2]);
+        $this->move(['type' => 'in', 'product_id' => $soap, 'quantity' => '10', 'reason' => 'purchase', 'unit_cost' => '2']);
+
+        $admin = $this->json("/products/$soap/summary");
+        self::assertSame('Savon', $admin['product']['name']);
+        self::assertArrayHasKey('cost', $admin['product']);
+        self::assertCount(1, $admin['movements']);
+        self::assertNotEmpty($admin['levels']);
+
+        $viewer = $this->json("/products/$soap/summary", $this->createUser('viewer'));
+        self::assertArrayNotHasKey('cost', $viewer['product'], 'Coût masqué sans costs.view');
+        self::assertArrayNotHasKey('unit_cost', $viewer['movements'][0]);
+        self::assertSame(404, $this->http($this->sessionFor($this->admin), 'GET', '/products/999999/summary')->status);
+    }
+
+    public function testVoucherLinesForTheDetailWindowShowCostsOnlyOnReceiptsWithTheRight(): void
+    {
+        $soap = $this->product(['name' => 'Savon']);
+        $this->move(['type' => 'in', 'product_id' => $soap, 'quantity' => '10', 'reason' => 'purchase', 'unit_cost' => '2.5']);
+        $voucher = (int) $this->value('SELECT voucher_id FROM stock_movements WHERE product_id = :p', ['p' => $soap]);
+
+        $admin = $this->json("/vouchers/$voucher/lines");
+        self::assertTrue($admin['costs']);
+        self::assertSame('Savon', $admin['lines'][0]['product_name']);
+        self::assertArrayHasKey('unit_cost', $admin['lines'][0]);
+
+        $clerk = $this->json("/vouchers/$voucher/lines", $this->createUser('clerk'));
+        self::assertFalse($clerk['costs']);
+        self::assertArrayNotHasKey('unit_cost', $clerk['lines'][0], 'Coût masqué sans costs.view');
+    }
+
     private function json(string $path, ?int $userId = null): array
     {
         return json_decode($this->http($this->sessionFor($userId ?? $this->admin), 'GET', $path)->body, true);
@@ -275,6 +348,9 @@ final class ReservationReportTest extends DatabaseTestCase
         self::assertSame(['81.76', $today], array_values($this->row('SELECT paid_amount, paid_on FROM reservations WHERE id = :id', ['id' => $id])));
         self::assertSame(3, (int) $this->value('SELECT COUNT(*) FROM reservation_payments WHERE reservation_id = :id', ['id' => $id]));
         self::assertSame(0, $this->json('/invoices/data?draw=1&payment=unpaid')['recordsFiltered']);
+        // Tableau de bord, clic sur « Encaissé » : factures payées dans l'intervalle.
+        self::assertSame(1, $this->json('/invoices/data?draw=1&paid_from=' . $today . '&paid_to=' . $today)['recordsFiltered']);
+        self::assertSame(0, $this->json('/invoices/data?draw=1&paid_from=2000-01-01&paid_to=2000-01-31')['recordsFiltered']);
         $service->deliver($id, ['delivered_on' => $today]);
         self::assertSame('delivered', $this->value('SELECT status FROM reservations WHERE id = :id', ['id' => $id]));
         self::assertSame([[6.0, 0.0, 0.0], [30.0, 0.0, 0.0]], [$this->levels($soap), $this->levels($sponge)]);
@@ -665,24 +741,26 @@ final class ReservationReportTest extends DatabaseTestCase
     {
         $product = $this->product(['sku' => 'SAV-1']);
         $this->move(['type' => 'in', 'product_id' => $product, 'quantity' => '10', 'reason' => 'purchase']);
+        $sales = $this->sessionFor($this->createUser('manager'));
         $clerk = $this->sessionFor($this->createUser('clerk'));
+        $finance = $this->sessionFor($this->createUser('finance'));
 
-        self::assertSame(302, $this->http($clerk, 'POST', '/customers', ['name' => 'Hôtel Lubumbashi', 'phone' => '0970 000 003', 'is_active' => '1'])->status);
+        self::assertSame(302, $this->http($sales, 'POST', '/customers', ['name' => 'Hôtel Lubumbashi', 'phone' => '0970 000 003', 'is_active' => '1'])->status);
         $customer = (int) $this->value("SELECT id FROM customers WHERE name = 'Hôtel Lubumbashi'");
-        $form = $this->http($clerk, 'GET', '/reservations/create?product_id=' . $product)->body;
+        $form = $this->http($sales, 'GET', '/reservations/create?product_id=' . $product)->body;
         self::assertStringContainsString('data-reservation-form', $form);
         self::assertStringContainsString('id="reservation-data"', $form);
         self::assertDoesNotMatchRegularExpression('/<script(?![^>]*(src=|type="application\/json"))/', $form, 'Aucun script inline (CSP)');
 
-        $saved = $this->http($clerk, 'POST', '/reservations', ['customer_id' => $customer, 'product_id' => $product, 'warehouse_id' => 1, 'quantity' => '4', 'unit_price' => '5', 'reserved_on' => date('Y-m-d')]);
+        $saved = $this->http($sales, 'POST', '/reservations', ['customer_id' => $customer, 'product_id' => $product, 'warehouse_id' => 1, 'quantity' => '4', 'unit_price' => '5', 'reserved_on' => date('Y-m-d')]);
         self::assertSame(302, $saved->status);
         $id = (int) $this->value('SELECT id FROM reservations');
-        $refused = $this->http($clerk, 'POST', '/reservations', ['customer_id' => $customer, 'product_id' => $product, 'warehouse_id' => 1, 'quantity' => '7', 'reserved_on' => date('Y-m-d')], self::AJAX);
+        $refused = $this->http($sales, 'POST', '/reservations', ['customer_id' => $customer, 'product_id' => $product, 'warehouse_id' => 1, 'quantity' => '7', 'reserved_on' => date('Y-m-d')], self::AJAX);
         self::assertSame(422, $refused->status);
         self::assertArrayHasKey('quantity', json_decode($refused->body, true)['errors']);
 
         // Une ligne refusée renvoie sur l'écran, la saisie est réaffichée.
-        $multi = $this->http($clerk, 'POST', '/reservations', ['customer_id' => $customer, 'warehouse_id' => 1, 'reserved_on' => date('Y-m-d'), 'lines' => [$product => ['quantity' => '9', 'unit_price' => '5', 'discount' => '']]], self::AJAX);
+        $multi = $this->http($sales, 'POST', '/reservations', ['customer_id' => $customer, 'warehouse_id' => 1, 'reserved_on' => date('Y-m-d'), 'lines' => [$product => ['quantity' => '9', 'unit_price' => '5', 'discount' => '']]], self::AJAX);
         self::assertSame(422, $multi->status);
         self::assertStringContainsString('Savon 1 L', json_decode($multi->body, true)['errors']['lines']);
 
@@ -690,18 +768,32 @@ final class ReservationReportTest extends DatabaseTestCase
         self::assertStringContainsString('Hôtel Lubumbashi', $sheet);
         self::assertStringContainsString("/reservations/$id/deliver", $sheet);
         self::assertDoesNotMatchRegularExpression('/<script(?![^>]*(src=|type="application\/json"))/', $sheet, 'Aucun script inline (CSP)');
+        // Le magasinier voit les quantités à livrer, sans aucun montant ni action commerciale.
+        self::assertStringNotContainsString('sd-totals', $sheet, 'Pas de bloc des totaux');
+        self::assertStringNotContainsString(format_money(20), $sheet, 'Aucun montant');
+        self::assertStringNotContainsString("/reservations/$id/pay", $sheet);
+        self::assertStringNotContainsString("/reservations/$id/cancel", $sheet);
+        foreach (['/customers', '/reservations', "/reservations/$id/cancel", "/reservations/$id/invoice"] as $path) {
+            self::assertSame(403, $this->http($clerk, 'POST', $path, ['name' => 'x'])->status, "magasinier $path");
+        }
+        self::assertArrayNotHasKey('amount', json_decode($this->http($clerk, 'GET', '/reservations/lines?draw=1')->body, true)['data'][0]);
+        // Le financier voit les montants mais ne livre pas.
+        self::assertStringContainsString(format_money(20), $this->http($finance, 'GET', "/reservations/$id")->body);
+        self::assertStringNotContainsString("/reservations/$id/deliver", $this->http($finance, 'GET', "/reservations/$id")->body);
 
         // Listes : la réservation, puis le détail « articles et clients » d'un article (fenêtre ouverte depuis les rapports).
         $list = $this->json('/reservations/lines?draw=1&status=open&product_id=' . $product);
         self::assertSame([1, 'Hôtel Lubumbashi', 'SAV-1', '4.000', 20.0], [$list['recordsFiltered'], $list['data'][0]['customer_name'], $list['data'][0]['sku'], $list['data'][0]['quantity'], (float) $list['data'][0]['amount']]);
         self::assertSame(0, $this->json('/reservations/data?draw=1&status=open&payment=paid')['recordsFiltered']);
-        self::assertSame(302, $this->http($clerk, 'POST', "/reservations/$id/pay", ['paid_on' => date('Y-m-d')])->status);
+        // Le magasinier n'encaisse pas ; le financier, oui.
+        self::assertSame(403, $this->http($clerk, 'POST', "/reservations/$id/pay", ['paid_on' => date('Y-m-d')])->status);
+        self::assertSame(302, $this->http($finance, 'POST', "/reservations/$id/pay", ['paid_on' => date('Y-m-d')])->status);
         self::assertSame(1, $this->json('/reservations/data?draw=1&status=open&payment=paid')['recordsFiltered']);
         self::assertSame(1, (int) $this->json('/customers/data?draw=1&search[value]=lubum')['data'][0]['open_reservations']);
         // Fiche article : réservé et non réservé visibles.
         $row = $this->json('/products/data?draw=1')['data'][0];
         self::assertSame(['10.000', '4.000', '6.000'], [$row['quantity'], $row['reserved_quantity'], $row['available']]);
-        self::assertStringContainsString('/reservations/create?product_id=' . $product, $this->http($clerk, 'GET', '/products/' . $product)->body);
+        self::assertStringContainsString('/reservations/create?product_id=' . $product, $this->http($sales, 'GET', '/products/' . $product)->body);
 
         // Le lecteur consulte, sans rien enregistrer.
         $viewer = $this->sessionFor($this->createUser('viewer'));

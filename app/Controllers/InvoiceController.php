@@ -70,7 +70,8 @@ final class InvoiceController extends Controller
             'totals' => $totals,
             'state' => $state,
             'pdf' => $this->pdf($invoice, $reservation, $lines, $payments, $totals, $state),
-            'canManage' => $this->user()->can('reservations.manage'),
+            'canManage' => $this->user()->can('invoices.manage'),
+            'canPay' => $this->user()->can('payments.manage'),
         ]);
     }
 
@@ -185,6 +186,8 @@ final class InvoiceController extends Controller
             'customer_id' => $request->int('customer_id'),
             'from' => $isDate($request->string('from')) ? $request->string('from') : null,
             'to' => $isDate($request->string('to')) ? $request->string('to') : null,
+            'paid_from' => $isDate($request->string('paid_from')) ? $request->string('paid_from') : null,
+            'paid_to' => $isDate($request->string('paid_to')) ? $request->string('paid_to') : null,
         ];
     }
 }

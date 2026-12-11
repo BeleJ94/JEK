@@ -1,0 +1,63 @@
+/* Feuille commune des documents de docs/src (guide, présentation, cahier de tests). */
+  @page { size: A4; margin: 18mm 17mm 20mm;
+    @bottom-left { content: "Édité par BELEJ-CONSULTING · www.belej-consulting.com · b2b@belej-consulting.com"; font: 7.5pt Plex, sans-serif; color: #9ca3af; }
+    @bottom-right { content: counter(page); font: 7.5pt Plex, sans-serif; color: #9ca3af; } }
+  @page:first { @bottom-left { content: none; } @bottom-right { content: none; } }
+  @font-face { font-family: Plex; font-weight: 400; src: url(../../public/assets/fonts/ibm-plex-sans-latin-400-normal.woff2); }
+  @font-face { font-family: Plex; font-weight: 500; src: url(../../public/assets/fonts/ibm-plex-sans-latin-500-normal.woff2); }
+  @font-face { font-family: Plex; font-weight: 600 700; src: url(../../public/assets/fonts/ibm-plex-sans-latin-600-normal.woff2); }
+  * { box-sizing: border-box; }
+  body { font-family: Plex, "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.55; color: #1f2937; margin: 0; }
+  h1 { font-size: 17pt; color: #0b3bc6; border-bottom: 1.5px solid #1f2937; padding-bottom: 6px; margin: 0 0 12px; page-break-before: always; }
+  h1 .n { color: #f0a500; margin-right: 8px; }
+  h2 { font-size: 12pt; color: #0b3bc6; margin: 18px 0 6px; page-break-after: avoid; }
+  p { margin: 0 0 8px; }
+  ul { margin: 0 0 10px; padding-left: 18px; } li { margin-bottom: 3px; }
+  ol.steps { list-style: none; padding: 0; counter-reset: s; }
+  ol.steps li { counter-increment: s; position: relative; padding-left: 26px; margin-bottom: 6px; }
+  ol.steps li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 18px; height: 18px; border-radius: 50%; background: #0b3bc6; color: #fff; font-size: 8pt; text-align: center; line-height: 18px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 14px; font-size: 9pt; page-break-inside: avoid; }
+  th { background: #0b3bc6; color: #fff; text-align: left; padding: 6px 8px; font-weight: 600; }
+  td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+  td:first-child { font-weight: 600; }
+  table.roles td, table.roles th { text-align: center; } table.roles td:first-child, table.roles th:first-child { text-align: left; font-weight: 400; }
+  .y { color: #16a34a; font-weight: 700; } .no { color: #c0c4cc; }
+  .note { background: #eef2fd; border-left: 3px solid #0b3bc6; padding: 8px 12px; margin: 10px 0 14px; page-break-inside: avoid; }
+  .note.warn { background: #fff7e6; border-color: #f0a500; }
+  .note b { display: block; font-size: 7.5pt; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 2px; }
+  .new { display: inline-block; background: #f0a500; color: #fff; font-size: 7pt; font-weight: 700; letter-spacing: 1px; padding: 1px 6px; border-radius: 3px; vertical-align: middle; margin-left: 6px; }
+  figure { margin: 10px 0 14px; text-align: center; page-break-inside: avoid; }
+  figure img { max-width: 100%; max-height: 108mm; border: 1px solid #e5e7eb; border-radius: 4px; }
+  figcaption { font-size: 8pt; color: #6b7280; margin-top: 4px; }
+  .chain { display: flex; gap: 6px; margin: 8px 0 12px; }
+  .chain div { flex: 1; border: 1px solid #c7d2f5; border-radius: 6px; text-align: center; padding: 6px 4px; font-size: 8.5pt; }
+  .chain strong { display: block; color: #0b3bc6; }
+  .faq { columns: 2; column-gap: 22px; } .faq div { break-inside: avoid; margin-bottom: 12px; } .faq strong { display: block; color: #0b3bc6; }
+  .cover { height: 255mm; display: flex; flex-direction: column; }
+  .cover .logo { width: 48mm; }
+  .cover .band { margin-top: 70mm; background: #0b3bc6; color: #fff; border-radius: 6px; padding: 14mm 12mm; }
+  .cover .band small { letter-spacing: 3px; font-size: 8pt; opacity: .8; }
+  .cover .band h2 { color: #fff; font-size: 24pt; line-height: 1.2; margin: 8px 0 12px; }
+  .cover footer { margin-top: auto; display: flex; align-items: center; gap: 12px; border-top: 1px solid #e5e7eb; padding-top: 10px; font-size: 8pt; color: #4b5563; }
+  .cover footer img { width: 30mm; } .cover footer .right { margin-left: auto; text-align: right; }
+  .toc { columns: 2; list-style: none; padding: 0; font-size: 11pt; } .toc li { margin-bottom: 6px; } .toc span { color: #f0a500; font-weight: 700; display: inline-block; width: 26px; }
+  /* Présentation : cartes d'arguments */
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 14px; }
+  .cards.three { grid-template-columns: 1fr 1fr 1fr; }
+  .cards div { border: 1px solid #c7d2f5; border-top: 3px solid #0b3bc6; border-radius: 6px; padding: 8px 10px; font-size: 9pt; page-break-inside: avoid; }
+  .cards strong { display: block; color: #0b3bc6; margin-bottom: 2px; font-size: 10pt; }
+  .lead { font-size: 11pt; }
+  /* Cahier de tests */
+  table.tests td:nth-child(1) { width: 30px; color: #0b3bc6; }
+  table.tests td:nth-child(2) { width: 38%; font-weight: 400; }
+  table.tests td.box, table.tests th.box { width: 26px; text-align: center; }
+  table.tests td.box::before { content: ""; display: inline-block; width: 10px; height: 10px; border: 1px solid #9ca3af; border-radius: 2px; }
+  table.tests td.rem, table.tests th.rem { width: 16%; }
+  table.tests { page-break-inside: auto; } table.tests tr { page-break-inside: avoid; }
+  .fill { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin: 12px 0; }
+  .fill div { border-bottom: 1px solid #9ca3af; padding: 14px 0 2px; font-size: 9pt; color: #4b5563; }
+  .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 16px; }
+  .sign div { border: 1px solid #9ca3af; border-radius: 4px; height: 38mm; padding: 6px 8px; font-size: 9pt; color: #4b5563; }
+  h3 { font-size: 10.5pt; margin: 12px 0 4px; color: #1f2937; }
+  h1.sc { page-break-before: auto; margin-top: 24px; } table.tests + h1.sc, .note + h1.sc { page-break-before: auto; }
+  h1.sc, h1.sc + p { break-after: avoid; } table.tests tr:nth-child(-n+2) { break-after: avoid; break-inside: avoid; }

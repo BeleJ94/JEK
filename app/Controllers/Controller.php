@@ -24,6 +24,28 @@ abstract class Controller
         return Response::json($data, $status);
     }
 
+    /**
+     * Retire les montants d'une réponse de liste (rows dans « data », totaux dans « totals ») pour qui n'a pas le droit
+     * amounts.view (magasinier) : le serveur ne transmet pas ce que l'écran ne doit pas montrer, exports compris.
+     *
+     * @param list<string> $keys champs des lignes et des totaux à retirer
+     */
+    protected function withoutAmounts(array $result, array $keys): array
+    {
+        if ($this->user()->can('amounts.view')) {
+            return $result;
+        }
+        $drop = array_flip($keys);
+        foreach ($result['data'] ?? [] as $i => $row) {
+            $result['data'][$i] = array_diff_key($row, $drop);
+        }
+        if (isset($result['totals'])) {
+            $result['totals'] = array_diff_key($result['totals'], $drop);
+        }
+
+        return $result;
+    }
+
     protected function redirect(string $path, ?string $success = null): Response
     {
         if ($success !== null) {

@@ -78,10 +78,21 @@ final class HttpTest extends DatabaseTestCase
         $matrix = [
             'admin' => ['/' => 200, '/products' => 200, '/products/create' => 200, '/products/data?draw=1' => 200, '/movements' => 200, '/movements/create' => 200,
                 '/movements/data?draw=1' => 200, '/suppliers' => 200, '/suppliers/create' => 200, '/suppliers/data?draw=1' => 200, '/settings' => 200,
-                '/users' => 200, '/users/create' => 200, '/users/data?draw=1' => 200, '/activity' => 200, '/activity/data?draw=1' => 200, '/activity/summary' => 200, '/search?q=te' => 200],
+                '/users' => 200, '/users/create' => 200, '/users/data?draw=1' => 200, '/activity' => 200, '/activity/data?draw=1' => 200, '/activity/summary' => 200, '/search?q=te' => 200, '/audit' => 200],
             'manager' => ['/' => 200, '/products' => 200, '/products/create' => 200, '/movements/create' => 200, '/suppliers' => 200, '/settings' => 403, '/users' => 403,
-                '/users/data?draw=1' => 403, '/activity' => 200, '/activity/data?draw=1' => 200, '/search?q=te' => 200],
-            'clerk' => ['/' => 200, '/products' => 200, '/products/create' => 403, '/movements' => 200, '/movements/create' => 200, '/suppliers' => 403, '/settings' => 403, '/activity' => 403],
+                '/users/data?draw=1' => 403, '/activity' => 200, '/activity/data?draw=1' => 200, '/search?q=te' => 200, '/audit' => 403],
+            // Magasinier : stock et livraisons en quantités ; ni réservation à créer, ni facture, ni client, ni rapport.
+            'clerk' => ['/' => 200, '/products' => 200, '/products/create' => 403, '/movements' => 200, '/movements/create' => 200, '/suppliers' => 403, '/settings' => 403, '/activity' => 403,
+                '/vouchers' => 200, '/reservations' => 200, '/reservations/create' => 403, '/deliveries' => 200, '/invoices' => 403, '/invoices/data?draw=1' => 403,
+                '/customers' => 403, '/reports/good' => 403],
+            // Financier : tous les chiffres, en lecture ; aucune saisie de stock, ni réservation, ni client.
+            'finance' => ['/' => 200, '/products' => 200, '/products/data?draw=1' => 200, '/products/create' => 403, '/movements' => 200, '/movements/create' => 403,
+                '/vouchers' => 200, '/reservations' => 200, '/reservations/create' => 403, '/invoices' => 200, '/invoices/data?draw=1' => 200, '/deliveries' => 200,
+                '/customers' => 200, '/customers/create' => 403, '/reports/good' => 200, '/reports/supply' => 200, '/suppliers' => 403, '/settings' => 403, '/users' => 403, '/activity' => 403, '/audit' => 403],
+            // Audit : tout en lecture (montants, coûts, rapports, journal) et l'audit des mouvements ; aucune saisie.
+            'audit' => ['/' => 200, '/audit' => 200, '/audit/summary' => 200, '/audit/data?draw=1' => 200, '/products' => 200, '/products/create' => 403,
+                '/movements' => 200, '/movements/create' => 403, '/vouchers' => 200, '/reservations' => 200, '/reservations/create' => 403, '/invoices' => 200,
+                '/customers' => 200, '/customers/create' => 403, '/reports/movements' => 200, '/activity' => 200, '/suppliers' => 403, '/settings' => 403, '/users' => 403],
             'viewer' => ['/' => 200, '/products' => 200, '/products/data?draw=1' => 200, '/movements' => 200, '/movements/create' => 403, '/suppliers' => 403, '/users' => 403,
                 '/activity' => 403, '/activity/data?draw=1' => 403, '/notifications' => 200],
         ];
@@ -99,6 +110,30 @@ final class HttpTest extends DatabaseTestCase
         self::assertStringNotContainsString('/activity"', $viewerHome);
         self::assertStringNotContainsString('/movements/create', $viewerHome, 'Pas de raccourci de saisie sans le droit');
         self::assertSame(404, $this->http($this->sessionFor($this->createUser('admin')), 'GET', '/inconnu')->status);
+
+        // Le magasinier ne reçoit aucun montant : ni dans la liste des articles, ni dans celle des réservations.
+        $clerk = $this->sessionFor($this->createUser('clerk'));
+        $this->db->insert("INSERT INTO products (sku, name, unit, cost, price) VALUES ('ART-T1', 'Savon', 'bidon', 2, 5)");
+        $products = json_decode($this->http($clerk, 'GET', '/products/data?draw=1')->body, true);
+        self::assertNotEmpty($products['data']);
+        self::assertArrayNotHasKey('price', $products['data'][0]);
+        self::assertArrayNotHasKey('cost', $products['data'][0]);
+        $reservations = json_decode($this->http($clerk, 'GET', '/reservations/data?draw=1')->body, true);
+        self::assertArrayNotHasKey('amount', $reservations['totals']);
+        self::assertArrayNotHasKey('paid_amount', $reservations['totals']);
+        $menu = $this->http($clerk, 'GET', '/')->body;
+        // Graphiques de l'accueil : le magasinier n'a que les quantités (santé du stock, stock par dépôt sans valeur).
+        preg_match('#<script type="application/json" id="dashboard-data">(.*?)</script>#s', $menu, $m);
+        $charts = json_decode(html_entity_decode($m[1]), true)['charts'];
+        self::assertSame(['health', 'warehouses'], array_keys($charts));
+        self::assertArrayNotHasKey('value', $charts['warehouses'][0]);
+        preg_match('#<script type="application/json" id="dashboard-data">(.*?)</script>#s', $this->http($this->sessionFor($this->createUser('finance')), 'GET', '/')->body, $m);
+        self::assertSame(['health', 'warehouses', 'value', 'sales'], array_keys(json_decode(html_entity_decode($m[1]), true)['charts']));
+        self::assertStringNotContainsString('/invoices"', $menu);
+        self::assertStringNotContainsString('/customers"', $menu);
+        $finance = $this->http($this->sessionFor($this->createUser('finance')), 'GET', '/')->body;
+        self::assertStringContainsString('/invoices"', $finance);
+        self::assertStringNotContainsString('/movements/create', $finance, 'Le financier ne saisit pas de mouvement');
     }
 
     public function testLocaleSwitchIsRememberedForTheAccount(): void

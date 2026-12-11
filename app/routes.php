@@ -35,6 +35,8 @@ return static function (Router $r): void {
     $manage = ['permission' => 'products.manage'];
     $r->get('/products', [ProductController::class, 'index'], $view);
     $r->get('/products/data', [ProductController::class, 'data'], $view);
+    $r->get('/products/demand', [ProductController::class, 'demand'], $view);
+    $r->get('/products/{id}/summary', [ProductController::class, 'summary'], $view);
     $r->get('/products/create', [ProductController::class, 'create'], $manage);
     $r->post('/products', [ProductController::class, 'store'], $manage);
     $r->get('/products/{id}', [ProductController::class, 'show'], $view);
@@ -53,6 +55,7 @@ return static function (Router $r): void {
     $r->get('/vouchers/data', [\App\Controllers\VoucherController::class, 'data'], $view);
     $r->get('/vouchers/{id}', [\App\Controllers\VoucherController::class, 'show'], $view);
     $r->get('/vouchers/{id}/signed', [\App\Controllers\VoucherController::class, 'signed'], $view);
+    $r->get('/vouchers/{id}/lines', [\App\Controllers\VoucherController::class, 'lines'], $view);
     $r->post('/vouchers/{id}/sign', [\App\Controllers\VoucherController::class, 'sign'], ['permission' => 'stock.move']);
 
     $suppliers = ['permission' => 'suppliers.manage'];
@@ -64,12 +67,12 @@ return static function (Router $r): void {
     $r->post('/suppliers/{id}', [SupplierController::class, 'update'], $suppliers);
 
     $customers = ['permission' => 'customers.manage'];
-    $r->get('/customers', [CustomerController::class, 'index'], $customers);
-    $r->get('/customers/data', [CustomerController::class, 'data'], $customers);
+    $r->get('/customers', [CustomerController::class, 'index'], ['permission' => 'customers.view']);
+    $r->get('/customers/data', [CustomerController::class, 'data'], ['permission' => 'customers.view']);
     $r->get('/customers/create', [CustomerController::class, 'create'], $customers);
     $r->post('/customers', [CustomerController::class, 'store'], $customers);
     $r->get('/customers/{id}/edit', [CustomerController::class, 'edit'], $customers);
-    $r->get('/customers/{id}', [CustomerController::class, 'show'], $customers);
+    $r->get('/customers/{id}', [CustomerController::class, 'show'], ['permission' => 'customers.view']);
     $r->post('/customers/{id}', [CustomerController::class, 'update'], $customers);
 
     // Réservations des clients : la marchandise est retenue, puis livrée (sortie de stock) ou libérée (annulation).
@@ -80,24 +83,24 @@ return static function (Router $r): void {
     $r->get('/reservations/create', [ReservationController::class, 'create'], $reserve);
     $r->post('/reservations', [ReservationController::class, 'store'], $reserve);
     $r->get('/reservations/{id}', [ReservationController::class, 'show'], ['permission' => 'reservations.view']);
-    $r->post('/reservations/{id}/pay', [ReservationController::class, 'pay'], $reserve);
-    $r->post('/reservations/{id}/deliver', [ReservationController::class, 'deliver'], $reserve);
+    $r->post('/reservations/{id}/pay', [ReservationController::class, 'pay'], ['permission' => 'payments.manage']);
+    $r->post('/reservations/{id}/deliver', [ReservationController::class, 'deliver'], ['permission' => 'deliveries.manage']);
     $r->post('/reservations/{id}/cancel', [ReservationController::class, 'cancel'], $reserve);
-    $r->post('/reservations/{id}/invoice', [ReservationController::class, 'invoice'], $reserve);
-    $r->post('/reservations/{id}/return', [ReservationController::class, 'returnGoods'], $reserve);
+    $r->post('/reservations/{id}/invoice', [ReservationController::class, 'invoice'], ['permission' => 'invoices.manage']);
+    $r->post('/reservations/{id}/return', [ReservationController::class, 'returnGoods'], ['permission' => 'deliveries.manage']);
 
     // Factures clients : créées depuis une réservation, encaissées par ses paiements
-    $r->get('/invoices', [\App\Controllers\InvoiceController::class, 'index'], ['permission' => 'reservations.view']);
-    $r->get('/invoices/data', [\App\Controllers\InvoiceController::class, 'data'], ['permission' => 'reservations.view']);
-    $r->get('/invoices/{id}', [\App\Controllers\InvoiceController::class, 'show'], ['permission' => 'reservations.view']);
-    $r->post('/invoices/{id}', [\App\Controllers\InvoiceController::class, 'update'], $reserve);
+    $r->get('/invoices', [\App\Controllers\InvoiceController::class, 'index'], ['permission' => 'invoices.view']);
+    $r->get('/invoices/data', [\App\Controllers\InvoiceController::class, 'data'], ['permission' => 'invoices.view']);
+    $r->get('/invoices/{id}', [\App\Controllers\InvoiceController::class, 'show'], ['permission' => 'invoices.view']);
+    $r->post('/invoices/{id}', [\App\Controllers\InvoiceController::class, 'update'], ['permission' => 'invoices.manage']);
 
     // Livraisons : bons de livraison (créés en livrant une réservation) et bon signé par le client
     $r->get('/deliveries', [\App\Controllers\DeliveryController::class, 'index'], ['permission' => 'reservations.view']);
     $r->get('/deliveries/data', [\App\Controllers\DeliveryController::class, 'data'], ['permission' => 'reservations.view']);
     $r->get('/deliveries/{id}', [\App\Controllers\DeliveryController::class, 'show'], ['permission' => 'reservations.view']);
     $r->get('/deliveries/{id}/signed', [\App\Controllers\DeliveryController::class, 'signed'], ['permission' => 'reservations.view']);
-    $r->post('/deliveries/{id}/sign', [\App\Controllers\DeliveryController::class, 'sign'], $reserve);
+    $r->post('/deliveries/{id}/sign', [\App\Controllers\DeliveryController::class, 'sign'], ['permission' => 'deliveries.manage']);
 
     // Rapports : good, bad, supply, movements, reservations (ReportController::REPORTS)
     $r->get('/reports/{report}', [ReportController::class, 'show'], ['permission' => 'reports.view']);
@@ -117,6 +120,41 @@ return static function (Router $r): void {
     $r->post('/users', [UserController::class, 'store'], ['permission' => 'users.manage']);
     $r->get('/users/{id}/edit', [UserController::class, 'edit'], ['permission' => 'users.manage']);
     $r->post('/users/{id}', [UserController::class, 'update'], ['permission' => 'users.manage']);
+
+    // Trésorerie : soldes, journal, recettes, dépenses, virements, clôtures de caisse, comptes, rapports.
+    $tview = ['permission' => 'treasury.view'];
+    $tmanage = ['permission' => 'treasury.manage'];
+    $r->get('/treasury', [\App\Controllers\TreasuryController::class, 'index'], $tview);
+    $r->get('/treasury/journal', [\App\Controllers\TreasuryController::class, 'journal'], $tview);
+    $r->get('/treasury/position', [\App\Controllers\TreasuryController::class, 'position'], $tview);
+    $r->get('/treasury/planned', [\App\Controllers\TreasuryController::class, 'planned'], $tview);
+    $r->post('/treasury/planned', [\App\Controllers\TreasuryController::class, 'plan'], $tmanage);
+    $r->post('/treasury/planned/{id}/settle', [\App\Controllers\TreasuryController::class, 'settle'], $tmanage);
+    $r->post('/treasury/planned/{id}/delete', [\App\Controllers\TreasuryController::class, 'unplan'], $tmanage);
+    $r->get('/treasury/day', [\App\Controllers\TreasuryController::class, 'day'], $tview);
+    $r->get('/treasury/data', [\App\Controllers\TreasuryController::class, 'data'], $tview);
+    $r->get('/treasury/create', [\App\Controllers\TreasuryController::class, 'create'], $tmanage);
+    $r->post('/treasury', [\App\Controllers\TreasuryController::class, 'store'], $tmanage);
+    $r->get('/treasury/movements/{id}', [\App\Controllers\TreasuryController::class, 'show'], $tview);
+    $r->get('/treasury/movements/{id}/proof', [\App\Controllers\TreasuryController::class, 'proof'], $tview);
+    $r->post('/treasury/movements/{id}/proof', [\App\Controllers\TreasuryController::class, 'attachProof'], $tmanage);
+    $r->get('/treasury/closings', [\App\Controllers\TreasuryController::class, 'closings'], $tview);
+    $r->get('/treasury/closings/data', [\App\Controllers\TreasuryController::class, 'closingsData'], $tview);
+    $r->get('/treasury/daybook', [\App\Controllers\TreasuryController::class, 'dayBook'], $tview);
+    $r->post('/treasury/closings', [\App\Controllers\TreasuryController::class, 'close'], $tmanage);
+    $r->get('/treasury/reports', [\App\Controllers\TreasuryController::class, 'reports'], $tview);
+    $r->get('/treasury/accounts', [\App\Controllers\TreasuryController::class, 'accounts'], $tview);
+    $r->get('/treasury/accounts/data', [\App\Controllers\TreasuryController::class, 'accountsData'], $tview);
+    $r->get('/treasury/accounts/{id}', [\App\Controllers\TreasuryController::class, 'account'], $tview);
+    $r->post('/treasury/accounts', [\App\Controllers\TreasuryController::class, 'storeAccount'], ['permission' => 'treasury.accounts']);
+    $r->post('/treasury/accounts/{id}', [\App\Controllers\TreasuryController::class, 'updateAccount'], ['permission' => 'treasury.accounts']);
+
+    // Audit des mouvements : contrôles, piste d'audit et fiche de contrôle (lecture seule).
+    $audit = ['permission' => 'audit.view'];
+    $r->get('/audit', [\App\Controllers\AuditController::class, 'index'], $audit);
+    $r->get('/audit/summary', [\App\Controllers\AuditController::class, 'summary'], $audit);
+    $r->get('/audit/data', [\App\Controllers\AuditController::class, 'data'], $audit);
+    $r->get('/audit/movements/{id}', [\App\Controllers\AuditController::class, 'movement'], $audit);
 
     $r->get('/activity', [ActivityController::class, 'index'], ['permission' => 'activity.view']);
     $r->get('/activity/data', [ActivityController::class, 'data'], ['permission' => 'activity.view']);

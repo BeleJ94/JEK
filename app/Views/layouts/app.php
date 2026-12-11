@@ -16,7 +16,7 @@ $menu = [
         ['/vouchers', 'file-stack', 'nav.vouchers', 'stock.view', null],
     ]],
     ['/reservations', 'bookmark-check', 'nav.reservations', 'reservations.view', null],
-    ['/invoices', 'receipt-text', 'nav.invoices', 'reservations.view', null],
+    ['/invoices', 'receipt-text', 'nav.invoices', 'invoices.view', null],
     ['/deliveries', 'truck', 'nav.deliveries', 'reservations.view', null],
     ['group', 'chart-column', 'nav.section_reports', [
         ['/reports/good', 'package-check', 'report_title.good', 'reports.view', null],
@@ -25,8 +25,14 @@ $menu = [
         ['/reports/supply', 'truck', 'report_title.supply', 'reports.view', null],
         ['/reports/movements', 'arrow-left-right', 'report_title.movements', 'reports.view', null],
     ]],
+    ['group', 'wallet', 'nav.treasury', [
+        ['/treasury', 'layout-dashboard', 'nav.treasury_overview', 'treasury.view', null],
+        ['/treasury/accounts', 'landmark', 'nav.treasury_accounts', 'treasury.view', null],
+        ['/treasury/journal', 'list', 'nav.treasury_journal', 'treasury.view', null],
+    ]],
+    ['/audit', 'shield-check', 'nav.audit', 'audit.view', null],
     ['group', 'users-round', 'nav.section_partners', [
-        ['/customers', 'contact', 'nav.customers', 'customers.manage', null],
+        ['/customers', 'contact', 'nav.customers', 'customers.view', null],
         ['/suppliers', 'truck', 'nav.suppliers', 'suppliers.manage', null],
     ]],
     ['group', 'settings', 'nav.section_admin', [
@@ -43,7 +49,7 @@ $isCurrent = static fn (array $l): bool => nav_current($currentPath, $l[0]) !== 
  * sont rattachées à leur rubrique par $crumbHomes. Une vue ajoute des parents (l'article d'un mouvement…) avec
  * $view->share('crumbs', [[libellé, adresse], …]).
  */
-$crumbHomes = [];
+$crumbHomes = ['/treasury/closings' => '/treasury/accounts'];
 $crumbPath = $currentPath;
 foreach ($crumbHomes as $prefix => $home) {
     if ($currentPath === $prefix || str_starts_with($currentPath, $prefix . '/')) {

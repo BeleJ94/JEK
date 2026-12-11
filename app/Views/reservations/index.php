@@ -20,8 +20,9 @@ $sel = static fn (mixed $current, mixed $value): string => $current !== null && 
     <div class="kpi kpi--hero">
         <div class="kpi__label"><?= e(t('reservations.kpi_open')) ?></div>
         <div class="kpi__value"><?= e(format_number($open['count'])) ?></div>
-        <div class="kpi__hint"><?= e(format_money($open['amount'])) ?></div>
+        <?php if ($currentUser->can('amounts.view')): ?><div class="kpi__hint"><?= e(format_money($open['amount'])) ?></div><?php endif; ?>
     </div>
+    <?php if ($currentUser->can('amounts.view')): ?>
     <div class="kpi<?= $open['unpaid'] > 0 ? ' kpi--warn' : '' ?>">
         <div class="kpi__label"><?= e(t('reservation_state.unpaid')) ?></div>
         <div class="kpi__value"><?= e(format_number($open['unpaid'])) ?></div>
@@ -32,6 +33,7 @@ $sel = static fn (mixed $current, mixed $value): string => $current !== null && 
         <div class="kpi__value"><?= e(format_number($open['paid'])) ?></div>
         <div class="kpi__hint"><?= e(format_money($open['paid_amount'])) ?></div>
     </div>
+    <?php endif; ?>
 </div>
 
 <section class="card">

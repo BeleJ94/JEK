@@ -1,10 +1,12 @@
 <?php
 /**
- * Journal des mouvements de stock : filtres, liste triable et exportable, résumé d'une ligne dans une fenêtre.
+ * Journal des mouvements de stock : filtres, liste triable et exportable ; un clic sur une ligne ouvre sa fenêtre de détail
+ * exportable (movements.js).
  * @var array $filters  @var array|null $product article sur lequel la liste est filtrée  @var list<array> $categories
  * @var list<array> $warehouses  @var list<array> $suppliers  @var array $today  @var list<string> $types  @var bool $canMove
  */
 $sel = static fn (mixed $current, mixed $value): string => $current !== null && (string) $current === (string) $value ? ' selected' : '';
+$view->share('pageScripts', ['js/movements.js']);
 $icons = ['in' => 'arrow-down-to-line', 'out' => 'arrow-up-from-line', 'transfer' => 'arrow-left-right', 'adjust' => 'clipboard-check', 'downgrade' => 'trending-down', 'restore' => 'wrench'];
 // Raccourcis de l'en-tête : les mouvements courants ; la remise en état se choisit dans le formulaire.
 $shortcuts = array_values(array_diff($types, ['restore']));
@@ -114,6 +116,6 @@ if (count($warehouses) < 2) {
         </div>
     </form>
     <div class="table-wrap">
-        <table class="display" data-table="movements" data-source="<?= e(url('/movements/data')) ?>" data-row-link="<?= e(url('/products/{product_id}')) ?>" data-row-modal></table>
+        <table class="display" data-table="movements" data-summary-url="<?= e(url('/products/{id}/summary')) ?>" data-voucher-url="<?= e(url('/vouchers/{id}')) ?>" data-source="<?= e(url('/movements/data')) ?>" data-row-link="<?= e(url('/products/{product_id}')) ?>" data-row-modal></table>
     </div>
 </section>

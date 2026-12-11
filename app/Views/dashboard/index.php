@@ -4,7 +4,7 @@ $stock = $stats['stock'];
 $users = $stats['users'];
 $activity = $stats['activity'];
 if ($stock !== null) {
-    $view->share('pageScripts', ['vendor/chart.umd.min.js', 'js/dashboard.js', 'js/reports.js']);
+    $view->share('pageScripts', ['vendor/chart.umd.min.js', 'js/dashboard.js', 'js/dashboard-charts.js', 'js/reports.js']);
 }
 $today = date('Y-m-d');
 $levelChips = [
@@ -72,21 +72,34 @@ $stateChips = [
 
 <div class="grid grid--main-side">
     <section class="card">
-        <div class="card__title">
-            <h2><?= e(t('dashboard.movements_title', ['days' => count($stock['daily']['keys'])])) ?></h2>
-            <span class="muted small"><i data-lucide="mouse-pointer-click"></i> <?= e(t('dashboard.drill_hint')) ?></span>
+        <div class="trend-chart" data-trend-chart>
+            <header class="trend-chart__head">
+                <div>
+                    <h2><i data-lucide="activity"></i><?= e(t('dashboard.trend_title')) ?></h2>
+                    <p class="muted small" data-trend-range></p>
+                </div>
+                <div class="trend-chart__tools">
+                    <label class="trend-chart__toggle"><input type="checkbox" data-trend-average> <?= e(t('dashboard.trend_average')) ?></label>
+                    <div class="seg-toggle" role="group" aria-label="<?= e(t('demand.period')) ?>">
+                        <?php foreach ([7, 30, 90] as $days): ?>
+                            <button type="button" data-trend-days="<?= e($days) ?>" aria-pressed="<?= $days === 30 ? 'true' : 'false' ?>"><?= e(t('demand.days_short', ['days' => $days])) ?></button>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </header>
+            <div class="trend-chart__series" data-trend-series role="group" aria-label="<?= e(t('dashboard.trend_series')) ?>"></div>
+            <div class="chart-box chart-box--trend">
+                <canvas id="chart-movements" role="img" aria-label="<?= e(t('dashboard.trend_title')) ?>"></canvas>
+                <div class="trend-tip" data-trend-tip hidden></div>
+            </div>
+            <p class="muted small trend-chart__hint"><i data-lucide="mouse-pointer-click"></i> <?= e(t('dashboard.trend_hint')) ?></p>
         </div>
-        <div class="chart-box"><canvas id="chart-movements" role="img" aria-label="<?= e(t('dashboard.movements_title', ['days' => count($stock['daily']['keys'])])) ?>"></canvas></div>
         <details class="chart-table">
             <summary class="muted"><?= e(t('dashboard.table_view')) ?></summary>
             <div class="table-wrap">
                 <table class="table" data-no-dt>
                     <thead><tr><th><?= e(t('dashboard.day')) ?></th><th class="num"><?= e(t('js.series_in')) ?></th><th class="num"><?= e(t('js.series_out')) ?></th><th class="num"><?= e(t('js.series_other')) ?></th></tr></thead>
-                    <tbody>
-                    <?php foreach ($stock['daily']['labels'] as $i => $dayLabel): ?>
-                        <tr><td><?= e($dayLabel) ?></td><td class="num"><?= e($stock['daily']['in'][$i]) ?></td><td class="num"><?= e($stock['daily']['out'][$i]) ?></td><td class="num"><?= e($stock['daily']['other'][$i]) ?></td></tr>
-                    <?php endforeach; ?>
-                    </tbody>
+                    <tbody data-trend-table></tbody>
                 </table>
             </div>
         </details>
@@ -119,6 +132,62 @@ $stateChips = [
     </section>
 </div>
 
+<?php $charts = $stats['charts']; $seg = static function (array $values, int $default): string {
+    $out = '<div class="seg-toggle" role="group" aria-label="' . e(t('demand.period')) . '">';
+    foreach ($values as $days) {
+        $out .= '<button type="button" data-days="' . $days . '" aria-pressed="' . ($days === $default ? 'true' : 'false') . '">' . e(t('demand.days_short', ['days' => $days])) . '</button>';
+    }
+    return $out . '</div>';
+}; ?>
+<div class="chart-grid">
+    <section class="card chart-card" data-chart="health">
+        <header class="chart-card__head">
+            <div><h2><i data-lucide="heart-pulse"></i><?= e(t('dashboard.health_title')) ?></h2><p class="muted small"><?= e(t('dashboard.health_hint')) ?></p></div>
+        </header>
+        <div class="health">
+            <div class="health__ring"><canvas aria-label="<?= e(t('dashboard.health_title')) ?>" role="img"></canvas><div class="health__center" data-health-center></div></div>
+            <ul class="health__legend" data-health-legend></ul>
+        </div>
+    </section>
+
+    <section class="card chart-card" data-chart="warehouses">
+        <header class="chart-card__head">
+            <div><h2><i data-lucide="warehouse"></i><?= e(t('dashboard.warehouses_chart')) ?></h2><p class="muted small"><?= e(t('dashboard.warehouses_hint')) ?></p></div>
+            <?php if ($currentUser->can('costs.view')): ?>
+            <div class="seg-toggle" role="group" aria-label="<?= e(t('dashboard.measure')) ?>">
+                <button type="button" data-measure="qty" aria-pressed="true"><?= e(t('dashboard.measure_qty')) ?></button>
+                <button type="button" data-measure="value" aria-pressed="false"><?= e(t('dashboard.measure_value')) ?></button>
+            </div>
+            <?php endif; ?>
+        </header>
+        <div class="chart-box chart-box--card"><canvas aria-label="<?= e(t('dashboard.warehouses_chart')) ?>" role="img"></canvas><div class="trend-tip" data-tip hidden></div></div>
+    </section>
+
+    <?php if (isset($charts['value'])): ?>
+    <section class="card chart-card" data-chart="value">
+        <header class="chart-card__head">
+            <div><h2><i data-lucide="landmark"></i><?= e(t('dashboard.value_title')) ?></h2><p class="muted small" data-range></p></div>
+            <?= $seg([30, 90, 180], 90) ?>
+        </header>
+        <div class="chart-card__kpis" data-kpis></div>
+        <div class="chart-box chart-box--card"><canvas aria-label="<?= e(t('dashboard.value_title')) ?>" role="img"></canvas><div class="trend-tip" data-tip hidden></div></div>
+        <p class="muted small chart-card__note"><?= e(t('dashboard.value_note')) ?></p>
+    </section>
+    <?php endif; ?>
+
+    <?php if (isset($charts['sales'])): ?>
+    <section class="card chart-card" data-chart="sales">
+        <header class="chart-card__head">
+            <div><h2><i data-lucide="hand-coins"></i><?= e(t('dashboard.sales_title')) ?></h2><p class="muted small" data-range></p></div>
+            <?= $seg([30, 90, 180], 90) ?>
+        </header>
+        <div class="chart-card__kpis" data-kpis></div>
+        <div class="chart-box chart-box--card"><canvas aria-label="<?= e(t('dashboard.sales_title')) ?>" role="img"></canvas><div class="trend-tip" data-tip hidden></div></div>
+        <p class="muted small chart-card__note"><?= e(t('dashboard.sales_note')) ?></p>
+    </section>
+    <?php endif; ?>
+</div>
+
 <section class="card">
     <div class="card__title">
         <h2><i data-lucide="arrow-left-right"></i><?= e(t('dashboard.recent_title')) ?></h2>
@@ -135,19 +204,18 @@ $stateChips = [
     <?php endif; ?>
 </section>
 
-<?php if (count($stock['warehouses']) > 1): ?>
-<section class="card">
-    <div class="card__title"><h2><i data-lucide="warehouse"></i><?= e(t('dashboard.warehouses_title')) ?></h2></div>
-    <div class="facts">
-        <?php foreach ($stock['warehouses'] as $w): ?>
-            <a class="fact" href="<?= e(url('/products', ['warehouse_id' => $w['id']])) ?>">
-                <span><strong><?= e($w['name']) ?></strong><br><small class="muted"><?= e(t('dashboard.warehouse_products', ['count' => $w['products']])) ?><?= $stock['value'] !== null ? ' · ' . e(format_money($w['value'])) : '' ?></small></span>
-            </a>
-        <?php endforeach; ?>
-    </div>
-</section>
-<?php endif; ?>
-<script type="application/json" id="dashboard-data"><?= json_for_html(['daily' => $stock['daily'], 'urls' => ['movements' => url('/movements/data'), 'movements_page' => url('/movements'), 'product' => url('/products/{product_id}')]]) ?></script>
+<?php
+// Adresses des fenêtres de détail des graphiques : seulement celles que le rôle peut ouvrir.
+$chartUrls = ['movements' => url('/movements/data'), 'movements_page' => url('/movements'), 'product' => url('/products/{product_id}'),
+    'products' => url('/products'), 'products_data' => url('/products/data'), 'product_row' => url('/products/{id}')];
+if ($currentUser->can('reservations.view')) {
+    $chartUrls += ['reservations' => url('/reservations/data'), 'reservations_page' => url('/reservations'), 'reservation_row' => url('/reservations/{id}')];
+}
+if ($currentUser->can('invoices.view')) {
+    $chartUrls += ['invoices' => url('/invoices/data'), 'invoices_page' => url('/invoices'), 'invoice_row' => url('/invoices/{id}')];
+}
+?>
+<script type="application/json" id="dashboard-data"><?= json_for_html(['daily' => $stock['daily'], 'charts' => $stats['charts'], 'urls' => $chartUrls]) ?></script>
 <?php endif; ?>
 
 <?php if ($users !== null || $activity !== null): ?>

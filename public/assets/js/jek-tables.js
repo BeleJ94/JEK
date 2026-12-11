@@ -91,7 +91,7 @@
           qtyCol('bad_quantity', t('stock_state.bad'), 'out'),
           { data: 'alert_threshold', title: t('fields.alert_threshold'), className: 'dt-right nowrap', text: function (r) { return Number(r.alert_threshold) > 0 ? qty(r.alert_threshold, locale) : '—'; } },
           { data: 'cost', title: t('fields.cost'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return Core.formatMoney(r.cost, locale); } },
-          { data: 'price', title: t('fields.price'), className: 'dt-right nowrap', text: function (r) { return r.price === null ? '—' : Core.formatMoney(r.price, locale); } },
+          { data: 'price', title: t('fields.price'), perm: 'amounts', className: 'dt-right nowrap', text: function (r) { return r.price === null ? '—' : Core.formatMoney(r.price, locale); } },
           { data: 'value', title: t('js.stock_value'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return Core.formatMoney(r.value, locale); } },
           { data: 'is_active', title: t('fields.state'), html: function (r) {
             var level = stockLevel(r);
@@ -118,6 +118,9 @@
           { data: 'warehouse_name', title: t('fields.warehouse_id'), html: function (r) {
             return esc(r.warehouse_name) + (r.to_warehouse_name ? ' <span class="muted">→</span> ' + esc(r.to_warehouse_name) : '');
           }, text: function (r) { return r.warehouse_name + (r.to_warehouse_name ? ' → ' + r.to_warehouse_name : ''); } },
+          { data: 'balance_before', title: t('js.balance_before'), className: 'dt-right nowrap', html: function (r) {
+            return esc(qty(r.balance_before, locale) + ' ' + r.unit) + (r.state === 'bad' ? '<span class="cell-id__sub">' + esc(t('stock_state.bad')) + '</span>' : '');
+          }, text: function (r) { return qty(r.balance_before, locale) + ' ' + r.unit + (r.state === 'bad' ? ' (' + t('stock_state.bad') + ')' : ''); } },
           { data: 'quantity', title: t('fields.quantity'), className: 'dt-right nowrap', html: function (r) {
             return '<strong class="qty qty--' + movementTone(r) + '">' + esc(signedQty(r, locale)) + '</strong> <span class="muted">' + esc(r.unit) + '</span>';
           }, text: function (r) { return signedQty(r, locale) + ' ' + r.unit; } },
@@ -130,6 +133,130 @@
         ]
       },
 
+      // Piste d'audit (AuditController) : un mouvement par ligne avec sa valeur, son délai de saisie et ses signalements.
+      audit: {
+        previewIcon: 'shield-check',
+        order: [[0, 'desc']],
+        columns: [
+          { data: 'moved_on', title: t('js.date'), className: 'nowrap', html: function (r) {
+            var late = Number(r.delay) > AUDIT_BACKDATE_DAYS;
+            return '<strong>' + esc(Core.formatDate(r.moved_on, locale)) + '</strong><span class="cell-id__sub' + (late ? ' text-danger' : '') + '">'
+              + esc(t('js.audit_entered', { date: Core.formatDate(r.created_at, locale, true) })) + '</span>';
+          }, text: function (r) { return Core.formatDate(r.moved_on, locale) + ' (' + t('js.audit_entered', { date: Core.formatDate(r.created_at, locale, true) }) + ')'; } },
+          { data: 'delay', title: t('js.audit_delay'), className: 'dt-right nowrap', html: function (r) {
+            var d = Number(r.delay);
+            return d <= 0 ? '<span class="muted">—</span>' : Core.badge(d > AUDIT_BACKDATE_DAYS ? 'danger' : 'neutral', t('js.audit_days', { n: d }));
+          }, text: function (r) { return String(Math.max(0, Number(r.delay))); } },
+          { data: 'reference', title: t('fields.reference'), className: 'nowrap', html: function (r) {
+            return '<strong>' + esc(r.reference) + '</strong>' + (r.voucher_reference ? '<span class="cell-id__sub">' + esc(r.voucher_reference) + '</span>' : '');
+          }, text: function (r) { return r.reference + (r.voucher_reference ? ' · ' + r.voucher_reference : ''); } },
+          { data: 'type', title: t('fields.type'), className: 'nowrap', html: function (r) {
+            var sub = movementSub(r, t);
+            return Core.badge({ 'in': 'success', out: 'warning', transfer: 'info', adjust: 'neutral', downgrade: 'danger', restore: 'info' }[r.type], t('movement_type.' + r.type))
+              + (sub ? '<span class="cell-id__sub">' + esc(sub) + '</span>' : '');
+          }, text: function (r) { var sub = movementSub(r, t); return t('movement_type.' + r.type) + (sub ? ' · ' + sub : ''); } },
+          articleCol,
+          { data: 'warehouse_name', title: t('fields.warehouse_id'), text: function (r) { return r.warehouse_name + (r.to_warehouse_name ? ' → ' + r.to_warehouse_name : ''); } },
+          { data: 'quantity', title: t('fields.quantity'), className: 'dt-right nowrap', html: function (r) {
+            return '<strong class="qty qty--' + movementTone(r) + '">' + esc(signedQty(r, locale)) + '</strong> <span class="muted">' + esc(r.unit) + '</span>';
+          }, text: function (r) { return signedQty(r, locale) + ' ' + r.unit; } },
+          { data: 'value', title: t('js.audit_value'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return money(r.value); } },
+          { data: 'user_name', title: t('js.audit_author'), text: function (r) { return r.user_name || '—'; } },
+          { data: 'flag_count', title: t('js.audit_flags'), html: function (r) {
+            var flags = auditFlags(r);
+            if (!flags.length) return Core.badge('success', t('js.audit_clean'));
+            return '<span class="audit-flags">' + flags.map(function (k) {
+              return '<span class="audit-flag audit-flag--' + AUDIT_SEVERITY[k] + '">' + esc(t('audit_check.' + k)) + '</span>';
+            }).join('') + '</span>';
+          }, text: function (r) { var f = auditFlags(r); return f.length ? f.map(function (k) { return t('audit_check.' + k); }).join(', ') : t('js.audit_clean'); } }
+        ]
+      },
+      // Journal de trésorerie (TreasuryController) : un mouvement d'argent par ligne, solde du compte après le mouvement.
+      treasury: {
+        previewIcon: 'wallet',
+        order: [[0, 'desc']],
+        columns: [
+          { data: 'moved_on', title: t('js.date'), className: 'nowrap', html: function (r) {
+            return '<strong>' + esc(Core.formatDate(r.moved_on, locale)) + '</strong>';
+          }, text: function (r) { return Core.formatDate(r.moved_on, locale); } },
+          { data: 'reference', title: t('fields.reference'), className: 'nowrap', html: function (r) { return '<strong>' + esc(r.reference) + '</strong>'; }, text: function (r) { return r.reference; } },
+          { data: 'account_name', title: t('js.treasury_account'), className: 'nowrap', text: function (r) { return r.account_name; } },
+          { data: 'type', title: t('fields.type'), className: 'nowrap', html: function (r) {
+            return Core.badge({ 'in': 'success', out: 'warning', transfer_in: 'info', transfer_out: 'info', adjust: 'neutral' }[r.type], t('treasury_type.' + r.type))
+              + '<span class="cell-id__sub">' + esc(t('treasury_category.' + r.category)) + '</span>';
+          }, text: function (r) { return t('treasury_type.' + r.type) + ' · ' + t('treasury_category.' + r.category); } },
+          { data: 'category', title: t('js.treasury_label'), html: function (r) {
+            var who = r.counterpart || r.supplier_name || r.linked_account || '';
+            return esc(r.label || '—') + (who ? '<span class="cell-id__sub">' + esc(who) + '</span>' : '');
+          }, text: function (r) { return [r.label, r.counterpart || r.supplier_name || r.linked_account].filter(Boolean).join(' · '); } },
+          { data: 'amount', title: t('js.treasury_amount'), className: 'dt-right nowrap', html: function (r) {
+            var n = Number(r.amount);
+            return '<strong class="' + (n < 0 ? 'text-danger' : 'text-success') + '">' + (n < 0 ? '−' : '+') + esc(money(Math.abs(n))) + '</strong>';
+          }, text: function (r) { var n = Number(r.amount); return (n < 0 ? '−' : '+') + money(Math.abs(n)); } },
+          { data: 'balance_after', title: t('js.treasury_balance_after'), className: 'dt-right nowrap', text: function (r) { return money(r.balance_after); } },
+          { data: 'proof', title: t('js.treasury_proof'), orderable: false, className: 'nowrap', html: function (r) {
+            if (Number(r.has_proof)) return '<span class="tr-proof-dot tr-proof-dot--ok" title="' + esc(r.proof_name || '') + '"><i data-lucide="paperclip"></i></span>';
+            return Number(r.amount) < 0 && r.type === 'out' ? '<span class="tr-proof-dot tr-proof-dot--missing" title="' + esc(t('js.treasury_proof_none')) + '"><i data-lucide="file-question"></i></span>' : '<span class="muted">—</span>';
+          }, text: function (r) { return Number(r.has_proof) ? (r.proof_name || '✓') : ''; } },
+          { data: 'user_name', title: t('js.user'), text: function (r) { return r.user_name || '—'; } }
+        ]
+      },
+
+      // Répertoire des comptes de trésorerie : nature, solde, flux du jour, état (clôture pour une caisse).
+      treasury_accounts: {
+        order: [[1, 'asc']],
+        columns: [
+          { data: 'name', title: t('js.treasury_account'), html: function (r) {
+            var icon = { cash: 'banknote', mobile: 'smartphone', bank: 'landmark' }[r.kind] || 'wallet';
+            return '<span class="dir-name"><span class="td-account__icon td-account__icon--' + esc(r.kind) + '"><i data-lucide="' + icon + '"></i></span><span><strong>' + esc(r.name) + '</strong><span class="cell-id__sub">' + esc(r.code) + '</span></span></span>';
+          }, text: function (r) { return r.name + ' (' + r.code + ')'; } },
+          { data: 'kind', title: t('js.treasury_kind'), className: 'nowrap', text: function (r) { return t('treasury_kind.' + r.kind); } },
+          { data: 'number', title: t('js.treasury_number'), text: function (r) { return r.number || '—'; } },
+          { data: 'balance', title: t('js.treasury_balance'), className: 'dt-right nowrap', html: function (r) { return '<strong>' + esc(money(r.balance)) + '</strong>'; }, text: function (r) { return money(r.balance); } },
+          { data: 'today_in', title: t('js.treasury_today_in'), className: 'dt-right nowrap', html: function (r) {
+            return Number(r.today_in) ? '<span class="text-success">+' + esc(money(r.today_in)) + '</span>' : '<span class="muted">—</span>';
+          }, text: function (r) { return money(r.today_in); } },
+          { data: 'today_out', title: t('js.treasury_today_out'), className: 'dt-right nowrap', html: function (r) {
+            return Number(r.today_out) ? '<span class="text-danger">−' + esc(money(r.today_out)) + '</span>' : '<span class="muted">—</span>';
+          }, text: function (r) { return money(r.today_out); } },
+          { data: 'movements', title: t('js.treasury_movements'), className: 'dt-right', text: function (r) { return String(r.movements); } },
+          { data: 'status', title: t('fields.status'), orderable: false, className: 'nowrap', html: function (r) {
+            if (!Number(r.is_active)) return Core.badge('muted', t('js.treasury_inactive'));
+            if (!r.is_cash) return Core.badge('success', t('js.treasury_active'));
+            if (r.open_days === null) return Core.badge('neutral', t('js.treasury_never_closed'));
+            if (Number(r.open_days) === 0) return Core.badge('success', t('js.treasury_closed_on', { day: Core.formatDate(r.last_closing, locale) }));
+            return Core.badge(Number(r.open_days) > 3 ? 'danger' : 'warning', t('js.treasury_unclosed', { n: r.open_days }));
+          }, text: function (r) {
+            if (!Number(r.is_active)) return t('js.treasury_inactive');
+            if (!r.is_cash) return t('js.treasury_active');
+            if (r.open_days === null) return t('js.treasury_never_closed');
+            return Number(r.open_days) === 0 ? t('js.treasury_closed_on', { day: Core.formatDate(r.last_closing, locale) }) : t('js.treasury_unclosed', { n: r.open_days });
+          } },
+          { data: 'action', title: '', orderable: false, export: false, className: 'dt-right nowrap', html: function (r) {
+            return r.is_cash && Number(r.is_active)
+              ? '<a class="btn btn--sm btn--primary" href="' + esc(base + '/treasury/closings?account_id=' + encodeURIComponent(r.id)) + '"><i data-lucide="banknote"></i>' + esc(t('js.treasury_cashbook')) + '</a>' : '';
+          }, text: function () { return ''; } }
+        ]
+      },
+
+      // Clôtures de caisse : attendu (solde théorique), compté, écart.
+      cash_closings: {
+        previewIcon: 'lock-keyhole',
+        order: [[0, 'desc']],
+        columns: [
+          { data: 'closed_on', title: t('js.date'), className: 'nowrap', html: function (r) { return '<strong>' + esc(Core.formatDate(r.closed_on, locale)) + '</strong>'; }, text: function (r) { return Core.formatDate(r.closed_on, locale); } },
+          { data: 'reference', title: t('fields.reference'), className: 'nowrap', text: function (r) { return r.reference; } },
+          { data: 'account_name', title: t('js.treasury_account'), text: function (r) { return r.account_name; } },
+          { data: 'expected', title: t('js.treasury_expected'), className: 'dt-right nowrap', text: function (r) { return money(r.expected); } },
+          { data: 'counted', title: t('js.treasury_counted'), className: 'dt-right nowrap', text: function (r) { return money(r.counted); } },
+          { data: 'difference', title: t('js.treasury_gap'), className: 'dt-right nowrap', html: function (r) {
+            var n = Number(r.difference);
+            return n === 0 ? Core.badge('success', t('js.treasury_gap_none')) : Core.badge(n < 0 ? 'danger' : 'warning', (n < 0 ? '−' : '+') + money(Math.abs(n)));
+          }, text: function (r) { var n = Number(r.difference); return n === 0 ? '0' : (n < 0 ? '−' : '+') + money(Math.abs(n)); } },
+          { data: 'notes', title: t('fields.notes'), orderable: false, text: function (r) { return r.notes || '—'; } },
+          { data: 'user_name', title: t('js.user'), text: function (r) { return r.user_name || '—'; } }
+        ]
+      },
       vouchers: {
         previewIcon: 'file-stack',
         previewSub: function (r) { return t('voucher_type.' + r.type) + ' · ' + Core.formatDate(r.moved_on, locale); },
@@ -181,7 +308,7 @@
           { data: 'contact', title: t('fields.contact'), text: function (r) { return r.contact || '—'; } },
           { data: 'phone', title: t('fields.phone'), className: 'nowrap', text: function (r) { return r.phone || '—'; } },
           { data: 'open_reservations', title: t('js.open_reservations'), className: 'dt-right' },
-          { data: 'balance', title: t('js.invoice_balance'), className: 'dt-right nowrap', html: function (r) {
+          { data: 'balance', title: t('js.invoice_balance'), perm: 'amounts', className: 'dt-right nowrap', html: function (r) {
             return Number(r.balance) > 0 ? '<strong>' + esc(money(r.balance)) + '</strong>' : '<span class="muted">—</span>';
           }, text: function (r) { return money(r.balance); } },
           { data: 'last_reservation', title: t('js.last_reservation'), className: 'nowrap', text: function (r) { return date(r.last_reservation); } },
@@ -208,11 +335,11 @@
             return '<span class="cell-clip" title="' + esc(r.articles || '') + '">' + Core.badge('muted', String(r.items)) + ' ' + esc(r.articles || '') + '</span>';
           }, text: function (r) { return r.articles || ''; } },
           { data: 'warehouse_name', title: t('fields.warehouse_id') },
-          { data: 'total', title: t('js.invoice_total'), className: 'dt-right nowrap', text: function (r) { return money(r.total); } },
-          { data: 'paid_amount', title: t('js.invoice_paid'), className: 'dt-right nowrap', html: function (r) {
+          { data: 'total', title: t('js.invoice_total'), perm: 'amounts', className: 'dt-right nowrap', text: function (r) { return money(r.total); } },
+          { data: 'paid_amount', title: t('js.invoice_paid'), perm: 'amounts', className: 'dt-right nowrap', html: function (r) {
             return Number(r.paid_amount) > 0 ? esc(money(r.paid_amount)) : '<span class="muted">—</span>';
           }, text: function (r) { return money(r.paid_amount); } },
-          { data: 'balance', title: t('js.invoice_balance'), className: 'dt-right nowrap', html: function (r) {
+          { data: 'balance', title: t('js.invoice_balance'), perm: 'amounts', className: 'dt-right nowrap', html: function (r) {
             return r.status !== 'cancelled' && Number(r.balance) > 0 ? '<strong>' + esc(money(r.balance)) + '</strong>' : '<span class="muted">—</span>';
           }, text: function (r) { return money(r.balance); } },
           { data: 'delivered_pct', title: t('js.delivery'), className: 'nowrap', html: function (r) {
@@ -222,7 +349,7 @@
           }, text: function (r) { return Number(r.delivered_pct || 0) + ' %'; } },
           { data: 'status', title: t('fields.state'), html: function (r) {
             var state = reservationState(r);
-            return Core.badge({ unpaid: 'warning', paid: 'success', delivered: 'info', delivered_unpaid: 'warning', cancelled: 'muted' }[state], t('reservation_state.' + state));
+            return Core.badge({ reserved: 'warning', unpaid: 'warning', paid: 'success', delivered: 'info', delivered_unpaid: 'warning', cancelled: 'muted' }[state], t('reservation_state.' + state));
           }, text: function (r) { return t('reservation_state.' + reservationState(r)); } }
         ]
       },
@@ -241,10 +368,10 @@
           articleCol,
           { data: 'warehouse_name', title: t('fields.warehouse_id') },
           qtyCol('quantity', t('fields.quantity')),
-          { data: 'amount', title: t('js.amount'), className: 'dt-right nowrap', text: function (r) { return money(r.amount); } },
+          { data: 'amount', title: t('js.amount'), perm: 'amounts', className: 'dt-right nowrap', text: function (r) { return money(r.amount); } },
           { data: 'status', title: t('fields.state'), html: function (r) {
             var state = reservationState(r);
-            return Core.badge({ unpaid: 'warning', paid: 'success', delivered: 'info', delivered_unpaid: 'warning', cancelled: 'muted' }[state], t('reservation_state.' + state));
+            return Core.badge({ reserved: 'warning', unpaid: 'warning', paid: 'success', delivered: 'info', delivered_unpaid: 'warning', cancelled: 'muted' }[state], t('reservation_state.' + state));
           }, text: function (r) { return t('reservation_state.' + reservationState(r)); } }
         ]
       },
@@ -281,9 +408,9 @@
             return '<strong>' + esc(r.customer_name) + '</strong>' + (r.customer_phone ? '<span class="cell-id__sub">' + esc(r.customer_phone) + '</span>' : '');
           }, text: function (r) { return r.customer_name; } },
           { data: 'reservation_reference', title: t('entity.reservation'), className: 'nowrap' },
-          { data: 'total', title: t('js.invoice_total'), className: 'dt-right nowrap', text: function (r) { return money(r.total); } },
-          { data: 'paid_amount', title: t('js.invoice_paid'), className: 'dt-right nowrap', text: function (r) { return money(r.paid_amount); } },
-          { data: 'balance', title: t('js.invoice_balance'), className: 'dt-right nowrap', html: function (r) {
+          { data: 'total', title: t('js.invoice_total'), perm: 'amounts', className: 'dt-right nowrap', text: function (r) { return money(r.total); } },
+          { data: 'paid_amount', title: t('js.invoice_paid'), perm: 'amounts', className: 'dt-right nowrap', text: function (r) { return money(r.paid_amount); } },
+          { data: 'balance', title: t('js.invoice_balance'), perm: 'amounts', className: 'dt-right nowrap', html: function (r) {
             return Number(r.balance) > 0 ? '<strong>' + esc(money(r.balance)) + '</strong>' : '<span class="muted">—</span>';
           }, text: function (r) { return money(r.balance); } },
           { data: 'due_on', title: t('js.invoice_due'), className: 'nowrap', text: function (r) { return date(r.due_on); } },
@@ -425,9 +552,10 @@
       report_movements: { opening: { type: 'qty' }, qty_in: { type: 'qty' }, qty_out: { type: 'qty' }, transfers: { type: 'qty' }, adjusted: { type: 'qty' }, downgraded: { type: 'qty' }, closing: { type: 'qty' } },
       report_reservations: { quantity: { type: 'qty' }, reserved_unpaid: { type: 'qty' }, reserved_paid: { type: 'qty' }, available: { type: 'qty' }, reserved_amount: { type: 'money' } },
       vouchers: { moved_on: { type: 'date' }, items: { type: 'int' } },
-      movements: { moved_on: { type: 'date' }, balance_after: { type: 'qty' }, unit_cost: { type: 'money' } },
+      movements: { moved_on: { type: 'date' }, balance_before: { type: 'qty' }, balance_after: { type: 'qty' }, unit_cost: { type: 'money' } },
       suppliers: { entries: { type: 'int' }, last_entry: { type: 'date' } },
-      activity: { created_at: { type: 'datetime' } }
+      activity: { created_at: { type: 'datetime' } },
+      treasury_accounts: { balance: { type: 'money' }, today_in: { type: 'money' }, today_out: { type: 'money' }, movements: { type: 'int' } }
     };
     // Tableau de bord : réservations en cours, en version courte (client, articles, total, reste à payer, date, état).
     defs.dash_reservations = {
@@ -444,6 +572,47 @@
   }
 
   /** Quantité sans décimales inutiles (3 → « 3 », 2,5 → « 2,5 », jusqu'à trois décimales). */
+  /** Pourcentage à une décimale au plus : « 12,5 % ». */
+  function pct(value, locale) {
+    var n = Number(value);
+    return Core.formatNumber(n, locale, Math.round(n) === n ? 0 : 1) + ' %';
+  }
+
+  /** Évolution d'un article dans le classement de la demande : « ▲ +35 % », « ▼ −12 % », « Nouveau »… */
+  function trendText(row, t, locale) {
+    if (row.change === null || row.change === undefined) return t('demand_trend.' + row.trend);
+    var n = Number(row.change);
+    var arrow = row.trend === 'up' ? '▲ ' : (row.trend === 'down' ? '▼ ' : '');
+    return arrow + (n > 0 ? '+' : (n < 0 ? '−' : '')) + pct(Math.abs(n), locale);
+  }
+
+  /** Petite courbe SVG d'une série de valeurs (ventes des 12 derniers mois). */
+  function sparkline(values, width, height) {
+    var w = width || 96, h = height || 24, n = values.length;
+    if (!n) return '';
+    var max = Math.max.apply(null, values.map(Number).concat([0]));
+    if (max <= 0) return '<span class="muted">—</span>';
+    var points = values.map(function (v, i) {
+      var x = n === 1 ? w / 2 : (i * (w - 4)) / (n - 1) + 2;
+      var y = h - 2 - (Math.max(0, Number(v)) / max) * (h - 4);
+      return x.toFixed(1) + ',' + y.toFixed(1);
+    });
+    var last = points[n - 1].split(',');
+    return '<svg class="sparkline" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">'
+      + '<polyline points="' + points.join(' ') + '" /><circle cx="' + last[0] + '" cy="' + last[1] + '" r="2" /></svg>';
+  }
+
+  /*
+   * Audit : gravité de chaque contrôle et délai de saisie toléré. Doivent rester alignés sur App\Domain\Audit
+   * (CHECKS et BACKDATE_DAYS) ; tests/js/foundation.test.js le vérifie.
+   */
+  var AUDIT_SEVERITY = { adjust: 'high', backdated: 'high', losses: 'medium', large: 'medium', no_proof: 'low', purchase_doc: 'medium', other_reason: 'low', off_hours: 'low' };
+  var AUDIT_BACKDATE_DAYS = 3;
+
+  /** Contrôles remplis par un mouvement (colonne « flags » : clés séparées par des virgules). */
+  function auditFlags(row) {
+    return String(row.flags || '').split(',').filter(function (k) { return k !== ''; });
+  }
   function qty(value, locale) {
     var n = Number(value);
     if (!isFinite(n)) return '';
@@ -479,6 +648,8 @@
   /** État affiché d'une réservation : annulée > livrée (payée ou non) > réservée (payée ou non). */
   function reservationState(row) {
     if (row.status === 'cancelled') return 'cancelled';
+    // Sans le droit de voir les montants, le serveur ne transmet pas le paiement : l'état ne dit que réservé ou livré.
+    if (!('paid_on' in row)) return row.status === 'delivered' ? 'delivered' : 'reserved';
     if (row.status === 'delivered') return row.paid_on ? 'delivered' : 'delivered_unpaid';
     return row.paid_on ? 'paid' : 'unpaid';
   }
@@ -644,6 +815,10 @@
 
   return {
     cellValue: cellValue,
+    auditFlags: auditFlags,
+    AUDIT_SEVERITY: AUDIT_SEVERITY,
+    AUDIT_KEYS: Object.keys(AUDIT_SEVERITY),
+    AUDIT_BACKDATE_DAYS: AUDIT_BACKDATE_DAYS,
     definitions: definitions,
     activityDiff: activityDiff,
     actorName: actorName,
@@ -653,6 +828,9 @@
     reservationState: reservationState,
     qty: qty,
     signedQty: signedQty,
+    pct: pct,
+    trendText: trendText,
+    sparkline: sparkline,
     cellText: cellText,
     cellHtml: cellHtml
   };

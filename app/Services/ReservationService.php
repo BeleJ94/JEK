@@ -50,6 +50,7 @@ final class ReservationService
         private readonly ActivityLogger $logger,
         private readonly Auth $auth,
         private readonly StockSettings $settings,
+        private readonly TreasuryService $treasury,
     ) {
     }
 
@@ -208,7 +209,10 @@ final class ReservationService
     private function addPayment(int $id, string $reference, float $total, float $alreadyPaid, float $amount, string $paidOn, string $method, ?string $paymentRef): void
     {
         $settled = round($alreadyPaid + $amount, 2) >= round($total, 2);
-        $this->reservations->insertPayment($id, $paidOn, $amount, $method, $paymentRef, $this->auth->user()?->id, $settled ? $paidOn : null);
+        $paymentId = $this->reservations->insertPayment($id, $paidOn, $amount, $method, $paymentRef, $this->auth->user()?->id, $settled ? $paidOn : null);
+        // L'argent reçu entre en trésorerie, dans le compte qui correspond au mode de paiement.
+        $customerId = (int) $this->db->fetchValue('SELECT customer_id FROM reservations WHERE id = :id', ['id' => $id]);
+        $this->treasury->recordCustomerPayment($paymentId, $id, $reference, $this->customers->find($customerId)['name'] ?? null, $method, $amount, $paidOn, $paymentRef);
         $this->logger->log('update', 'reservation', $id, ['paid_amount' => round($alreadyPaid, 2)], ['paid_amount' => round($alreadyPaid + $amount, 2), 'paid_on' => $settled ? $paidOn : null], $reference);
     }
 

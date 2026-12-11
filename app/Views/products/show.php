@@ -108,6 +108,7 @@ $canAct = $canMove && $isActive;
         </div>
         <p class="pf-note"><?= e($threshold > 0 ? t('products.threshold_at', ['threshold' => format_qty($threshold), 'unit' => $unit]) : t('products.no_threshold')) ?></p>
     </div>
+    <?php if ($currentUser->can('amounts.view')): /* prix et valorisation : pas pour le magasinier */ ?>
     <div class="pf-block">
         <h2 class="pf-cap"><?= e(t('products.valuation')) ?></h2>
         <div class="pf-figs">
@@ -132,6 +133,7 @@ $canAct = $canMove && $isActive;
         </div>
         <p class="pf-note"><?= e(t('products.price_per', ['unit' => $unit])) ?> · <?= e($tax) ?><?php if ($canCosts): ?> · <?= e(t('products.cost_average')) ?><?php if ($bad > 0): ?> · <?= e(t('stock_state.bad')) ?> : <?= e(format_money($bad * $cost)) ?><?php endif; ?><?php endif; ?></p>
     </div>
+    <?php endif; ?>
 </section>
 
 <div class="grid grid--main-side pf-body">

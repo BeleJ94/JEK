@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Jek company — Cahier de tests</title>
+<!-- Source de docs/JEK-Cahier-de-tests.pdf. Régénérer : php bin/build-docs.php
+     Les scénarios sont dans le tableau SCENARIOS ci-dessous ; les tableaux et le bilan en sont tirés. -->
+<link rel="stylesheet" href="doc.css">
+</head>
+<body>
+
+<section class="cover">
+  <img class="logo" src="../../public/assets/img/logo.png" alt="Jek company">
+  <div class="band">
+    <small>CAHIER DE TESTS</small>
+    <h2>Vérifier le logiciel, module par module</h2>
+    <p>Des scénarios à dérouler pas à pas, avec le résultat attendu à chaque étape et une case à cocher.</p>
+  </div>
+  <footer>
+    <img src="img/logo-belej.png" alt="BELEJ-CONSULTING">
+    <div><strong>Logiciel édité par BELEJ-CONSULTING</strong><br>b2b@belej-consulting.com · www.belej-consulting.com</div>
+    <div class="right">Jek company<br>Version du 11 décembre 2026</div>
+  </footer>
+</section>
+
+<h1>Comment utiliser ce cahier</h1>
+<ol class="steps">
+  <li>Déroulez les scénarios dans l'ordre : chacun réutilise ce que le précédent a créé (l'article du scénario B sert à la vente du scénario E).</li>
+  <li>Pour chaque ligne, faites l'action puis comparez l'écran au résultat attendu.</li>
+  <li>Cochez OK si c'est conforme, KO sinon, et notez ce que vous avez vu dans la colonne Remarque.</li>
+  <li>À la fin, reportez les totaux dans le bilan de la dernière page.</li>
+</ol>
+<div class="note warn"><b>Données de test</b>Les tests créent de vrais enregistrements (articles, réservations, factures) qui ne s'effacent pas tous. Utilisez des noms reconnaissables, commençant par « TEST », pour les distinguer de votre activité réelle.</div>
+<h2>Avant de commencer</h2>
+<ul>
+  <li>Un compte Direction pour dérouler l'ensemble.</li>
+  <li>Un compte Magasinier, un compte Financier et un compte Consultation pour le scénario des droits (ils sont créés au scénario A).</li>
+  <li>Un fichier PDF ou une photo (JPG, PNG) pour le dépôt du bon signé, et un fichier d'un autre type (Word, texte) pour le test de refus.</li>
+</ul>
+<div class="fill"><div>Testeur :</div><div>Date des tests :</div><div>Rôle du compte utilisé :</div><div>Navigateur :</div></div>
+<div class="note"><b>Nouveautés de cette version</b>Scénario K revu pour les rôles Magasinier (quantités seulement) et Financier · test C12 (colonne Stock avant) · scénario N (graphiques du tableau de bord) · scénario O (tendance des ventes et fenêtres d'aperçu).</div>
+<h2>Sommaire des scénarios</h2>
+<ul class="toc" id="toc"></ul>
+
+<div id="scenarios"></div>
+
+<h1>✓ Bilan des tests</h1>
+<table id="bilan"><tr><th>Scénario</th><th>Nombre de tests</th><th class="box">OK</th><th class="box">KO</th><th>Observations</th></tr></table>
+<h2>Anomalies relevées</h2>
+<table>
+  <tr><th style="width:60px">N° du test</th><th>Ce qui était attendu</th><th>Ce qui a été constaté</th><th style="width:80px">Gravité</th></tr>
+  <tr><td>&nbsp;</td><td></td><td></td><td></td></tr><tr><td>&nbsp;</td><td></td><td></td><td></td></tr>
+  <tr><td>&nbsp;</td><td></td><td></td><td></td></tr><tr><td>&nbsp;</td><td></td><td></td><td></td></tr>
+  <tr><td>&nbsp;</td><td></td><td></td><td></td></tr><tr><td>&nbsp;</td><td></td><td></td><td></td></tr>
+</table>
+<p style="font-size:8.5pt;color:#6b7280">Gravité : bloquante (empêche de travailler), gênante (contournable), mineure (présentation, libellé).</p>
+<h2>Conclusion</h2>
+<p>☐ Logiciel conforme &nbsp;&nbsp;&nbsp; ☐ Conforme avec réserves &nbsp;&nbsp;&nbsp; ☐ Non conforme</p>
+<div class="sign"><div>Testeur — nom, date et signature</div><div>Responsable — nom, date et signature</div></div>
+<div class="note" style="margin-top:18px"><b>Éditeur du logiciel</b>BELEJ-CONSULTING · E-mail : b2b@belej-consulting.com · Site web : www.belej-consulting.com</div>
+
+<script>
+// [lettre, titre, introduction ou '', [[action, résultat attendu], …], encadré de fin ou '']
+const SCENARIOS = [
+['A', 'Connexion et utilisateurs', '', [
+  ['Ouvrir le logiciel et se connecter avec un mot de passe faux.', 'La connexion est refusée avec un message d\'erreur. On reste sur l\'écran de connexion.'],
+  ['Se connecter avec le bon mot de passe (compte Direction).', 'Le tableau de bord s\'affiche, avec le nom et le rôle en haut à droite.'],
+  ['Cliquer sur EN, puis sur FR.', 'L\'interface passe en anglais, puis revient en français.'],
+  ['Administration › Utilisateurs : créer un compte « TEST Magasinier » avec le rôle Magasinier.', 'Le compte apparaît dans la liste avec son rôle, à l\'état actif.'],
+  ['Créer de même un compte « TEST Financier » avec le rôle Financier.', 'Le compte apparaît dans la liste avec le rôle Financier.'],
+  ['Créer de même un compte « TEST Consultation » avec le rôle Consultation.', 'Le compte apparaît dans la liste.'],
+  ['Se déconnecter (icône en haut à droite), puis tenter d\'ouvrir l\'adresse du tableau de bord.', 'L\'écran de connexion est demandé : aucune page n\'est accessible sans connexion.'],
+], ''],
+['B', 'Paramètres et articles', '', [
+  ['Administration › Paramètres : ajouter la catégorie « TEST Catégorie ».', 'Une fenêtre demande confirmation ; la catégorie apparaît dans la liste sans rechargement de la page.'],
+  ['Ajouter une seconde fois « TEST Catégorie ».', 'Refus : le nom existe déjà.'],
+  ['Ajouter le dépôt code « TST », nom « TEST Dépôt ».', 'Le dépôt apparaît, actif, avec 0 article.'],
+  ['Articles &amp; stock : créer l\'article « TEST Article A », catégorie TEST, unité « pièce », prix de vente 10, seuil d\'alerte 5, TVA activée à 16 %.', 'La fiche de l\'article s\'ouvre. Stock 0, badge de rupture.'],
+  ['Créer « TEST Article B », catégorie TEST, prix de vente 20, TVA non activée.', 'La fiche indique « sans TVA ».'],
+  ['Créer un article avec la même référence que TEST Article A.', 'Refus : la référence existe déjà.'],
+  ['Dans la liste des articles, rechercher « TEST ».', 'Seuls les deux articles de test s\'affichent.'],
+], ''],
+['C', 'Mouvements de stock', '', [
+  ['Mouvements › nouveau : Entrée, dépôt principal, bon état, motif Achat. Quantité 50 sur Article A (coût 6) et 30 sur Article B (coût 12). Enregistrer.', 'La fiche d\'un bon d\'entrée BE-… s\'affiche, avec les deux articles (deux mouvements MV-…). Stock : A = 50, B = 30.'],
+  ['Ouvrir la fiche de l\'Article A.', 'Bon état 50, réservé 0, non réservé 50. Coût d\'achat 6, marge unitaire 4, valeur du stock 300. Badge « En stock ».'],
+  ['Sortie de 2 pièces de l\'Article A, motif Consommation interne.', 'Stock A = 48. Le mouvement apparaît dans les derniers mouvements de la fiche.'],
+  ['Tenter une sortie de 500 pièces de l\'Article A.', 'Refus : stock insuffisant. Le stock reste à 48.'],
+  ['Dans une sortie, chercher le motif « Vente ».', 'Le motif « Vente » n\'est pas utilisable pour une sortie manuelle (absent ou refusé).'],
+  ['Transfert de 10 pièces de l\'Article A du dépôt principal vers TEST Dépôt.', 'Fiche A, stock par dépôt : principal 38, TEST Dépôt 10. Total inchangé : 48.'],
+  ['Déclassement de 3 pièces de l\'Article A au dépôt principal, motif Abîmé ou cassé.', 'Bon état 45 (principal 35), mauvais état 3.'],
+  ['Remise en état d\'1 pièce de l\'Article A, motif Réparé.', 'Bon état 46, mauvais état 2.'],
+  ['Inventaire de l\'Article A au dépôt principal : quantité comptée 34.', 'Stock du dépôt principal = 34 (bon état total 44). Un mouvement d\'inventaire de −2 est tracé.'],
+  ['Administration › Paramètres : désactiver « TEST Dépôt » (qui contient 10 pièces).', 'Refus : le dépôt contient encore du stock.'],
+  ['Tenter de supprimer l\'Article A (fiche, menu Plus).', 'La suppression n\'est pas proposée : l\'article a des mouvements. Seule la désactivation est possible.'],
+  ['<span class="new">NOUVEAU</span> Mouvements › Journal des mouvements : rechercher « TEST Article A » et repérer la sortie du C3. Cliquer sur la ligne.', 'La colonne Stock avant est placée juste avant Quantité : Stock avant 50, Quantité 2, Stock après 48. La fenêtre d\'aperçu reprend ces trois valeurs, avec les boutons Voir plus de détails, Excel et PDF.'],
+], 'À la fin du scénario C — Article A : 34 au dépôt principal, 10 au TEST Dépôt, 2 en mauvais état. Article B : 30 au dépôt principal.'],
+['D', 'Clients et fournisseurs', '', [
+  ['Clients &amp; fournisseurs › Clients : créer « TEST Client SARL » avec un téléphone et une adresse.', 'Le client apparaît dans la liste, solde 0.'],
+  ['Fournisseurs : créer « TEST Fournisseur ».', 'Le fournisseur apparaît dans la liste, 0 entrée.'],
+  ['Faire une entrée d\'achat de 5 pièces de l\'Article B en choisissant TEST Fournisseur.', 'Stock B = 35. La liste des fournisseurs indique 1 entrée et la date du jour.'],
+], ''],
+['E', 'Réservation et facture', '', [
+  ['Réservations › nouvelle : client TEST Client, dépôt principal. Ajouter Article A, quantité 100.', 'Refus à l\'enregistrement : quantité supérieure au disponible (34).'],
+  ['Corriger : Article A quantité 10 (prix 10), Article B quantité 5 (prix 20). Sans acompte. Enregistrer.', 'La réservation RES-… est créée. Total HT 200 ; TVA 16 sur l\'Article A seulement ; Total TTC 216. État « Réservé, non payé ».'],
+  ['Regarder la fiche de la réservation.', 'Une facture FAC-… est déjà liée, sans aucune saisie supplémentaire.'],
+  ['Ouvrir la fiche de l\'Article A.', 'Réservé 10, non réservé 34. Le stock en bon état n\'a pas bougé (44). La réservation figure dans « Réservations en cours ».'],
+  ['Ouvrir la facture, bouton PDF.', 'La facture s\'affiche en PDF avec le logo, le client, les deux lignes, la TVA et le total 216.'],
+  ['Sur la facture, modifier les montants : remise de 10 % sur la ligne de l\'Article B.', 'Ligne B = 90. Total HT 190, TVA 16, Total TTC 206. Le total de la réservation suit.'],
+  ['Menu Factures.', 'La facture figure dans le répertoire : total 206, payé 0, reste 206, état « À payer ».'],
+  ['Menu Réservations.', 'La réservation occupe une seule ligne (et non une par article), avec ses 2 articles.'],
+], ''],
+['F', 'Livraisons et bon signé', '', [
+  ['Sur la réservation, bloc Livrer : Article A quantité 6, Article B quantité 0. Livrer.', 'Un bon BL-… est créé avec la seule ligne A × 6. Reste à livrer : A 4, B 5.'],
+  ['Ouvrir la fiche de l\'Article A.', 'Bon état 38 (principal 28), réservé 4. Une sortie « Vente » de 6 figure dans les mouvements, avec la référence de la réservation.'],
+  ['Tenter de livrer 50 pièces de l\'Article A.', 'Refus : on ne livre pas plus que le reste à livrer.'],
+  ['Livrer le reste (quantités proposées : A 4, B 5).', 'Un second bon BL-… est créé. La réservation passe à « Livré, non payé ». Elle porte deux bons.'],
+  ['Menu Livraisons.', 'Les deux bons figurent dans la liste, à l\'état « À signer ». Le compteur « Bons à faire signer » les inclut.'],
+  ['Ouvrir le premier bon, bouton « Bon de livraison (PDF) ».', 'Le bon s\'affiche en PDF : logo, client, article, commandé, livré, et deux cadres de signature (Livré par, Reçu par le client).'],
+  ['Bloc Bon signé : cliquer sur Déposer sans choisir de fichier.', 'Refus : un fichier est demandé.'],
+  ['Déposer un fichier Word ou texte.', 'Refus : seuls PDF, JPG et PNG sont acceptés.'],
+  ['Déposer un PDF ou une photo, avec « Reçu par : M. Test ».', 'Le bon passe à « Signé ». Le nom du signataire, la date et le nom du fichier s\'affichent.'],
+  ['Cliquer sur « Voir le bon signé ».', 'Le fichier déposé s\'ouvre dans un nouvel onglet.'],
+  ['Déposer un autre fichier sur le même bon.', 'Le nouveau fichier remplace l\'ancien.'],
+  ['Menu Livraisons, filtre « À signer ».', 'Seul le second bon reste dans la liste.'],
+], ''],
+['G', 'Encaissements', '', [
+  ['Sur la réservation, bloc Paiements : encaisser 100 en mobile money, avec une référence.', 'Déjà payé 100, reste à payer 106. La facture passe à « Payée en partie ».'],
+  ['Encaisser le reste proposé (106) en espèces.', 'Reste à payer 0. Facture « Payée ». Réservation « Livré ». Deux paiements listés.'],
+  ['Ouvrir la fiche de TEST Client.', 'Total facturé 206, payé 206, solde 0. Les deux paiements figurent dans son compte.'],
+  ['Paiement avant livraison : créer une nouvelle réservation (Article B × 2, soit 40) et encaisser 40 aussitôt, sans livrer.', 'Le paiement est accepté. État « Réservé, payé ». Rien n\'est sorti du stock.'],
+], ''],
+['H', 'Retour et avoir', 'Sur la première réservation (scénarios E à G), entièrement livrée et payée.', [
+  ['Bloc Retours et avoirs : retourner 2 pièces de l\'Article A, motif « Erreur de commande », reprises en bon état.', 'Un avoir AV-… est créé pour 23,20 (2 × 10 + TVA 16 %). Total de la réservation : 182,80.'],
+  ['Regarder les totaux de la réservation.', 'La fiche indique « À rembourser au client » : 23,20 (le client avait tout payé).'],
+  ['Ouvrir la fiche de l\'Article A.', 'Le bon état a augmenté de 2. Une entrée « Retour client » figure dans les mouvements, avec la référence de l\'avoir.'],
+  ['Retourner 1 pièce de l\'Article B, reprise en mauvais état.', 'Un second avoir est créé. Le mauvais état de l\'Article B augmente de 1 ; son bon état ne change pas.'],
+  ['Tenter de retourner 50 pièces de l\'Article A.', 'Refus : on ne retourne pas plus que ce qui a été livré.'],
+  ['Bouton PDF d\'un avoir.', 'L\'avoir s\'affiche en PDF avec la marchandise reprise et le montant déduit.'],
+], ''],
+['I', 'Annulation', '', [
+  ['Créer une réservation de 3 pièces de l\'Article A, sans paiement ni livraison. Noter le « réservé » de l\'article.', 'Le réservé de l\'Article A a augmenté de 3.'],
+  ['Annuler cette réservation.', 'État « Annulé ». Le réservé de l\'Article A redescend de 3.'],
+  ['Ouvrir sa facture, puis le menu Factures.', 'La facture garde son numéro, à l\'état « Annulée ». Elle ne compte plus dans les totaux du répertoire.'],
+  ['Tenter d\'annuler la première réservation (déjà livrée).', 'L\'annulation n\'est pas possible : de la marchandise a été livrée.'],
+], ''],
+['J', 'Rapports et exports', '', [
+  ['Tableau de bord.', 'Les indicateurs s\'affichent (articles actifs, rupture, stock bas, valeur du stock, mouvements du jour). Les mouvements du jour incluent ceux des tests.'],
+  ['Rapports › Produits en bon état, recherche « TEST ».', 'Les quantités des Articles A et B correspondent à leurs fiches (bon état, réservé, disponible).'],
+  ['Rapports › Produits en mauvais état.', 'L\'Article A (2) et l\'Article B (1) y figurent.'],
+  ['Rapports › Réservé, payé, non réservé. Cliquer sur la quantité réservée de l\'Article B.', 'Une fenêtre liste les clients concernés : TEST Client, 2 pièces (réservation payée du G4).'],
+  ['Rapports › Approvisionnements, période du jour.', 'Les achats des tests y figurent, dont celui de TEST Fournisseur.'],
+  ['Rapports › Mouvements par article, période du jour.', 'Pour l\'Article A : stock de début 0, entrées, sorties, transferts, inventaire, et un stock de fin égal à celui de sa fiche.'],
+  ['Sur un rapport ou une liste, cliquer sur Excel.', 'Un fichier Excel se télécharge, avec les lignes affichées à l\'écran.'],
+  ['Cliquer sur PDF.', 'Un PDF s\'affiche ou se télécharge, avec les mêmes lignes.'],
+], ''],
+['K', 'Droits par rôle', 'Avec les comptes créés au scénario A. Le rôle utilisé est indiqué en tête de chaque action.', [
+  ['<b>Magasinier</b> Regarder le menu.', 'Pas de menu Factures, Clients, Rapports, Fournisseurs ni Administration. Le menu Mouvements donne le journal et les bons de stock.'],
+  ['<b>Magasinier</b> Ouvrir la liste des articles, puis la fiche de l\'Article A.', 'Aucune colonne de prix dans la liste. Sur la fiche : ni prix de vente, ni coût d\'achat, ni marge, ni valeur du stock. Pas de bouton Modifier ni Réserver.'],
+  ['<b>Magasinier</b> Exporter la liste des articles en Excel.', 'Le fichier ne contient que des quantités, aucune colonne de prix ou de montant.'],
+  ['<b>Magasinier</b> Enregistrer une entrée d\'1 pièce de l\'Article B.', 'L\'entrée est acceptée. Le bon d\'entrée n\'affiche ni coût ni valeur.'],
+  ['<b>Magasinier</b> Menu Réservations, puis ouvrir la première réservation.', 'Pas de bouton de nouvelle réservation. Liste et fiche sans montants ; état « Réservé » ou « Livré » seulement. Pas de bloc Paiements ni de bouton Annuler ; le bloc Livrer et le dépôt du bon signé restent disponibles.'],
+  ['<b>Magasinier</b> Chercher le type « Inventaire » dans un nouveau mouvement.', 'L\'inventaire et la remise en état ne sont pas accessibles à ce rôle.'],
+  ['<b>Magasinier</b> Saisir à la main l\'adresse des factures (…/invoices).', 'Accès refusé.'],
+  ['<b>Financier</b> Regarder le menu, puis le tableau de bord.', 'Menus Factures, Clients et Rapports présents. Pas de nouveau mouvement. Les cinq graphiques sont affichés, valeurs comprises.'],
+  ['<b>Financier</b> Ouvrir la fiche de l\'Article A.', 'Prix, coût d\'achat, marge et valeur du stock sont affichés. Pas de bouton Entrée, Sortie, Réserver ni Modifier.'],
+  ['<b>Financier</b> Ouvrir la première réservation et sa facture.', 'Montants et paiements visibles ; le formulaire Encaisser et la modification des montants de la facture sont proposés. Pas de bloc Livrer, Retours ni Annuler.'],
+  ['<b>Financier</b> Saisir à la main l\'adresse d\'un nouveau mouvement (…/movements/create).', 'Accès refusé.'],
+  ['<b>Consultation</b> Ouvrir une réservation.', 'La fiche s\'affiche, avec les montants, sans formulaire Livrer, Encaisser ni Annuler.'],
+  ['<b>Consultation</b> Ouvrir un bon de livraison signé.', 'Le bon et le fichier signé sont consultables ; aucun formulaire de dépôt.'],
+  ['<b>Consultation</b> Saisir à la main l\'adresse des paramètres (…/settings).', 'Accès refusé.'],
+], ''],
+['L', 'Journal d\'activité', 'Avec le compte Direction.', [
+  ['Administration › Journal d\'activité.', 'Les opérations des tests y figurent, avec leur auteur, la date et l\'heure.'],
+  ['Filtrer sur l\'utilisateur « TEST Magasinier ».', 'Seules ses opérations (K4) et ses connexions s\'affichent.'],
+  ['Filtrer sur le type d\'élément « Bon de livraison ».', 'Les dépôts de bon signé du scénario F y figurent.'],
+  ['Chercher la connexion refusée du test A1.', 'Elle figure dans le journal comme connexion échouée.'],
+  ['Cliquer sur une entrée concernant une réservation.', 'La fiche de la réservation s\'ouvre.'],
+], ''],
+['M', 'Bons de stock et documents imprimés', 'Avec le compte Direction, sur les mouvements du scénario C.', [
+  ['Mouvements › Bons de stock, recherche « TEST ».', 'Un bon par saisie du scénario C : BE (entrée), BS (sortie), BT (transfert), BC (déclassement, remise en état), INV (inventaire).'],
+  ['Cliquer sur la ligne du bon d\'entrée du test C1.', 'Une fenêtre d\'aperçu affiche les deux articles avec leur coût et la valeur du bon, et les boutons Voir plus de détails, Excel et PDF.'],
+  ['Voir plus de détails.', 'La fiche du bon : A × 50 à 6, B × 30 à 12. Valeur du bon 660, quantité totale 80.'],
+  ['Cliquer sur « Imprimer le bon (PDF) ».', 'Le PDF porte le logo en haut à gauche et trois cadres de signature : Remis par, Reçu par, Approuvé par.'],
+  ['Bloc Justificatif : déposer un fichier Word ou texte.', 'Refus : seuls PDF, JPG et PNG sont acceptés.'],
+  ['Déposer un PDF ou une photo, avec « Signé par : M. Test ».', 'Le bon passe à « Justifié ». « Voir le justificatif » ouvre le fichier dans un nouvel onglet.'],
+  ['Bons de stock, filtre Justificatif « Sans justificatif ».', 'Le bon d\'entrée du C1 n\'est plus dans la liste ; les autres bons y restent.'],
+  ['Ouvrir la fiche de l\'Article A, derniers mouvements.', 'Chaque mouvement manuel affiche le numéro de son bon ; un clic ouvre le bon.'],
+  ['Mouvements › Journal des mouvements : rechercher le numéro du bon d\'entrée du C1.', 'Ses deux mouvements (Article A et Article B) s\'affichent.'],
+  ['Bons de stock : rechercher la référence de la réservation du scénario E.', 'Aucun bon de stock : les sorties d\'une livraison sont justifiées par leur bon de livraison.'],
+  ['Ouvrir le PDF de la facture du scénario E, puis celui d\'un avoir du scénario H.', 'Les deux portent le logo et deux cadres de signature : Établi par, Le client.'],
+], ''],
+['N', 'Tableau de bord et graphiques', 'Avec le compte Direction. <span class="new">NOUVEAU</span>', [
+  ['Courbe « Évolution des mouvements » : choisir 7 j, puis 30 j, puis 90 j.', 'La courbe et les cartes de total se mettent à jour ; chaque carte indique l\'évolution par rapport à la période précédente.'],
+  ['Survoler le point du jour.', 'Une infobulle donne la date, le détail par type de mouvement et le total du jour, qui inclut les mouvements des tests.'],
+  ['Cliquer sur le point du jour.', 'La liste des mouvements du jour s\'ouvre ; on y retrouve ceux des tests.'],
+  ['Cliquer sur la carte « Entrées » au-dessus de la courbe, puis à nouveau.', 'La courbe des entrées disparaît, puis réapparaît. La moyenne mobile 7 j reste affichable.'],
+  ['« Santé du stock » : survoler la part « En stock », puis cliquer sur la part « Rupture ».', 'Le centre de l\'anneau affiche le nombre et le pourcentage. Le clic ouvre la liste des articles en rupture.'],
+  ['« Stock par dépôt » : cliquer sur la barre de TEST Dépôt.', 'La liste des articles de TEST Dépôt s\'ouvre : Article A, 10 pièces.'],
+  ['« Stock par dépôt » : bascule Valeur.', 'Les barres passent en montants ; TEST Dépôt vaut 10 × le coût moyen de l\'Article A.'],
+  ['« Valeur du stock » : choisir 30 j et survoler le dernier point.', 'Valeur actuelle égale à l\'indicateur « Valeur du stock » ; variation, plus haut et plus bas affichés ; l\'infobulle donne l\'écart depuis le début de la période.'],
+  ['« Ventes et encaissements » : survoler le jour des tests.', 'Réservé, facturé et encaissé du jour s\'affichent ; l\'encaissé inclut les 246 des tests (100 + 106 + 40). La carte « Reste à encaisser » est en orange s\'il reste un solde dû.'],
+  ['Cliquer sur « Afficher les données » sous un graphique.', 'Les chiffres du graphique s\'affichent sous forme de tableau.'],
+  ['Se connecter avec <b>TEST Magasinier</b> et ouvrir le tableau de bord.', 'Seuls la courbe des mouvements, « Santé du stock » et « Stock par dépôt » (sans bascule Valeur) sont affichés ; aucun montant.'],
+], ''],
+['O', 'Tendance des ventes et fenêtres d\'aperçu', 'Avec le compte Direction, après les livraisons et retours des scénarios F et H. <span class="new">NOUVEAU</span>', [
+  ['Ouvrir Articles &amp; stock.', 'La liste des articles occupe la partie principale ; le panneau « Tendance des ventes » est à droite, plus étroit.'],
+  ['Panneau : période 30 j, filtre catégorie « TEST Catégorie ».', 'Seuls les articles de test sont classés. Article A : 8 vendus (10 livrés − 2 repris) ; Article B : 4 (5 − 1). Tendance « Nouveau » pour les deux.'],
+  ['Passer d\'un onglet à l\'autre (Forte, Moyenne, Faible).', 'Chaque onglet liste ses articles avec leur part des ventes et une mini-courbe ; la règle 80 / 15 / 5 est rappelée sous le panneau.'],
+  ['Cliquer sur l\'Article A dans le panneau.', 'La fenêtre « Tendance des ventes » s\'ouvre : quantités vendues, part des ventes, évolution, ventes par mois, stock disponible.'],
+  ['Dans cette fenêtre, cliquer sur Excel, puis sur PDF.', 'Un fichier Excel puis un PDF reprennent le contenu de la fenêtre.'],
+  ['Cliquer sur une ligne de la liste des articles (Article A).', 'La fenêtre « Fiche article » s\'ouvre : stock en bon état, réservé, disponible, mauvais état, stock par dépôt et derniers mouvements.'],
+  ['Cliquer sur « Voir plus de détails ».', 'La fiche complète de l\'Article A s\'ouvre.'],
+  ['Se connecter avec <b>TEST Magasinier</b> et cliquer sur la ligne du bon d\'entrée du C1 (Bons de stock).', 'La fenêtre d\'aperçu affiche les quantités, sans coût ni valeur.'],
+], ''],
+['P', 'Trésorerie', 'Avec le compte Direction sauf mention contraire, après les encaissements du scénario G. <span class="new">NOUVEAU</span>', [
+  ['Ouvrir Trésorerie : le menu compte Tableau de bord, Comptes de trésorerie et Mouvements. Ouvrir le Tableau de bord.', 'Bandeau Disponible aujourd\'hui (espèces, mobile money, banque) et solde prévu dans 30 jours ; bloc À traiter ; courbe de liquidité : trait plein (réel) puis pointillé (prévision).'],
+  ['Cliquer sur le point d\'aujourd\'hui, puis sur un point de la prévision.', 'Une fenêtre affiche le solde de début, les entrées, les sorties et le solde du jour, avec la liste des mouvements ; pour un jour futur, les factures et échéances attendues. Le bouton mène aux mouvements du jour ou à la position.'],
+  ['Trésorerie › Comptes de trésorerie : filtrer Nature = Espèces, puis Excel et PDF.', 'Seules les caisses restent, chacune avec son bouton Caisse du jour ; les totaux (solde total, espèces…) suivent le filtre et figurent en tête des deux fichiers.'],
+  ['Trésorerie › Mouvements : vérifier les paiements du scénario G.', 'Chaque paiement figure en « Paiement client », dans le compte de son mode (espèces en caisse, mobile money sur Mobile money, virement en banque).'],
+  ['Saisir une Dépense de 20 en caisse, catégorie Transport, libellé « TEST carburant ».', 'Le solde après opération s\'affiche avant l\'enregistrement ; le mouvement TR-… apparaît avec le symbole « justificatif manquant ».'],
+  ['Saisir une dépense supérieure au solde de la banque.', 'Refusée : « Solde insuffisant ». Rien n\'est enregistré.'],
+  ['Faire un Virement de 10 de la caisse vers la banque.', 'Deux mouvements liés : sortie de caisse, entrée en banque ; les soldes des deux comptes bougent de 10.'],
+  ['Cliquer sur la ligne « TEST carburant » et joindre une photo de reçu.', 'La fiche affiche le justificatif ; le symbole devient un trombone dans la liste.'],
+  ['Comptes de trésorerie › Caisse du jour (Caisse principale) : cliquer sur Encaissement, saisir 5 « TEST vente cartons ».', 'La fenêtre se ferme après confirmation ; l\'écriture apparaît dans le jour, le solde théorique augmente de 5.'],
+  ['Ouvrir « Compter par billets et pièces », saisir le comptage correspondant au solde théorique moins 1, puis Clôturer la journée.', 'Total et écart calculés pendant la saisie (manquant de 1). Après clôture : statut « Clôturé (CL-…) », comptage réaffiché, un mouvement « Écart de caisse » de −1.'],
+  ['Essayer de saisir une dépense en caisse à la date clôturée.', 'Refusée : la caisse est clôturée jusqu\'à ce jour. Les boutons de saisie n\'apparaissent plus sur la journée.'],
+  ['Cliquer sur « Imprimer le brouillard ».', 'Un PDF reprend soldes, écritures et comptage du jour.'],
+  ['Tableau de bord, bloc Échéances à régler : Nouvelle échéance « TEST loyer », sortie, Loyer, 30, dans 3 jours, chaque mois.', 'L\'échéance apparaît « Sous 7 jours » ; la carte Prévision montre 30 en sorties prévues.'],
+  ['Tableau de bord › Position détaillée (7 j), Tout déplier.', 'En tête : solde d\'aujourd\'hui + entrées − sorties = solde prévu, et le point bas de la période. Le loyer figure à sa date, sur la ligne « Sans compte », catégorie Loyer ; la ligne Solde fin de journée en tient compte. Décocher « Masquer les jours sans flux » affiche tous les jours.'],
+  ['Bloc Échéances : Régler « TEST loyer » depuis la caisse.', 'Un mouvement réel est créé ; l\'échéance quitte le bloc et celle du mois suivant y apparaît.'],
+  ['Trésorerie › Mouvements, onglet Synthèse : cliquer sur Ce mois, puis Mois dernier.', 'Le raccourci actif est surligné ; le calcul début + entrées − sorties = fin et le Résultat de trésorerie changent, avec l\'écart par rapport à la période précédente de même durée.'],
+  ['Synthèse : Excel puis PDF.', 'Les deux fichiers reprennent le calcul de la période, le résultat, la période précédente et l\'écart (montant et %), le relevé par compte, les catégories et les encaissements attendus.'],
+  ['Comptes de trésorerie : cliquer sur la ligne Banque.', 'Fiche du compte : solde, mois en cours (début + entrées − sorties), sorties du mois par catégorie, mouvements filtrés sur la banque avec Recette, Dépense et Virement. Le bouton Modifier n\'existe que pour la Direction.'],
+  ['Se connecter avec <b>TEST Financier</b>.', 'Il saisit dépenses, recettes, virements, échéances et clôtures ; il voit les comptes mais ne peut ni en créer ni en modifier.'],
+  ['Se connecter avec <b>TEST Magasinier</b>.', 'Le menu Trésorerie n\'apparaît pas ; l\'adresse /treasury est refusée.'],
+], ''],
+];
+
+const box = '<td class="box"></td>';
+let html = '', toc = '';
+for (const [letter, title, intro, rows, check] of SCENARIOS) {
+  toc += `<li><span>${letter}</span>${title}</li>`;
+  html += `<h1 class="sc"><span class="n">${letter}</span>${title}</h1>` + (intro ? `<p>${intro}</p>` : '');
+  html += '<table class="tests"><tr><th>N°</th><th>Action</th><th>Résultat attendu</th><th class="box">OK</th><th class="box">KO</th><th class="rem">Remarque</th></tr>';
+  rows.forEach(([a, r], i) => { html += `<tr><td>${letter}${i + 1}</td><td>${a}</td><td>${r}</td>${box}${box}<td class="rem"></td></tr>`; });
+  html += '</table>' + (check ? `<div class="note"><b>Point de contrôle</b>${check}</div>` : '');
+}
+document.getElementById('toc').innerHTML = toc;
+document.getElementById('scenarios').innerHTML = html;
+const bilan = document.getElementById('bilan');
+let total = 0;
+for (const [letter, title, , rows] of SCENARIOS) {
+  total += rows.length;
+  bilan.insertAdjacentHTML('beforeend', `<tr><td>${letter} — ${title}</td><td>${rows.length}</td>${box}${box}<td></td></tr>`);
+}
+bilan.insertAdjacentHTML('beforeend', `<tr><td>Total</td><td><b>${total}</b></td>${box}${box}<td></td></tr>`);
+</script>
+</body>
+</html>

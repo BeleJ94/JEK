@@ -1,10 +1,13 @@
 <?php
 /**
- * Articles et niveaux de stock : indicateurs cliquables, filtres, liste triable et exportable.
+ * Articles et niveaux de stock : indicateurs cliquables, filtres, liste triable et exportable (colonne principale),
+ * et à droite un panneau discret « Tendance des ventes » qui suit la catégorie et le dépôt choisis. Un clic sur une ligne de
+ * l'un ou l'autre ouvre sa fenêtre de détail, exportable (products.js).
  * @var array $counts  @var list<array> $categories  @var list<array> $warehouses  @var array $filters filtres préremplis par l'URL
  * @var bool $canCosts  @var bool $canManage  @var bool $canMove
  */
 $sel = static fn (mixed $current, mixed $value): string => $current !== null && (string) $current === (string) $value ? ' selected' : '';
+$view->share('pageScripts', ['js/products.js']);
 ?>
 <div class="page-header">
     <div class="page-title">
@@ -17,6 +20,9 @@ $sel = static fn (mixed $current, mixed $value): string => $current !== null && 
         <?php if ($canManage): ?><a class="btn btn--primary" href="<?= e(url('/products/create')) ?>"><i data-lucide="plus"></i><?= e(t('products.new')) ?></a><?php endif; ?>
     </div>
 </div>
+
+<div class="with-aside">
+<div class="with-aside__main">
 
 <div class="kpis kpis--compact">
     <button type="button" class="kpi kpi--button kpi--hero" data-set-filter="level" data-value="">
@@ -85,6 +91,37 @@ $sel = static fn (mixed $current, mixed $value): string => $current !== null && 
         </div>
     </form>
     <div class="table-wrap">
-        <table class="display" data-table="products" data-source="<?= e(url('/products/data')) ?>" data-row-link="<?= e(url('/products/{id}')) ?>"></table>
+        <table class="display" data-table="products" data-row-modal data-summary-url="<?= e(url('/products/{id}/summary')) ?>" data-source="<?= e(url('/products/data')) ?>" data-row-link="<?= e(url('/products/{id}')) ?>"></table>
     </div>
 </section>
+
+</div>
+
+<aside class="trend-panel" data-demand data-source="<?= e(url('/products/demand')) ?>" data-product-url="<?= e(url('/products/{id}')) ?>" aria-labelledby="trend-title">
+    <header class="trend-panel__head">
+        <h2 id="trend-title"><i data-lucide="trending-up"></i><?= e(t('demand.title')) ?></h2>
+        <select name="period" class="input input--sm" aria-label="<?= e(t('demand.period')) ?>" data-demand-period>
+            <?php foreach (\App\Domain\Demand::PERIODS as $days): ?>
+                <option value="<?= e($days) ?>"<?= $days === \App\Domain\Demand::DEFAULT_PERIOD ? ' selected' : '' ?>><?= e(t('demand.days_short', ['days' => $days])) ?></option>
+            <?php endforeach; ?>
+        </select>
+    </header>
+
+    <div class="trend-panel__mix" data-demand-mix aria-hidden="true"></div>
+    <div class="trend-tabs" role="tablist" aria-label="<?= e(t('demand.class')) ?>">
+        <?php foreach (\App\Domain\Demand::CLASSES as $i => $class): ?>
+        <button type="button" role="tab" class="trend-tab trend-tab--<?= e($class) ?>" data-demand-class="<?= e($class) ?>" aria-selected="<?= $i === 0 ? 'true' : 'false' ?>">
+            <span class="trend-tab__dot"></span><?= e(t('demand_tab.' . $class)) ?> <strong data-demand-count="<?= e($class) ?>">—</strong>
+        </button>
+        <?php endforeach; ?>
+    </div>
+
+    <ol class="trend-list" data-demand-list aria-live="polite"><li class="trend-list__empty muted"><?= e(t('common.loading')) ?></li></ol>
+
+    <footer class="trend-panel__foot">
+        <button type="button" class="link-btn" data-demand-more hidden></button>
+        <p class="muted" data-demand-period-hint></p>
+        <p class="muted"><?= e(t('demand.rule')) ?></p>
+    </footer>
+</aside>
+</div>

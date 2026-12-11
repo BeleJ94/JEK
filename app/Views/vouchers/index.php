@@ -1,10 +1,10 @@
 <?php
 /**
  * Bons de stock : répertoire des bons d'entrée, de sortie, de transfert, d'inventaire et de changement d'état,
- * avec ceux qui n'ont pas encore de justificatif déposé.
+ * avec ceux qui n'ont pas encore de justificatif déposé. Un clic sur une ligne ouvre sa fenêtre de détail exportable (vouchers.js).
  * @var array $filters  @var list<array> $warehouses  @var list<array> $suppliers  @var bool $canMove
  */
-$view->share('pageScripts', ['js/reports.js']);
+$view->share('pageScripts', ['js/reports.js', 'js/vouchers.js']);
 $sel = static fn (mixed $current, mixed $value): string => $current !== null && (string) $current === (string) $value ? ' selected' : '';
 $today = date('Y-m-d');
 ?>
@@ -82,6 +82,6 @@ $today = date('Y-m-d');
         </div>
     </form>
     <div class="table-wrap">
-        <table class="display" data-table="vouchers" data-source="<?= e(url('/vouchers/data')) ?>" data-row-link="<?= e(url('/vouchers/{id}')) ?>"></table>
+        <table class="display" data-table="vouchers" data-row-modal data-lines-url="<?= e(url('/vouchers/{id}/lines')) ?>" data-source="<?= e(url('/vouchers/data')) ?>" data-row-link="<?= e(url('/vouchers/{id}')) ?>"></table>
     </div>
 </section>

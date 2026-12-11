@@ -32,7 +32,7 @@ final class InvoiceRepository extends Repository
         JOIN customers c ON c.id = r.customer_id
         LEFT JOIN users u ON u.id = i.created_by';
 
-    /** Filtres : payment (paid | unpaid), customer_id, from, to. */
+    /** Filtres : payment (paid | unpaid), customer_id, from, to (date de facture), paid_from, paid_to (date d'un paiement). */
     public function datatable(DataTableRequest $dt, array $filters): array
     {
         [$where, $params] = self::conditions($filters);
@@ -78,6 +78,12 @@ final class InvoiceRepository extends Repository
         if (!empty($filters['to'])) {
             $where[] = 'i.invoiced_on <= :f_to';
             $params['f_to'] = $filters['to'];
+        }
+        // Factures ayant reçu au moins un paiement dans l'intervalle (tableau de bord : clic sur « Encaissé »).
+        if (!empty($filters['paid_from']) || !empty($filters['paid_to'])) {
+            $where[] = 'EXISTS (SELECT 1 FROM reservation_payments p WHERE p.reservation_id = r.id AND p.paid_on BETWEEN :f_paid_from AND :f_paid_to)';
+            $params['f_paid_from'] = $filters['paid_from'] ?? '1000-01-01';
+            $params['f_paid_to'] = $filters['paid_to'] ?? '9999-12-31';
         }
 
         return [$where, $params];

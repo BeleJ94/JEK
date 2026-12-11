@@ -27,8 +27,86 @@ final class ProductController extends Controller
         private readonly ProductService $service,
         private readonly \App\Domain\StockSettings $settings,
         private readonly \App\Repositories\ReservationRepository $reservations,
+        private readonly \App\Repositories\DemandRepository $demand,
     ) {
         parent::__construct($ctx);
+    }
+
+    /**
+     * Classement de la demande (JSON DataTables) : ventes nettes de la période choisie comparées à la précédente,
+     * classes forte / moyenne / faible (App\Domain\Demand), courbe des 12 derniers mois. « totals » alimente les
+     * indicateurs du bloc ; ils sont calculés avant les filtres de classe et de tendance.
+     */
+    public function demand(Request $request): Response
+    {
+        $days = (int) $request->int('period');
+        $days = in_array($days, \App\Domain\Demand::PERIODS, true) ? $days : \App\Domain\Demand::DEFAULT_PERIOD;
+        $today = new \DateTimeImmutable('today');
+        $from = $today->modify('-' . ($days - 1) . ' days');
+        $period = [
+            'from' => $from->format('Y-m-d'), 'to' => $today->format('Y-m-d'),
+            'prev_from' => $from->modify("-$days days")->format('Y-m-d'), 'prev_to' => $from->modify('-1 day')->format('Y-m-d'),
+        ];
+        $filters = ['category_id' => $request->int('category_id'), 'warehouse_id' => $request->int('warehouse_id')];
+
+        $rows = \App\Domain\Demand::rank($this->demand->totals($period, $filters));
+
+        // Courbe : les 12 derniers mois, mois en cours compris.
+        $months = [];
+        for ($i = 11; $i >= 0; $i--) {
+            $months[] = $today->modify('first day of this month')->modify("-$i months")->format('Y-m');
+        }
+        $monthly = $this->demand->monthly($months[0] . '-01', $period['to'], $filters);
+
+        $counts = array_fill_keys(\App\Domain\Demand::CLASSES, 0);
+        $shares = array_fill_keys(\App\Domain\Demand::CLASSES, 0.0);
+        foreach ($rows as &$row) {
+            $counts[$row['class']]++;
+            $shares[$row['class']] += $row['share'];
+            $row['months'] = array_map(static fn (string $m): float => $monthly[(int) $row['id']][$m] ?? 0.0, $months);
+            // Jours de stock au rythme de la période (null : aucune vente, la couverture n'a pas de sens).
+            $perDay = (float) $row['sold'] / $days;
+            $row['cover_days'] = $perDay > 0 ? (int) floor((float) $row['available'] / $perDay) : null;
+            foreach (['sold', 'previous', 'available'] as $key) {
+                $row[$key] = (float) $row[$key];
+            }
+        }
+        unset($row);
+        $total = count($rows);
+
+        $class = $request->string('demand_class');
+        $trend = $request->string('trend');
+        $search = mb_strtolower(trim((string) (($request->query['search']['value'] ?? '') ?: '')));
+        $rows = array_values(array_filter($rows, static fn (array $r): bool =>
+            (!in_array($class, \App\Domain\Demand::CLASSES, true) || $r['class'] === $class)
+            && (!in_array($trend, \App\Domain\Demand::TRENDS, true) || $r['trend'] === $trend)
+            && ($search === '' || str_contains(mb_strtolower($r['sku'] . ' ' . $r['name'] . ' ' . ($r['category_name'] ?? '')), $search))));
+
+        $dt = DataTableRequest::fromQuery($request->query, \App\Repositories\DemandRepository::SORTABLE, ['rank', 'ASC']);
+        [$key, $dir] = $dt->order[0];
+        usort($rows, static function (array $a, array $b) use ($key, $dir): int {
+            // Valeurs absentes (pas d'évolution, pas de couverture) toujours en fin de liste.
+            if ($a[$key] === null || $b[$key] === null) {
+                return ($a[$key] === null) <=> ($b[$key] === null) ?: $a['rank'] <=> $b['rank'];
+            }
+            $cmp = is_string($a[$key]) ? strcasecmp($a[$key], (string) $b[$key]) : $a[$key] <=> $b[$key];
+
+            return ($dir === 'DESC' ? -$cmp : $cmp) ?: $a['rank'] <=> $b['rank'];
+        });
+
+        $response = $dt->response($total, count($rows), array_slice($rows, $dt->start, $dt->length));
+        $response['months'] = $months;
+        $response['days'] = $days;
+        // Répartition par classe (nombre d'articles, part des ventes en %), avant les filtres de classe et de tendance.
+        $response['summary'] = array_map(static fn (string $c): array => ['class' => $c, 'count' => $counts[$c], 'share' => round($shares[$c], 1)], \App\Domain\Demand::CLASSES);
+        $response['totals'] = [];
+        foreach (\App\Domain\Demand::CLASSES as $c) {
+            $response['totals'][$c] = format_number($counts[$c]);
+            $response['totals'][$c . '_share'] = t('demand.share_hint', ['share' => format_number(round($shares[$c]))]);
+        }
+        $response['totals']['period'] = t('demand.period_hint', ['from' => format_date($period['from']), 'to' => format_date($period['to'])]);
+
+        return $this->json($response);
     }
 
     public function index(Request $request): Response
@@ -54,7 +132,9 @@ final class ProductController extends Controller
             foreach ($result['data'] as &$row) {
                 unset($row['cost'], $row['value'], $row['bad_value']);
             }
+            unset($row);
         }
+        $result = $this->withoutAmounts($result, ['price']);
 
         return $this->json($result);
     }
@@ -76,6 +156,33 @@ final class ProductController extends Controller
             'canMove' => $user->can('stock.move'),
             'canAdjust' => $user->can('stock.adjust'),
             'canReserve' => $user->can('reservations.manage'),
+        ]);
+    }
+
+    /**
+     * Résumé d'un article pour la fenêtre de détail de la liste (JSON) : fiche, stock par dépôt, derniers mouvements.
+     * Coûts et valeurs retirés sans le droit costs.view.
+     */
+    public function summary(Request $request, array $params): Response
+    {
+        $product = $this->products->find($this->id($params)) ?? throw HttpException::notFound();
+        $canCosts = $this->user()->can('costs.view');
+        $movements = $this->stock->forProduct((int) $product['id'], 8);
+        if (!$this->user()->can('amounts.view')) {
+            unset($product['price']);
+        }
+        if (!$canCosts) {
+            unset($product['cost']);
+            foreach ($movements as &$m) {
+                unset($m['unit_cost']);
+            }
+            unset($m);
+        }
+
+        return $this->json([
+            'product' => $product,
+            'levels' => $this->products->levels((int) $product['id']),
+            'movements' => $movements,
         ]);
     }
 

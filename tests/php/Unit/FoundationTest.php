@@ -26,17 +26,25 @@ final class FoundationTest extends TestCase
         $granted = static fn (Role $role): array => array_values(array_filter(Role::permissions(), $role->can(...)));
 
         self::assertSame(
-            ['dashboard.view', 'stock.view', 'stock.move', 'stock.adjust', 'products.manage', 'suppliers.manage', 'costs.view', 'reports.view', 'reservations.view', 'reservations.manage', 'customers.manage', 'settings.manage', 'activity.view', 'users.manage'],
+            Role::permissions(),
             $granted(Role::Admin)
         );
-        // Le gestionnaire tient le stock et le catalogue, sans toucher aux dépôts ni aux comptes.
-        self::assertSame(['dashboard.view', 'stock.view', 'stock.move', 'stock.adjust', 'products.manage', 'suppliers.manage', 'costs.view', 'reports.view', 'reservations.view', 'reservations.manage', 'customers.manage', 'activity.view'], $granted(Role::Manager));
-        // Le magasinier saisit les mouvements courants, sans inventaire ni coûts.
-        // Il réserve pour les clients ; les rapports restent à la direction et au gestionnaire.
-        self::assertSame(['dashboard.view', 'stock.view', 'stock.move', 'reservations.view', 'reservations.manage', 'customers.manage'], $granted(Role::Clerk));
-        self::assertSame(['dashboard.view', 'stock.view', 'reservations.view'], $granted(Role::Viewer));
+        // Le gestionnaire tient le stock et le catalogue, sans toucher aux dépôts ni aux comptes, et ne s'audite pas lui-même.
+        self::assertSame(array_values(array_diff(Role::permissions(), ['settings.manage', 'users.manage', 'treasury.manage', 'treasury.accounts', 'audit.view'])), $granted(Role::Manager));
+        // Le magasinier saisit les mouvements courants et livre, sans inventaire ni aucun montant.
+        self::assertSame(['dashboard.view', 'stock.view', 'stock.move', 'reservations.view', 'deliveries.manage'], $granted(Role::Clerk));
+        self::assertSame(['dashboard.view', 'stock.view', 'amounts.view', 'reservations.view', 'invoices.view'], $granted(Role::Viewer));
+        // Le financier voit tous les chiffres, encaisse et facture, sans toucher au stock ni réserver.
+        self::assertSame(['dashboard.view', 'stock.view', 'amounts.view', 'costs.view', 'reports.view', 'reservations.view', 'invoices.view', 'invoices.manage', 'payments.manage', 'customers.view', 'treasury.view', 'treasury.manage'], $granted(Role::Finance));
+        // L'audit lit tout (montants, coûts, rapports, journal) et audite les mouvements, sans rien enregistrer.
+        self::assertSame(['dashboard.view', 'stock.view', 'amounts.view', 'costs.view', 'reports.view', 'reservations.view', 'invoices.view', 'customers.view', 'activity.view', 'treasury.view', 'audit.view'], $granted(Role::Audit));
+        foreach (Role::permissions() as $permission) {
+            if (str_ends_with($permission, '.manage') || in_array($permission, ['stock.move', 'stock.adjust'], true)) {
+                self::assertFalse(Role::Audit->can($permission), $permission);
+            }
+        }
         self::assertFalse(Role::Admin->can('inconnue'));
-        self::assertSame(['admin', 'manager', 'clerk', 'viewer'], Role::values());
+        self::assertSame(['admin', 'manager', 'clerk', 'viewer', 'finance', 'audit'], Role::values());
         self::assertSame('stock.adjust', Movement::permission(Movement::ADJUST));
         self::assertSame('stock.move', Movement::permission(Movement::TRANSFER));
         // Déclasser est un geste courant ; remettre en bon état rend la marchandise vendable : réservé au gestionnaire.
@@ -116,6 +124,15 @@ final class FoundationTest extends TestCase
 
         self::assertSame(['name' => 'A'], $before);
         self::assertSame(['name' => 'B', 'unit' => 'carton'], $after);
+    }
+
+    public function testDashboardStockValueIsRebuiltBackwardsFromTodaysValue(): void
+    {
+        // Aujourd'hui 100 ; hier +30 (entrée), avant-hier −10 (sortie) : 100 → 70 en fin d'avant-hier… → 80 avant.
+        $series = DashboardService::valueSeries(100.0, ['2026-11-26' => 30.0, '2026-11-25' => -10.0], new DateTimeImmutable('2026-11-27 10:00:00'), 4);
+
+        self::assertSame(['2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27'], $series['keys']);
+        self::assertSame([80.0, 70.0, 100.0, 100.0], $series['value']);
     }
 
     public function testDashboardDailySeriesFillsMissingDays(): void

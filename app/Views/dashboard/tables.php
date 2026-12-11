@@ -39,12 +39,16 @@ if ($currentUser->can('reservations.view')) {
         'totals' => ['count' => t('reservations.kpi_open'), 'amount' => t('dashboard.reservations_amount'), 'unpaid' => t('report_total.unpaid'), 'unpaid_amount' => t('report_total.unpaid_amount'),
             'paid' => t('report_total.paid'), 'paid_amount' => t('report_total.paid_amount')],
         'tones' => ['unpaid' => 'is-warn', 'unpaid_amount' => 'is-warn', 'paid' => 'is-ok', 'paid_amount' => 'is-ok'],
-        'filters' => $sel('f-res-payment', 'payment', t('fields.payment'), t('common.all'), ['unpaid' => t('reservation_payment.unpaid'), 'paid' => t('reservation_payment.paid')])
+        'filters' => ($currentUser->can('amounts.view') ? $sel('f-res-payment', 'payment', t('fields.payment'), t('common.all'), ['unpaid' => t('reservation_payment.unpaid'), 'paid' => t('reservation_payment.paid')]) : '')
             . $common('res')
             . '<div class="field"><label for="f-res-from">' . e(t('common.from')) . '</label><input id="f-res-from" type="date" name="from" class="input" max="' . e($today) . '" data-filter></div>'
             . '<div class="field"><label for="f-res-to">' . e(t('common.to')) . '</label><input id="f-res-to" type="date" name="to" class="input" max="' . e($today) . '" data-filter></div>',
         'hidden' => ['status' => 'open'],
     ];
+    if (!$currentUser->can('amounts.view')) {
+        // Magasinier : le nombre de réservations en cours seulement, ni montant ni état de paiement.
+        $panels['reservations']['totals'] = ['count' => t('reservations.kpi_open')];
+    }
 }
 $panelHtml = static function (string $key, array $p) use ($currentUser): string {
     $table = 'dash_' . $key;

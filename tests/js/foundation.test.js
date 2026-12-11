@@ -53,7 +53,9 @@ test('tableaux : chaque colonne triable existe côté serveur (SORTABLE), les li
   const defs = Tables.definitions(t, 'fr');
   const repositories = { users: 'UserRepository', activity: 'ActivityLogRepository', products: 'ProductRepository', movements: 'StockRepository', suppliers: 'SupplierRepository',
     customers: 'CustomerRepository', reservations: 'ReservationRepository', reservation_lines: 'ReservationRepository:LINE_SORTABLE', invoices: 'InvoiceRepository', deliveries: 'DeliveryRepository', vouchers: 'VoucherRepository', report_good: 'ProductRepository', report_bad: 'ProductRepository', dash_good: 'ProductRepository', dash_bad: 'ProductRepository', dash_reservations: 'ReservationRepository',
-    report_supply: 'ReportRepository:SUPPLY_SORTABLE', report_movements: 'ReportRepository:MOVEMENTS_SORTABLE', report_reservations: 'ReportRepository:RESERVATIONS_SORTABLE' };
+    report_supply: 'ReportRepository:SUPPLY_SORTABLE', report_movements: 'ReportRepository:MOVEMENTS_SORTABLE', report_reservations: 'ReportRepository:RESERVATIONS_SORTABLE',
+    audit: 'AuditRepository', treasury: 'TreasuryRepository', cash_closings: 'TreasuryRepository:CLOSING_SORTABLE',
+    treasury_accounts: 'TreasuryRepository:ACCOUNT_SORTABLE' };
   assert.deepEqual(Object.keys(defs).sort(), Object.keys(repositories).sort());
   for (const [name, repository] of Object.entries(repositories)) {
     const sortable = sortableKeys(...repository.split(':'));
@@ -85,7 +87,8 @@ test('stock : niveau d\'un article, quantités sans décimales inutiles, sens d\
   assert.equal(Tables.cellText(col('is_active'), row), fr['stock_level.out']);
   assert.equal(Tables.cellText(col('quantity'), row), '0 bidon');
   assert.equal(Tables.cellText(col('price'), row), '—');
-  assert.deepEqual(defs.products.columns.filter((c) => c.perm).map((c) => c.data), ['cost', 'value'], 'Colonnes réservées à qui voit les coûts');
+  assert.deepEqual(defs.products.columns.filter((c) => c.perm === 'costs').map((c) => c.data), ['cost', 'value'], 'Colonnes réservées à qui voit les coûts');
+  assert.deepEqual(defs.products.columns.filter((c) => c.perm === 'amounts').map((c) => c.data), ['price'], 'Prix de vente caché au magasinier');
 
   const movement = { reference: 'MV-202611-0001', moved_on: '2026-11-27', type: 'transfer', reason: 'transfer', sku: 'A1', product_name: 'Savon', unit: 'bidon',
     warehouse_name: 'Dépôt principal', to_warehouse_name: 'Magasin', quantity: '4.000', balance_after: '6.000', unit_cost: '2.5', document: 'BL-7', supplier_name: null, user_name: 'Lina Kabila' };
@@ -206,4 +209,21 @@ test('export PDF : le logo, s\'il est fourni, remplace le nom de l\'entreprise d
   const withLogo = Exporter.listDocDefinition('Titre', data, { company: 'JEK', logo: 'data:image/png;base64,AAAA' }).content[0].columns;
   assert.equal(withLogo[0].image, 'data:image/png;base64,AAAA');
   assert.equal(withLogo[1].text, 'Titre');
+});
+
+test('fiche exportée (fenêtre de détail) : sections de faits et petits tableaux, tendance et courbe', () => {
+  const sheet = { title: 'Fiche article — Savon', subtitle: 'ART-0001', sections: [
+    { title: 'Stock', facts: [['Bon état', '12 bidon'], ['Réservé', '2 bidon']] },
+    { title: 'Stock par dépôt', headers: ['Dépôt', 'Bon état'], rows: [['Central', '12 bidon']] }
+  ] };
+  const doc = Exporter.sheetDocDefinition(sheet, { company: 'JEK' });
+  const texts = JSON.stringify(doc.content);
+  for (const expected of ['Fiche article — Savon', 'Stock par dépôt', 'Bon état', '12 bidon', 'Central']) assert.ok(texts.includes(expected), expected);
+  assert.equal(doc.content.filter((n) => n.table).length, 2, 'Un tableau par section');
+
+  assert.equal(Tables.trendText({ trend: 'up', change: 35 }, t, 'fr'), '▲ +35 %');
+  assert.equal(Tables.trendText({ trend: 'down', change: -12.5 }, t, 'fr'), '▼ −12,5 %');
+  assert.equal(Tables.trendText({ trend: 'new', change: null }, t, 'fr'), 'Nouveau');
+  assert.ok(Tables.sparkline([1, 3, 2], 56, 20).startsWith('<svg'));
+  assert.ok(Tables.sparkline([0, 0]).includes('—'), 'Aucune vente : pas de courbe');
 });

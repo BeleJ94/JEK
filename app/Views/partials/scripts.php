@@ -9,7 +9,7 @@ $jekConfig = [
     'company' => $company ?? $appName,
     'accent' => null,
     // Droits utiles à l'affichage (colonnes « perm » des tableaux) ; le serveur reste seul juge des données envoyées.
-    'can' => ['costs' => (bool) (($currentUser ?? null)?->can('costs.view'))],
+    'can' => ['costs' => (bool) (($currentUser ?? null)?->can('costs.view')), 'amounts' => (bool) (($currentUser ?? null)?->can('amounts.view'))],
     'assets' => [
         // Logo de l'en-tête des exports PDF.
         'logo' => asset('img/logo.png'),

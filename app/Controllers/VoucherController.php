@@ -72,6 +72,22 @@ final class VoucherController extends Controller
         ]);
     }
 
+    /** Lignes du bon pour la fenêtre de détail de la liste (JSON) ; coûts seulement sur un bon d'entrée et avec le droit. */
+    public function lines(Request $request, array $params): Response
+    {
+        $voucher = $this->vouchers->find($this->id($params)) ?? throw HttpException::notFound();
+        $costs = $voucher['type'] === Movement::IN && $this->user()->can('costs.view');
+        $lines = $this->vouchers->lines((int) $voucher['id']);
+        if (!$costs) {
+            foreach ($lines as &$line) {
+                unset($line['unit_cost']);
+            }
+            unset($line);
+        }
+
+        return $this->json(['lines' => $lines, 'costs' => $costs]);
+    }
+
     /** Dépose le justificatif du bon (bon signé ou pièce du fournisseur, PDF ou image). */
     public function sign(Request $request, array $params): Response
     {

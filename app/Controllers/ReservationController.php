@@ -41,6 +41,9 @@ final class ReservationController extends Controller
         ]);
     }
 
+    /** Champs monétaires des listes de réservations, retirés pour le magasinier (paid_on : l'état de paiement). */
+    public const MONEY_FIELDS = ['total', 'paid_amount', 'balance', 'paid_on', 'amount', 'unpaid_amount', 'unit_price', 'discount', 'tax_rate', 'line_total', 'billed', 'unpaid', 'paid'];
+
     public function data(Request $request): Response
     {
         $dt = DataTableRequest::fromQuery($request->query, ReservationRepository::SORTABLE, ['r.id', 'DESC']);
@@ -48,11 +51,11 @@ final class ReservationController extends Controller
         $t = $this->reservations->totals($filters);
 
         // Totaux des réservations qui répondent aux filtres (tableau de bord : pastilles au-dessus de la liste).
-        return $this->json($this->reservations->datatable($dt, $filters) + ['totals' => [
+        return $this->json($this->withoutAmounts($this->reservations->datatable($dt, $filters) + ['totals' => [
             'count' => format_number($t['count']), 'amount' => format_money($t['amount']),
             'unpaid' => format_number($t['unpaid']), 'unpaid_amount' => format_money($t['unpaid_amount']),
             'paid' => format_number($t['paid']), 'paid_amount' => format_money($t['paid_amount']),
-        ]]);
+        ]], self::MONEY_FIELDS));
     }
 
     /** Détail par article réservé : fenêtre « qui a réservé cet article » des rapports. */
@@ -60,7 +63,7 @@ final class ReservationController extends Controller
     {
         $dt = DataTableRequest::fromQuery($request->query, ReservationRepository::LINE_SORTABLE, ['r.id', 'DESC']);
 
-        return $this->json($this->reservations->lineDatatable($dt, self::filters($request)));
+        return $this->json($this->withoutAmounts($this->reservations->lineDatatable($dt, self::filters($request)), self::MONEY_FIELDS));
     }
 
     public function create(Request $request): Response
@@ -107,6 +110,11 @@ final class ReservationController extends Controller
             'totals' => InvoiceController::totals($lines, (float) $reservation['total'], (float) $reservation['paid_amount']),
             'state' => Reservation::state((string) $reservation['status'], $reservation['paid_on']),
             'canManage' => $this->user()->can('reservations.manage'),
+            'canDeliver' => $this->user()->can('deliveries.manage'),
+            'canPay' => $this->user()->can('payments.manage'),
+            'canInvoice' => $this->user()->can('invoices.manage'),
+            // Sans ce droit (magasinier) : la fiche ne montre que les quantités, ni prix, ni totaux, ni paiements.
+            'amounts' => $this->user()->can('amounts.view'),
         ]);
     }
 

@@ -4,7 +4,7 @@
  * l'encaissement des versements. Le PDF s'ouvre d'abord dans une fenêtre d'aperçu (js/invoice.js).
  *
  * @var array $invoice  @var array $r réservation facturée  @var list<array> $lines  @var list<array> $payments  @var list<array> $deliveries
- * @var array $totals  @var string $state paid | partial | due | late  @var array $pdf contenu du PDF  @var bool $canManage
+ * @var array $totals  @var string $state paid | partial | due | late  @var array $pdf contenu du PDF  @var bool $canManage modifier les prix  @var bool $canPay encaisser
  */
 $view->share('pageScripts', ['js/live-page.js', 'js/invoice.js']);
 $tone = ['paid' => 'success', 'partial' => 'warning', 'due' => 'info', 'late' => 'danger', 'cancelled' => 'muted'][$state];
@@ -129,7 +129,7 @@ foreach ($credits as $c) {
         <?php endif; ?>
         <section class="card sd-side">
             <h2><i data-lucide="hand-coins"></i><?= e(t('invoices.payments')) ?> <span class="badge badge--muted"><?= e(count($payments)) ?></span></h2>
-            <?= $view->partial('reservations/payments', ['r' => $r, 'payments' => $payments, 'balance' => $balance, 'canPay' => $canManage && $r['status'] !== 'cancelled' && $balance > 0, 'invoiceId' => (int) $invoice['id']]) ?>
+            <?= $view->partial('reservations/payments', ['r' => $r, 'payments' => $payments, 'balance' => $balance, 'canPay' => $canPay && $r['status'] !== 'cancelled' && $balance > 0, 'invoiceId' => (int) $invoice['id']]) ?>
         </section>
         <?php if ($credits !== []): ?>
         <section class="card sd-side">

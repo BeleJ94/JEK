@@ -549,6 +549,95 @@
     setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
   }
 
+  /*
+   * Fiche d'un élément (fenêtre de détail d'une ligne) : plusieurs sections, chacune soit des faits
+   * { title, facts: [[libellé, valeur]] }, soit un petit tableau { title, headers: [...], rows: [[...]] }.
+   * sheet : { title, subtitle, sections }.
+   */
+  function sheetWorkbook(ExcelJS, sheetDef, meta) {
+    meta = meta || {};
+    var accent = 'FF' + accentOf(meta).slice(1);
+    var wb = new ExcelJS.Workbook();
+    wb.creator = meta.company || 'JEK';
+    wb.created = meta.date ? meta.date : new Date();
+    var ws = wb.addWorksheet(String(sheetDef.title).slice(0, 31) || 'Fiche');
+    var width = Math.max.apply(null, [2].concat(sheetDef.sections.map(function (s) { return s.headers ? s.headers.length : 2; })));
+    var head = [meta.company || '', sheetDef.title, sheetDef.subtitle || '', meta.subtitle || ''];
+    head.forEach(function (text, i) {
+      var row = ws.addRow([text]);
+      row.font = [{ bold: true, size: 15, color: { argb: accent } }, { bold: true, size: 12 }, { size: 10, color: { argb: 'FF5B6573' } }, { size: 9, color: { argb: 'FF5B6573' } }][i];
+    });
+    sheetDef.sections.forEach(function (section) {
+      ws.addRow([]);
+      var titleRow = ws.addRow([section.title]);
+      titleRow.font = { bold: true, size: 11, color: { argb: accent } };
+      if (section.facts) {
+        section.facts.forEach(function (pair) {
+          var row = ws.addRow([pair[0], pair[1]]);
+          row.getCell(1).font = { color: { argb: 'FF5B6573' } };
+          row.getCell(2).font = { bold: true };
+        });
+      } else {
+        var header = ws.addRow(section.headers);
+        header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: accent } };
+        section.rows.forEach(function (r) { ws.addRow(r); });
+      }
+    });
+    for (var c = 1; c <= width; c++) {
+      var max = 10;
+      ws.getColumn(c).eachCell({ includeEmpty: false }, function (cell, rowNumber) {
+        if (rowNumber > head.length) max = Math.max(max, String(cell.value === null ? '' : cell.value).length + 2);
+      });
+      ws.getColumn(c).width = Math.min(50, max);
+    }
+    ws.pageSetup = { orientation: 'portrait', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+    ws.headerFooter = { oddFooter: '&L' + (meta.footer || meta.company || '') + '&R&P / &N' };
+    return wb;
+  }
+
+  function sheetDocDefinition(sheetDef, meta) {
+    meta = meta || {};
+    var accent = accentOf(meta);
+    var grid = { hLineWidth: function () { return 0.5; }, hLineColor: function () { return '#DDE1E6'; }, vLineWidth: function () { return 0; },
+      paddingTop: function () { return 4; }, paddingBottom: function () { return 4; } };
+    var content = [{
+      columnGap: 12,
+      columns: (meta.logo ? [{ image: meta.logo, width: 82 }] : []).concat([
+        { stack: [meta.logo ? '' : { text: meta.company || '', style: 'brand' }, { text: sheetDef.title, style: 'title', fontSize: 14 },
+          { text: sheetDef.subtitle || '', style: 'meta', margin: [0, 2, 0, 0] }] },
+        { text: meta.subtitle || '', style: 'aside', width: 'auto', margin: [0, 6, 0, 0] }
+      ])
+    }];
+    sheetDef.sections.forEach(function (section) {
+      content.push({ text: section.title, style: 'h2' });
+      if (section.facts) {
+        content.push({ table: { widths: [150, '*'], body: section.facts.map(function (pair) {
+          return [{ text: String(pair[0]), style: 'label' }, { text: String(pair[1]), bold: true }];
+        }) }, layout: grid });
+      } else {
+        content.push({ table: { headerRows: 1, widths: section.headers.map(function () { return '*'; }),
+          body: [section.headers.map(function (h) { return { text: h, style: 'th' }; })].concat(section.rows.map(function (r) { return r.map(String); })) },
+        layout: grid });
+      }
+    });
+    return {
+      pageSize: 'A4', pageMargins: [36, 36, 36, 40], defaultStyle: { fontSize: 9 }, styles: pdfStyles(accent),
+      info: { title: sheetDef.title, author: meta.company || 'JEK' },
+      footer: function (current, count) {
+        return { margin: [36, 10, 36, 0], fontSize: 7, color: '#5B6573', columns: [{ text: meta.footer || meta.company || '' }, { text: current + ' / ' + count, alignment: 'right' }] };
+      },
+      content: content
+    };
+  }
+
+  function exportSheetExcel(ExcelJS, sheetDef, meta) {
+    return sheetWorkbook(ExcelJS, sheetDef, meta).xlsx.writeBuffer().then(function (buffer) {
+      api.saveBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+        Core.exportFileName(sheetDef.title, 'xlsx'));
+    });
+  }
+
   function exportExcel(ExcelJS, title, data, meta) {
     return buildWorkbook(ExcelJS, title, data, meta).xlsx.writeBuffer().then(function (buffer) {
       api.saveBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
@@ -569,6 +658,9 @@
     filtersLine: filtersLine,
     buildWorkbook: buildWorkbook,
     listDocDefinition: listDocDefinition,
+    sheetWorkbook: sheetWorkbook,
+    sheetDocDefinition: sheetDocDefinition,
+    exportSheetExcel: exportSheetExcel,
     contractDocDefinition: contractDocDefinition,
     invoiceDocDefinition: invoiceDocDefinition,
     exportExcel: exportExcel,

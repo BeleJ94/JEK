@@ -413,7 +413,13 @@
   var definitions = Tables.definitions(t, locale, config.base || '');
   var can = config.can || {};
   Object.keys(definitions).forEach(function (name) {
-    definitions[name].columns = definitions[name].columns.filter(function (col) { return !col.perm || can[col.perm]; });
+    var def = definitions[name];
+    var before = def.columns;
+    def.columns = before.filter(function (col) { return !col.perm || can[col.perm]; });
+    // Le tri par défaut désigne une colonne par sa position : on la retrouve après le retrait des colonnes non autorisées.
+    if (def.order) {
+      def.order = def.order.map(function (o) { return [def.columns.indexOf(before[o[0]]), o[1]]; }).filter(function (o) { return o[0] >= 0; });
+    }
   });
 
   // Présentation commune : tableaux compacts, 15 lignes par défaut, recherche + longueur en tête.
@@ -563,12 +569,94 @@
     });
   }
 
+  /**
+   * Fenêtre de détail d'un élément, avec ses actions : Excel, PDF (fiche à plusieurs sections) et « Voir plus de détails ».
+   * spec : { icon, title, sub, badge (HTML), body (HTML), href, sheet: { title, subtitle, sections } | function () → sheet,
+   *          wide (bool), onOpen(popup) }.
+   */
+  function openSheet(spec) {
+    var esc = Core.escapeHtml;
+    Swal.fire({
+      html: '<article class="vcard vcard--row vcard--sheet"><header class="vcard__head"><span class="vcard__icon"><i data-lucide="' + (spec.icon || 'file-text') + '"></i></span>'
+        + '<div><h2 class="vcard__title">' + esc(spec.title) + '</h2>' + (spec.sub ? '<p class="vcard__sub">' + esc(spec.sub) + '</p>' : '') + '</div>'
+        + (spec.badge || '') + '</header>'
+        + '<div class="vcard__body">' + (spec.body || '') + '</div>'
+        + '<footer class="vcard__actions">'
+        + '<button type="button" class="btn btn--sm" data-sheet-export="excel"><i data-lucide="file-spreadsheet"></i>' + esc(t('js.export_excel')) + '</button>'
+        + '<button type="button" class="btn btn--sm" data-sheet-export="pdf"><i data-lucide="file-text"></i>' + esc(t('js.export_pdf')) + '</button>'
+        + (spec.href ? '<a class="btn btn--primary btn--sm vcard__more" href="' + esc(spec.href) + '">' + esc(t('js.see_more_details')) + '<i data-lucide="arrow-right"></i></a>' : '')
+        + '</footer></article>',
+      showConfirmButton: false, showCloseButton: true, width: spec.wide ? 640 : 520, padding: 0,
+      customClass: { popup: 'info-modal', htmlContainer: 'info-modal__body' },
+      didOpen: function (popup) {
+        icons();
+        popup.querySelectorAll('[data-sheet-export]').forEach(function (button) {
+          button.addEventListener('click', function () { exportSheet(spec, button.dataset.sheetExport, button); });
+        });
+        if (spec.onOpen) spec.onOpen(popup);
+        var more = popup.querySelector('.vcard__more');
+        if (more) more.focus();
+      }
+    });
+  }
+
+  function exportSheet(spec, kind, button) {
+    var sheet = typeof spec.sheet === 'function' ? spec.sheet() : spec.sheet;
+    var meta = {
+      company: config.company, accent: config.accent, locale: locale, footer: config.company + ' · ' + config.app,
+      subtitle: t('js.export_date', { date: Core.formatDate(new Date().toISOString().slice(0, 10), locale) })
+    };
+    button.disabled = true;
+    var job = kind === 'excel'
+      ? loadScript(config.assets.exceljs).then(function () { return Exporter.exportSheetExcel(window.ExcelJS, sheet, meta); })
+      // L'aperçu PDF remplace la fenêtre de détail.
+      : loadLogo().then(function (logo) { meta.logo = logo; return loadPdfMake(); })
+        .then(function (pdfMake) { return previewPdf(pdfMake, sheet.title, Exporter.sheetDocDefinition(sheet, meta)); });
+    Promise.resolve(job).catch(function () { alertError(); }).then(function () { button.disabled = false; });
+  }
+
+  /** Briques HTML du corps d'une fenêtre de détail (textes échappés ici). */
+  var sheetParts = {
+    /** Faits : [[libellé, texte]]. */
+    facts: function (pairs) {
+      return '<dl class="vcard__facts vcard__facts--compact">' + pairs.map(function (p) {
+        return '<div><dt>' + Core.escapeHtml(p[0]) + '</dt><dd>' + Core.escapeHtml(p[1]) + '</dd></div>';
+      }).join('') + '</dl>';
+    },
+    /** Chiffres clés : [[libellé, valeur, ton (danger | warning | success | info)]]. */
+    tiles: function (tiles) {
+      return '<div class="sheet-tiles">' + tiles.map(function (x) {
+        return '<div class="sheet-tile' + (x[2] ? ' sheet-tile--' + x[2] : '') + '"><span>' + Core.escapeHtml(x[0]) + '</span><strong>' + Core.escapeHtml(x[1]) + '</strong></div>';
+      }).join('') + '</div>';
+    },
+    /** Petit tableau : en-têtes, lignes de textes, colonnes numériques (alignées à droite). */
+    table: function (headers, rows, numeric) {
+      var cell = function (tag, text, i) { return '<' + tag + (numeric && numeric[i] ? ' class="num"' : '') + '>' + Core.escapeHtml(text) + '</' + tag + '>'; };
+      return '<table class="sheet-table"><thead><tr>' + headers.map(function (h, i) { return cell('th', h, i); }).join('') + '</tr></thead><tbody>'
+        + rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return cell('td', c, i); }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    },
+    section: function (title, inner) {
+      return '<section class="sheet-section"><h3>' + Core.escapeHtml(title) + '</h3>' + inner + '</section>';
+    }
+  };
+
+  window.JEK.rowModals = window.JEK.rowModals || {};
+  window.JEK.openSheet = openSheet;
+  window.JEK.sheetParts = sheetParts;
+  /** Export direct d'une fiche sans fenêtre (rapport d'audit) : JEK.exportSheet({ sheet }, 'excel' | 'pdf', bouton). */
+  window.JEK.exportSheet = exportSheet;
+
   $(document).on('click keydown', 'tr.row-link', function (e) {
     if (e.type === 'keydown' && e.key !== 'Enter') return;
     if ($(e.target).closest('a, button, input, select').length) return;
     // Listes marquées data-row-modal : le résumé d'abord, la page complète derrière « Voir plus ».
     var $table = $(this).closest('table[data-row-modal]');
     var name = $table.data('table');
+    // Une page peut fournir sa propre fenêtre pour une liste (JEK.rowModals[nom](ligne, adresse)).
+    if ($table.length && tables[name] && window.JEK.rowModals[name]) {
+      window.JEK.rowModals[name](tables[name].row(this).data(), this.dataset.href);
+      return;
+    }
     if ($table.length && tables[name] && definitions[name]) {
       previewRow(definitions[name], tables[name].row(this).data(), this.dataset.href);
       return;
@@ -959,15 +1047,17 @@
 
   // ---------------------------------------------------------------- Indicateurs cliquables → filtre du tableau
   $(document).on('click', '[data-set-filter]', function () {
-    var $select = $('form.filters [name="' + this.dataset.setFilter + '"]');
+    var $select = $('form.filters [name="' + this.dataset.setFilter + '"]').first();
     $select.val(this.dataset.value).trigger('change');
-    var table = document.querySelector('.card table[data-table]');
+    // Le tableau de la même carte que le filtre (une page peut en avoir plusieurs), sinon le premier de la page.
+    var card = $select.closest('.card')[0];
+    var table = (card && card.querySelector('table[data-table]')) || document.querySelector('.card table[data-table]');
     if (table) table.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   // ---------------------------------------------------------------- Impression et envoi automatique des sélecteurs
   $(document).on('click', '[data-print]', function () { window.print(); });
-  $(document).on('change', 'select[data-autosubmit]', function () { this.form.submit(); });
+  $(document).on('change', 'select[data-autosubmit], input[data-autosubmit]', function () { this.form.submit(); });
 
   // ---------------------------------------------------------------- Zones de texte extensibles (Ctrl+Entrée pour envoyer)
   $(document).on('input', 'textarea[data-autogrow]', function () {

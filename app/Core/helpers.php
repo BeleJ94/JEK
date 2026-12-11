@@ -122,9 +122,15 @@ function format_number(mixed $value, int $decimals = 0): string
 }
 
 /** Symbole de la devise de l'application (APP_CURRENCY, USD par défaut). */
+/** Code ISO de la devise de l'application (APP_CURRENCY, USD par défaut). */
+function currency_code(): string
+{
+    return strtoupper((string) \App\Core\Env::get('APP_CURRENCY', 'USD'));
+}
+
 function currency_symbol(): string
 {
-    $code = strtoupper((string) \App\Core\Env::get('APP_CURRENCY', 'USD'));
+    $code = currency_code();
 
     return ['USD' => '$', 'EUR' => '€', 'CDF' => 'FC', 'ZAR' => 'R'][$code] ?? $code;
 }
