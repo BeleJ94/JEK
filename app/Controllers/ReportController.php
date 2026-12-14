@@ -27,11 +27,11 @@ final class ReportController extends Controller
      */
     public const REPORTS = [
         'good' => [
-            'icon' => 'package-check', 'table' => 'report_good', 'filters' => ['warehouse', 'category', 'level'], 'period' => false,
+            'permission' => 'stock_reports.view', 'icon' => 'package-check', 'table' => 'report_good', 'filters' => ['warehouse', 'category', 'level'], 'period' => false,
             'totals' => ['good_items', 'good_value', 'reserved_items', 'out', 'low'], 'row' => '/products/{id}',
         ],
         'bad' => [
-            'icon' => 'package-x', 'table' => 'report_bad', 'filters' => ['warehouse', 'category'], 'period' => true,
+            'permission' => 'stock_reports.view', 'icon' => 'package-x', 'table' => 'report_bad', 'filters' => ['warehouse', 'category'], 'period' => true,
             'totals' => ['bad_items', 'bad_value', 'downgrades', 'downgrade_value'], 'row' => '/products/{id}',
         ],
         'supply' => [
@@ -39,7 +39,7 @@ final class ReportController extends Controller
             'totals' => ['entries', 'amount', 'suppliers', 'products'], 'row' => null,
         ],
         'movements' => [
-            'icon' => 'arrow-left-right', 'table' => 'report_movements', 'filters' => ['warehouse', 'category'], 'period' => true,
+            'permission' => 'stock_reports.view', 'icon' => 'arrow-left-right', 'table' => 'report_movements', 'filters' => ['warehouse', 'category'], 'period' => true,
             'totals' => ['moves', 'entries', 'exits', 'products', 'value_in', 'value_out'], 'row' => '/movements?product_id={id}',
         ],
         'reservations' => [
@@ -65,6 +65,11 @@ final class ReportController extends Controller
     {
         $key = (string) ($params['report'] ?? '');
         $report = self::REPORTS[$key] ?? throw HttpException::notFound();
+        $this->authorizeReport($report);
+        // Sans accès au stock (Financier), une ligne n'ouvre pas la fiche article.
+        if (!$this->user()->can('stock.view')) {
+            $report['row'] = null;
+        }
         $filters = $this->filters($request);
         if ($report['period'] && $filters['from'] === null && $filters['to'] === null) {
             $filters['from'] = date('Y-m-01');
@@ -82,12 +87,21 @@ final class ReportController extends Controller
         ]);
     }
 
+    /** Rapport réservé à une permission plus étroite que reports.view (rapports de stock : pas le Financier). */
+    private function authorizeReport(array $report): void
+    {
+        if (isset($report['permission']) && !$this->user()->can($report['permission'])) {
+            throw HttpException::forbidden();
+        }
+    }
+
     public function data(Request $request, array $params): Response
     {
         $key = (string) ($params['report'] ?? '');
         if (!isset(self::REPORTS[$key])) {
             throw HttpException::notFound();
         }
+        $this->authorizeReport(self::REPORTS[$key]);
         $f = $this->filters($request);
         $money = static fn (float $v): string => format_money($v);
         $count = static fn (int $v): string => format_number($v);

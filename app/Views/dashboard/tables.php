@@ -20,7 +20,7 @@ foreach (\App\Controllers\ProductController::LEVELS as $level) {
 }
 $today = date('Y-m-d');
 $panels = [];
-if ($currentUser->can('reports.view')) {
+if ($currentUser->can('stock_reports.view')) {
     $panels['good'] = [
         'icon' => 'package-check', 'title' => t('report_title.good'), 'hint' => t('dashboard_report_hint.good'), 'source' => '/reports/good/data', 'row' => '/products/{id}',
         'page' => ['/reports/good', t('dashboard.full_report')], 'totals' => ['good_items' => t('report_total.good_items'), 'reserved_items' => t('report_total.reserved_items'), 'good_value' => t('report_total.good_value')],

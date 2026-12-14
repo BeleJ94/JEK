@@ -85,10 +85,10 @@ final class HttpTest extends DatabaseTestCase
             'clerk' => ['/' => 200, '/products' => 200, '/products/create' => 403, '/movements' => 200, '/movements/create' => 200, '/suppliers' => 403, '/settings' => 403, '/activity' => 403,
                 '/vouchers' => 200, '/reservations' => 200, '/reservations/create' => 403, '/deliveries' => 200, '/invoices' => 403, '/invoices/data?draw=1' => 403,
                 '/customers' => 403, '/reports/good' => 403],
-            // Financier : tous les chiffres, en lecture ; aucune saisie de stock, ni réservation, ni client.
-            'finance' => ['/' => 200, '/products' => 200, '/products/data?draw=1' => 200, '/products/create' => 403, '/movements' => 200, '/movements/create' => 403,
-                '/vouchers' => 200, '/reservations' => 200, '/reservations/create' => 403, '/invoices' => 200, '/invoices/data?draw=1' => 200, '/deliveries' => 200,
-                '/customers' => 200, '/customers/create' => 403, '/reports/good' => 200, '/reports/supply' => 200, '/suppliers' => 403, '/settings' => 403, '/users' => 403, '/activity' => 403, '/audit' => 403],
+            // Financier : les chiffres de vente et la trésorerie ; ni articles, ni stock, ni mouvements ou bons de stock.
+            'finance' => ['/' => 302, '/products' => 403, '/products/data?draw=1' => 403, '/products/create' => 403, '/movements' => 403, '/movements/data?draw=1' => 403, '/movements/create' => 403,
+                '/vouchers' => 403, '/treasury' => 200, '/reservations' => 200, '/reservations/create' => 200, '/invoices' => 200, '/invoices/data?draw=1' => 200, '/deliveries' => 200,
+                '/customers' => 200, '/customers/create' => 403, '/reports/good' => 403, '/reports/good/data?draw=1' => 403, '/reports/bad' => 403, '/reports/movements' => 403, '/reports/supply' => 200, '/reports/reservations' => 200, '/suppliers' => 403, '/settings' => 403, '/users' => 403, '/activity' => 403, '/audit' => 403],
             // Audit : tout en lecture (montants, coûts, rapports, journal) et l'audit des mouvements ; aucune saisie.
             'audit' => ['/' => 200, '/audit' => 200, '/audit/summary' => 200, '/audit/data?draw=1' => 200, '/products' => 200, '/products/create' => 403,
                 '/movements' => 200, '/movements/create' => 403, '/vouchers' => 200, '/reservations' => 200, '/reservations/create' => 403, '/invoices' => 200,
@@ -127,13 +127,15 @@ final class HttpTest extends DatabaseTestCase
         $charts = json_decode(html_entity_decode($m[1]), true)['charts'];
         self::assertSame(['health', 'warehouses'], array_keys($charts));
         self::assertArrayNotHasKey('value', $charts['warehouses'][0]);
-        preg_match('#<script type="application/json" id="dashboard-data">(.*?)</script>#s', $this->http($this->sessionFor($this->createUser('finance')), 'GET', '/')->body, $m);
+        preg_match('#<script type="application/json" id="dashboard-data">(.*?)</script>#s', $this->http($this->sessionFor($this->createUser('audit')), 'GET', '/')->body, $m);
         self::assertSame(['health', 'warehouses', 'value', 'sales'], array_keys(json_decode(html_entity_decode($m[1]), true)['charts']));
         self::assertStringNotContainsString('/invoices"', $menu);
         self::assertStringNotContainsString('/customers"', $menu);
-        $finance = $this->http($this->sessionFor($this->createUser('finance')), 'GET', '/')->body;
+        $finance = $this->http($this->sessionFor($this->createUser('finance')), 'GET', '/treasury')->body;
         self::assertStringContainsString('/invoices"', $finance);
-        self::assertStringNotContainsString('/movements/create', $finance, 'Le financier ne saisit pas de mouvement');
+        foreach (['href="/products"', 'href="/movements"', 'href="/vouchers"', '/movements/create'] as $hidden) {
+            self::assertStringNotContainsString($hidden, $finance, 'Le financier ne voit ni articles, ni stock, ni mouvements');
+        }
     }
 
     public function testLocaleSwitchIsRememberedForTheAccount(): void

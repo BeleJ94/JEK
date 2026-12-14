@@ -34,10 +34,10 @@ final class FoundationTest extends TestCase
         // Le magasinier saisit les mouvements courants et livre, sans inventaire ni aucun montant.
         self::assertSame(['dashboard.view', 'stock.view', 'stock.move', 'reservations.view', 'deliveries.manage'], $granted(Role::Clerk));
         self::assertSame(['dashboard.view', 'stock.view', 'amounts.view', 'reservations.view', 'invoices.view'], $granted(Role::Viewer));
-        // Le financier voit tous les chiffres, encaisse et facture, sans toucher au stock ni réserver.
-        self::assertSame(['dashboard.view', 'stock.view', 'amounts.view', 'costs.view', 'reports.view', 'reservations.view', 'invoices.view', 'invoices.manage', 'payments.manage', 'customers.view', 'treasury.view', 'treasury.manage'], $granted(Role::Finance));
+        // Le financier voit les chiffres de vente et la trésorerie, encaisse et facture ; ni articles, ni stock, ni mouvements.
+        self::assertSame(['dashboard.view', 'amounts.view', 'costs.view', 'reports.view', 'reservations.view', 'reservations.manage', 'invoices.view', 'invoices.manage', 'payments.manage', 'customers.view', 'treasury.view', 'treasury.manage'], $granted(Role::Finance));
         // L'audit lit tout (montants, coûts, rapports, journal) et audite les mouvements, sans rien enregistrer.
-        self::assertSame(['dashboard.view', 'stock.view', 'amounts.view', 'costs.view', 'reports.view', 'reservations.view', 'invoices.view', 'customers.view', 'activity.view', 'treasury.view', 'audit.view'], $granted(Role::Audit));
+        self::assertSame(['dashboard.view', 'stock.view', 'amounts.view', 'costs.view', 'reports.view', 'stock_reports.view', 'reservations.view', 'invoices.view', 'customers.view', 'activity.view', 'treasury.view', 'audit.view'], $granted(Role::Audit));
         foreach (Role::permissions() as $permission) {
             if (str_ends_with($permission, '.manage') || in_array($permission, ['stock.move', 'stock.adjust'], true)) {
                 self::assertFalse(Role::Audit->can($permission), $permission);

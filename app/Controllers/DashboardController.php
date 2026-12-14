@@ -23,6 +23,10 @@ final class DashboardController extends Controller
 
     public function index(Request $request): Response
     {
+        // Le Financier n'a pas accès au stock : son accueil est le tableau de bord de la trésorerie.
+        if (!$this->user()->can('stock.view') && $this->user()->can('treasury.view')) {
+            return Response::redirect(url('/treasury'));
+        }
         return $this->render('dashboard/index', [
             'title' => t('nav.dashboard'), 'stats' => $this->dashboard->stats($this->user()),
             // Critères des filtres des tableaux du tableau de bord.

@@ -124,11 +124,12 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
 <p>Chaque utilisateur a un rôle. Le rôle décide de ce qu'il voit et de ce qu'il peut enregistrer.</p>
 <table class="roles">
 <tr><th>Action</th><th>Direction</th><th>Gestionnaire de stock</th><th>Magasinier</th><th>Financier</th><th>Consultation</th><th>Audit</th></tr>
-  <tr><td>Voir le tableau de bord, les articles, le stock, les mouvements, les réservations et les livraisons (en quantités)</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+  <tr><td>Voir le tableau de bord, les articles, le stock, les mouvements et les bons de stock</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+  <tr><td>Voir les réservations et les livraisons</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
   <tr><td>Voir les prix, montants et factures</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
   <tr><td>Enregistrer une entrée, une sortie, un transfert, un déclassement</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
   <tr><td>Livrer, déposer un bon signé, enregistrer un retour</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-  <tr><td>Réserver, annuler une réservation</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Réserver, annuler une réservation</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td></tr>
   <tr><td>Encaisser un paiement, modifier les montants d'une facture</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td></tr>
   <tr><td>Voir les clients et leur compte</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td></tr>
   <tr><td>Gérer les clients</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
@@ -143,7 +144,7 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
 </table>
 <div class="note"><b>Magasinier</b>Le Magasinier travaille en quantités : il ne voit aucun prix, montant, coût ni paiement, nulle part dans le logiciel (listes, fiches, fenêtres d'aperçu, exports, graphiques). Il reçoit, sort, transfère et livre la marchandise.</div>
 <div class="note"><b>Audit</b>Le compte Audit voit tout, montants et coûts compris, mais n'enregistre rien. Il dispose de la page <strong>Audit des mouvements</strong> (chapitre 15). Le Gestionnaire de stock n'y a pas accès : on ne contrôle pas ses propres saisies.</div>
-<div class="note"><b>Financier</b>Le Financier voit tous les chiffres : coûts, valeur du stock, prix, factures, paiements, comptes clients et rapports. Il encaisse et corrige les montants des factures, mais ne réserve pas, ne livre pas et n'enregistre aucun mouvement de stock.</div>
+<div class="note"><b>Financier</b>Le Financier suit l'argent : prix, factures, paiements, comptes clients, rapports <strong>Réservations</strong> et <strong>Approvisionnement</strong>, et trésorerie. Il réserve et annule des réservations, encaisse et corrige les montants des factures, mais ne livre pas. Il n'a pas accès aux menus <strong>Articles &amp; stock</strong> et <strong>Mouvements</strong> (articles, stock, mouvements et bons de stock), ni aux rapports de stock (Bon état, Mauvais état, Mouvements) ; à la connexion, il arrive sur le tableau de bord de la trésorerie.</div>
 
 <!-- 4 -->
 <h1><span class="n">4</span>Tableau de bord <span class="new">NOUVEAU</span></h1>
@@ -156,8 +157,8 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
   <tr><td>Évolution des mouvements</td><td>Courbes des entrées, sorties et autres mouvements sur 7, 30 ou 90 jours, avec une moyenne mobile sur 7 jours. Les cartes au-dessus de la courbe donnent le total de chaque série et son évolution par rapport à la période précédente ; un clic sur une carte affiche ou masque sa courbe. Un clic sur un jour ouvre ses mouvements.</td><td>Tous</td></tr>
   <tr><td>Santé du stock</td><td>Anneau des articles en stock, en stock bas, en rupture et désactivés. Au survol, le centre affiche le nombre et le pourcentage ; un clic ouvre la liste des articles concernés dans une fenêtre.</td><td>Tous</td></tr>
   <tr><td>Stock par dépôt</td><td>Barres du disponible, du réservé et du mauvais état de chaque dépôt. La bascule <strong>Quantités / Valeur</strong> n'apparaît que pour ceux qui voient les coûts. Un clic sur un dépôt ouvre ses articles dans une fenêtre.</td><td>Tous</td></tr>
-  <tr><td>Valeur du stock</td><td>Courbe de la valeur du stock sur 30, 90 ou 180 jours, avec la valeur actuelle, la variation, le plus haut et le plus bas de la période. Un clic sur un jour ouvre les mouvements qui ont fait varier la valeur.</td><td>Direction, Gestionnaire, Financier</td></tr>
-  <tr><td>Ventes et encaissements</td><td>Courbes du réservé, du facturé et de l'encaissé, regroupées par semaine au-delà de 30 jours. Une carte <strong>Reste à encaisser</strong> s'affiche en orange s'il reste de l'argent à recevoir. Un clic sur un point ouvre, selon la courbe la plus proche : les réservations faites, les factures émises ou les factures encaissées ce jour-là (ou cette semaine-là).</td><td>Direction, Gestionnaire, Financier, Consultation</td></tr>
+  <tr><td>Valeur du stock</td><td>Courbe de la valeur du stock sur 30, 90 ou 180 jours, avec la valeur actuelle, la variation, le plus haut et le plus bas de la période. Un clic sur un jour ouvre les mouvements qui ont fait varier la valeur.</td><td>Direction, Gestionnaire, Audit</td></tr>
+  <tr><td>Ventes et encaissements</td><td>Courbes du réservé, du facturé et de l'encaissé, regroupées par semaine au-delà de 30 jours. Une carte <strong>Reste à encaisser</strong> s'affiche en orange s'il reste de l'argent à recevoir. Un clic sur un point ouvre, selon la courbe la plus proche : les réservations faites, les factures émises ou les factures encaissées ce jour-là (ou cette semaine-là).</td><td>Direction, Gestionnaire, Consultation, Audit</td></tr>
 </table>
 <div class="note warn"><b>Lire les chiffres</b>La valeur passée du stock est <strong>estimée</strong> : elle est recalculée à partir des mouvements, au coût actuel de chaque article. Les quantités par dépôt additionnent toutes les unités (sacs, litres, pièces) : elles donnent un ordre de grandeur, pas un total physique.</div>
 <h2>Plus bas sur la page</h2>
@@ -200,7 +201,7 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
 <figure><img src="img/article.png" alt=""><figcaption>Fiche d'un article : position de stock, prix et valeur, derniers mouvements, stock par dépôt, réservations en cours.</figcaption></figure>
 <ul>
   <li><strong>Position de stock</strong> : bon état, réservé, non réservé, mauvais état. La jauge montre en vert le non réservé, en bleu le réservé ; le repère orange marque le seuil d'alerte.</li>
-  <li><strong>Prix et valeur</strong> : prix de vente, coût d'achat (coût moyen pondéré), marge unitaire, valeur du stock. Les coûts ne sont visibles que de la Direction, du Gestionnaire de stock et du Financier ; le Magasinier ne voit pas ce bloc.</li>
+  <li><strong>Prix et valeur</strong> : prix de vente, coût d'achat (coût moyen pondéré), marge unitaire, valeur du stock. Les coûts ne sont visibles que de la Direction, du Gestionnaire de stock et de l'Audit ; le Magasinier ne voit pas ce bloc.</li>
   <li><strong>Derniers mouvements</strong> : chaque ligne rappelle le numéro de son bon de stock ; un clic ouvre le bon.</li>
   <li><strong>Boutons</strong> : Entrée, Sortie, Réserver ; le menu « Plus » donne Transfert, Inventaire, Déclassement, Modifier, Désactiver.</li>
 </ul>
@@ -251,7 +252,7 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
 <ul>
   <li>Le répertoire des bons se filtre par type, dépôt, fournisseur, justificatif et période. Il compte les bons qui n'ont pas encore de justificatif.</li>
   <li>Le justificatif est facultatif : PDF, JPG ou PNG, 8 Mo au plus, un seul fichier par bon (un nouveau dépôt remplace le précédent).</li>
-  <li>Les coûts et la valeur du bon n'apparaissent que sur un bon d'entrée, pour la Direction, le Gestionnaire de stock et le Financier.</li>
+  <li>Les coûts et la valeur du bon n'apparaissent que sur un bon d'entrée, pour la Direction, le Gestionnaire de stock et l'Audit.</li>
 </ul>
 <div class="note warn"><b>Un bon ne se modifie pas</b>Une erreur se corrige par un bon inverse (une sortie pour annuler une entrée de trop) ou par un inventaire. La trace des deux opérations est conservée.</div>
 <div class="note"><b>Ventes</b>La livraison d'une réservation a déjà son bon de livraison, et un retour client son avoir : ces mouvements n'ont pas de bon de stock en plus.</div>
@@ -376,7 +377,7 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
 
 <!-- 13 -->
 <h1><span class="n">13</span>Rapports</h1>
-<p>Les rapports sont réservés à la Direction, au Gestionnaire de stock et au Financier. Chacun se filtre (période, dépôt, catégorie selon le rapport) et s'exporte en Excel ou en PDF.</p>
+<p>Les rapports sont réservés à la Direction, au Gestionnaire de stock et à l'Audit. Le Financier n'a que les rapports Réservations et Approvisionnement ; dans ces rapports, une ligne n'ouvre pas la fiche article pour lui. Chacun se filtre (période, dépôt, catégorie selon le rapport) et s'exporte en Excel ou en PDF.</p>
 <table>
   <tr><th>Rapport</th><th>Ce qu'il montre</th></tr>
   <tr><td>Produits en bon état</td><td>Stock vendable de chaque article : ce qui est réservé et ce qui reste disponible, avec sa valeur.</td></tr>

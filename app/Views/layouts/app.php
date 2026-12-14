@@ -19,11 +19,11 @@ $menu = [
     ['/invoices', 'receipt-text', 'nav.invoices', 'invoices.view', null],
     ['/deliveries', 'truck', 'nav.deliveries', 'reservations.view', null],
     ['group', 'chart-column', 'nav.section_reports', [
-        ['/reports/good', 'package-check', 'report_title.good', 'reports.view', null],
-        ['/reports/bad', 'package-x', 'report_title.bad', 'reports.view', null],
+        ['/reports/good', 'package-check', 'report_title.good', 'stock_reports.view', null],
+        ['/reports/bad', 'package-x', 'report_title.bad', 'stock_reports.view', null],
         ['/reports/reservations', 'bookmark-check', 'report_title.reservations', 'reports.view', null],
         ['/reports/supply', 'truck', 'report_title.supply', 'reports.view', null],
-        ['/reports/movements', 'arrow-left-right', 'report_title.movements', 'reports.view', null],
+        ['/reports/movements', 'arrow-left-right', 'report_title.movements', 'stock_reports.view', null],
     ]],
     ['group', 'wallet', 'nav.treasury', [
         ['/treasury', 'layout-dashboard', 'nav.treasury_overview', 'treasury.view', null],
@@ -41,6 +41,10 @@ $menu = [
         ['/activity', 'history', 'nav.activity', 'activity.view', 'login_failed'],
     ]],
 ];
+// Sans accès au stock (Financier), l'accueil est le tableau de bord de la trésorerie : pas d'entrée « Tableau de bord » vide.
+if (!$currentUser->can('stock.view') && $currentUser->can('treasury.view')) {
+    $menu = array_values(array_filter($menu, static fn (array $e): bool => $e[0] !== '/'));
+}
 $badge = static fn (?string $keys): string => $keys ? '<span class="nav__badge" data-nav-badge="' . e($keys) . '" hidden></span>' : '';
 $isCurrent = static fn (array $l): bool => nav_current($currentPath, $l[0]) !== '';
 /*

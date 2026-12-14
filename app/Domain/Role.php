@@ -22,14 +22,15 @@ enum Role: string
      * audit = Audit.
      * Magasinier : le stock en quantités (articles, mouvements, bons, réservations et livraisons à préparer), sans aucun
      * montant ; il livre, mais ne réserve, n'encaisse ni ne facture.
-     * Financier : tous les chiffres (coûts, valeur du stock, prix, factures, paiements, rapports) ; il encaisse et
-     * modifie les prix d'une facture, mais ne réserve pas, ne livre pas et ne touche pas au stock.
+     * Financier : tous les chiffres (coûts, valeur du stock, prix, factures, paiements, rapports) ; il réserve, encaisse et
+     * modifie les prix d'une facture, mais ne livre pas et ne touche pas au stock. Il ne voit ni les
+     * articles, ni le stock, ni les mouvements et bons de stock (menus Articles & stock et Mouvements masqués).
      * Audit : lecture seule de tout (stock, montants, coûts, ventes, rapports, journal) et page d'audit des mouvements ;
      * n'enregistre rien. Le Gestionnaire de stock n'a pas l'audit : on ne contrôle pas ses propres saisies.
      */
     private const PERMISSIONS = [
         'dashboard.view' => ['admin', 'manager', 'clerk', 'viewer', 'finance', 'audit'],
-        'stock.view' => ['admin', 'manager', 'clerk', 'viewer', 'finance', 'audit'], // articles, niveaux de stock, mouvements (lecture)
+        'stock.view' => ['admin', 'manager', 'clerk', 'viewer', 'audit'], // articles, niveaux de stock, mouvements et bons (lecture) ; pas le Financier
         'stock.move' => ['admin', 'manager', 'clerk'],            // entrées, sorties, transferts et déclassements
         'stock.adjust' => ['admin', 'manager'],                   // ajustements d'inventaire et remises en état
         'products.manage' => ['admin', 'manager'],                // création et modification des articles
@@ -37,8 +38,9 @@ enum Role: string
         'amounts.view' => ['admin', 'manager', 'viewer', 'finance', 'audit'], // prix de vente, totaux, paiements : tout montant
         'costs.view' => ['admin', 'manager', 'finance', 'audit'],          // coûts d'achat et valeur du stock
         'reports.view' => ['admin', 'manager', 'finance', 'audit'],        // rapports (ils montrent les valeurs : mêmes rôles que costs.view)
+        'stock_reports.view' => ['admin', 'manager', 'audit'],           // rapports de stock (bon état, mauvais état, mouvements) : pas le Financier
         'reservations.view' => ['admin', 'manager', 'clerk', 'viewer', 'finance', 'audit'], // réservations (sans montant pour le magasinier)
-        'reservations.manage' => ['admin', 'manager'],            // réserver, annuler
+        'reservations.manage' => ['admin', 'manager', 'finance'], // réserver, annuler (le Financier aussi, depuis le 2026-12-14)
         'deliveries.manage' => ['admin', 'manager', 'clerk'],     // livrer, retour client, dépôt du bon de livraison signé
         'invoices.view' => ['admin', 'manager', 'viewer', 'finance', 'audit'], // factures
         'invoices.manage' => ['admin', 'manager', 'finance'],     // émettre une facture, modifier ses prix et remises
