@@ -52,7 +52,7 @@ enum Role: string
         'treasury.view' => ['admin', 'manager', 'finance', 'audit'],  // trésorerie : soldes, journal, clôtures, rapports
         'treasury.manage' => ['admin', 'finance'],                     // recettes, dépenses, virements, clôture de caisse, justificatifs
         'treasury.accounts' => ['admin'],                               // créer et modifier les comptes de trésorerie
-        'audit.view' => ['admin', 'audit'],                      // audit des mouvements (contrôles, piste d'audit, rapport)
+        'audit.view' => ['audit'],                               // audit des mouvements : le compte Audit seul (la Direction non plus, depuis le 2026-12-14)
         'users.manage' => ['admin'],
     ];
 

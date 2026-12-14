@@ -47,7 +47,7 @@
   <li><span>18</span>Questions fréquentes</li>
 </ul>
 <div class="note"><b>Nouveautés de cette version</b>
-Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 3) · tableau de bord à cinq graphiques interactifs (chapitre 4) · panneau <strong>Tendance des ventes</strong> et fenêtres d'aperçu sur les listes (chapitre 5) · colonne <strong>Stock avant</strong> dans le journal des mouvements (chapitre 6) · rôle <strong>Audit</strong> et page <strong>Audit des mouvements</strong> (chapitre 15) · <strong>Trésorerie</strong> : tableau de bord (à traiter, courbe de liquidité détaillée au clic, échéances), répertoire des comptes avec exports et caisse du jour, mouvements et synthèse comparée à la période précédente, position avec point bas (chapitre 16).</div>
+Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 3) · tableau de bord à cinq graphiques interactifs (chapitre 4) · panneau <strong>Tendance des ventes</strong> et fenêtres d'aperçu sur les listes (chapitre 5) · colonne <strong>Stock avant</strong> dans le journal des mouvements (chapitre 6) · connexion en deux étapes (type de compte, puis nom d'utilisateur ou e-mail) (chapitre 2) · rôle <strong>Audit</strong> et page <strong>Audit des mouvements</strong>, réservée au compte Audit (chapitre 15) · <strong>Trésorerie</strong> : tableau de bord (à traiter, courbe de liquidité détaillée au clic, échéances), répertoire des comptes avec exports et caisse du jour, mouvements et synthèse comparée à la période précédente, position avec point bas (chapitre 16).</div>
 
 <!-- 1 -->
 <h1><span class="n">1</span>Présentation du logiciel</h1>
@@ -90,9 +90,11 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
 <h2>Se connecter</h2>
 <ol class="steps">
   <li>Ouvrez l'adresse du logiciel dans votre navigateur.</li>
-  <li>Saisissez votre adresse e-mail et votre mot de passe, puis validez.</li>
-  <li>Vous arrivez sur le tableau de bord.</li>
+  <li><strong>Choisissez votre type de compte</strong> : Direction, Gestionnaire de stock, Magasinier, Consultation, Financier ou Audit.</li>
+  <li>Saisissez votre <strong>nom d'utilisateur</strong> (par exemple « cluca ») ou votre adresse e-mail, puis votre mot de passe, et validez. Le lien <strong>Changer</strong> revient au choix du type.</li>
+  <li>Si le compte n'est pas du type choisi, la connexion est refusée : revenez en arrière et choisissez le bon type. Sinon, vous arrivez sur votre page d'accueil.</li>
 </ol>
+<div class="grid2"><figure><img src="img/login1.png" alt=""><figcaption>Étape 1 : le type de compte.</figcaption></figure><figure><img src="img/login2.png" alt=""><figcaption>Étape 2 : nom d'utilisateur ou e-mail, et mot de passe.</figcaption></figure></div>
 <div class="note warn"><b>Attention</b>Après 5 mots de passe erronés de suite, le compte est verrouillé pendant 15 minutes. La Direction voit les comptes verrouillés dans le menu Utilisateurs.</div>
 <h2>Se repérer dans l'écran</h2>
 <ul>
@@ -140,10 +142,10 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
   <tr><td>Voir la trésorerie : soldes, journal, clôtures, rapport des comptes</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td></tr>
   <tr><td>Saisir une dépense, une recette, un virement ; clôturer la caisse</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td></tr>
   <tr><td>Créer et paramétrer les comptes de trésorerie</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-  <tr><td>Auditer les mouvements (page Audit, rapport d'audit)</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td></tr>
+  <tr><td>Auditer les mouvements (page Audit, rapport d'audit)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td></tr>
 </table>
 <div class="note"><b>Magasinier</b>Le Magasinier travaille en quantités : il ne voit aucun prix, montant, coût ni paiement, nulle part dans le logiciel (listes, fiches, fenêtres d'aperçu, exports, graphiques). Il reçoit, sort, transfère et livre la marchandise.</div>
-<div class="note"><b>Audit</b>Le compte Audit voit tout, montants et coûts compris, mais n'enregistre rien. Il dispose de la page <strong>Audit des mouvements</strong> (chapitre 15). Le Gestionnaire de stock n'y a pas accès : on ne contrôle pas ses propres saisies.</div>
+<div class="note"><b>Audit</b>Le compte Audit voit tout, montants et coûts compris, mais n'enregistre rien. Il dispose de la page <strong>Audit des mouvements</strong> (chapitre 15). Ni la Direction ni le Gestionnaire de stock n'y ont accès : le contrôle reste indépendant de ceux qui pilotent et saisissent.</div>
 <div class="note"><b>Financier</b>Le Financier suit l'argent : prix, factures, paiements, comptes clients, rapports <strong>Réservations</strong> et <strong>Approvisionnement</strong>, et trésorerie. Il réserve et annule des réservations, encaisse et corrige les montants des factures, mais ne livre pas. Il n'a pas accès aux menus <strong>Articles &amp; stock</strong> et <strong>Mouvements</strong> (articles, stock, mouvements et bons de stock), ni aux rapports de stock (Bon état, Mauvais état, Mouvements) ; à la connexion, il arrive sur le tableau de bord de la trésorerie.</div>
 
 <!-- 4 -->
@@ -399,13 +401,13 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
 </ul>
 <div class="note warn"><b>Désactiver un dépôt</b>Un dépôt qui contient encore du stock ne peut pas être désactivé : transférez ou sortez d'abord son stock.</div>
 <h2>Utilisateurs</h2>
-<p>La Direction crée les comptes, attribue à chacun son rôle (chapitre 3 : Direction, Gestionnaire de stock, Magasinier, Financier, Consultation, Audit) et active ou désactive un compte. Un compte désactivé ne peut plus se connecter ; son historique est conservé.</p>
+<p>La Direction crée les comptes, attribue à chacun son rôle (chapitre 3 : Direction, Gestionnaire de stock, Magasinier, Financier, Consultation, Audit) et active ou désactive un compte. Chaque compte se connecte avec un <strong>nom d'utilisateur</strong> (3 à 60 caractères : lettres sans accent, chiffres, point, tiret ou souligné, par exemple « cluca ») ou avec son <strong>e-mail</strong> : l'un des deux suffit, et chacun est unique. Un compte désactivé ne peut plus se connecter ; son historique est conservé.</p>
 <h2>Journal d'activité</h2>
 <p>Le journal enregistre qui a fait quoi et quand : créations, modifications, suppressions, connexions et connexions refusées. Il se filtre par action, type d'élément, utilisateur et période, et chaque entrée renvoie à la fiche concernée.</p>
 
 <!-- 15 -->
 <h1><span class="n">15</span>Audit des mouvements <span class="new">NOUVEAU</span></h1>
-<p>La page <strong>Audit</strong> (menu du même nom, comptes Direction et Audit) contrôle automatiquement chaque mouvement de stock et montre ce qui mérite une explication. Elle est en lecture seule : rien n'y est enregistré.</p>
+<p>La page <strong>Audit</strong> (menu du même nom, compte Audit uniquement) contrôle automatiquement chaque mouvement de stock et montre ce qui mérite une explication. Elle est en lecture seule : rien n'y est enregistré.</p>
 <h2>Les filtres</h2>
 <p>Une seule barre de filtres pilote toute la page : période (30 jours, 90 jours, un an ou dates libres), dépôt, auteur de la saisie, type de mouvement et contrôle. Chiffres, graphique et piste d'audit suivent immédiatement.</p>
 <h2>L'indice de conformité</h2>

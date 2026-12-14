@@ -15,9 +15,17 @@ final class IdentityRepository
     {
     }
 
-    public function findByEmail(string $email): ?array
+    /** Compte par identifiant de connexion : l'e-mail s'il contient « @ », sinon le nom d'utilisateur (sans casse). */
+    public function findByLogin(string $login): ?array
     {
-        return $this->db->fetchOne('SELECT * FROM users WHERE email = :email', ['email' => mb_strtolower($email)]);
+        $login = mb_strtolower(trim($login));
+        if ($login === '') {
+            return null;
+        }
+
+        return str_contains($login, '@')
+            ? $this->db->fetchOne('SELECT * FROM users WHERE email = :login', ['login' => $login])
+            : $this->db->fetchOne('SELECT * FROM users WHERE username = :login', ['login' => $login]);
     }
 
     public function findActive(int $id): ?array

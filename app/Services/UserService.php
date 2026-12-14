@@ -26,7 +26,8 @@ final class UserService
     private static function rules(bool $passwordRequired): array
     {
         return [
-            'email' => 'required|email|max:190',
+            'username' => 'string|max:60',
+            'email' => 'email|max:190',
             'first_name' => 'required|string|max:80',
             'last_name' => 'required|string|max:80',
             'role' => 'required|in:' . implode(',', Role::values()),
@@ -43,7 +44,7 @@ final class UserService
         return $this->db->transaction(function () use ($data): int {
             $id = $this->users->create($data, password_hash((string) $data['password'], PASSWORD_DEFAULT));
             unset($data['password']);
-            $this->logger->log('create', 'user', $id, null, $data, $data['email']);
+            $this->logger->log('create', 'user', $id, null, $data, (string) ($data['username'] ?? $data['email']));
 
             return $id;
         });
@@ -65,15 +66,26 @@ final class UserService
             $after = $data;
             $after['password'] = $data['password'] !== null ? 'changed' : null;
             unset($before['last_login_at']);
-            $this->logger->log('update', 'user', $id, $before + ['password' => null], $after, $data['email']);
+            $this->logger->log('update', 'user', $id, $before + ['password' => null], $after, (string) ($data['username'] ?? $data['email']));
         });
     }
 
     private function prepare(array $input, ?int $id): array
     {
         $data = Validator::validate($input, self::rules($id === null));
-        $data['email'] = mb_strtolower($data['email']);
-        if ($this->users->emailExists($data['email'], $id)) {
+        $data['email'] = ($data['email'] ?? '') !== '' ? mb_strtolower((string) $data['email']) : null;
+        $data['username'] = ($data['username'] ?? '') !== '' ? mb_strtolower(trim((string) $data['username'])) : null;
+        // Nom d'utilisateur : lettres, chiffres, point, tiret, souligné ; 3 caractères au moins ; jamais d'« @ » (réservé à l'e-mail).
+        if ($data['username'] !== null && preg_match('/^[a-z0-9][a-z0-9._-]{2,59}$/', $data['username']) !== 1) {
+            throw Validator::fail('username', 'username');
+        }
+        if ($data['username'] === null && $data['email'] === null) {
+            throw Validator::fail('username', 'login_required');
+        }
+        if ($data['username'] !== null && $this->users->usernameExists($data['username'], $id)) {
+            throw Validator::fail('username', 'unique');
+        }
+        if ($data['email'] !== null && $this->users->emailExists($data['email'], $id)) {
             throw Validator::fail('email', 'unique');
         }
 

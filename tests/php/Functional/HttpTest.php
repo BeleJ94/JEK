@@ -26,11 +26,11 @@ final class HttpTest extends DatabaseTestCase
         self::assertSame(App::CSP, $page->headers['Content-Security-Policy']);
         self::assertDoesNotMatchRegularExpression('/<script(?![^>]*(src=|type="application\/json"))/', $page->body, 'Aucun script inline (CSP)');
 
-        $bad = $this->http($session, 'POST', '/login', ['email' => 'admin@test.local', 'password' => 'faux']);
+        $bad = $this->http($session, 'POST', '/login', ['type' => 'admin', 'login' => 'admin@test.local', 'password' => 'faux']);
         self::assertSame(422, $bad->status);
         self::assertSame(1, (int) $this->value("SELECT COUNT(*) FROM activity_log WHERE action = 'login_failed'"));
 
-        $ok = $this->http($session, 'POST', '/login', ['email' => 'Admin@Test.local', 'password' => self::PASSWORD]);
+        $ok = $this->http($session, 'POST', '/login', ['type' => 'admin', 'login' => 'Admin@Test.local', 'password' => self::PASSWORD]);
         self::assertSame(302, $ok->status);
         $dashboard = $this->http($session, 'GET', '/');
         self::assertSame(200, $dashboard->status);
@@ -41,6 +41,36 @@ final class HttpTest extends DatabaseTestCase
         self::assertSame(302, $this->http($session, 'POST', '/logout')->status);
         self::assertSame(302, $this->http($session, 'GET', '/')->status);
         self::assertSame(['login_failed', 'login', 'logout'], array_column($this->db->fetchAll('SELECT action FROM activity_log ORDER BY id'), 'action'));
+    }
+
+    public function testLoginStartsWithTheAccountTypeAndAcceptsAUsername(): void
+    {
+        $id = $this->createUser('finance', 'cluca@test.local');
+        $this->db->execute("UPDATE users SET username = 'cluca' WHERE id = :id", ['id' => $id]);
+        $session = $this->sessionFor(null);
+
+        // Étape 1 : une carte par type de compte ; étape 2 : le type choisi et le formulaire.
+        $step1 = $this->http($session, 'GET', '/login')->body;
+        self::assertSame(6, substr_count($step1, 'class="role-card"'));
+        self::assertStringNotContainsString('name="password"', $step1);
+        $step2 = $this->http($session, 'GET', '/login?type=finance')->body;
+        self::assertStringContainsString('name="type" value="finance"', $step2);
+        self::assertStringContainsString('name="login"', $step2);
+
+        // Sans type : retour à l'étape 1. Mauvais type : refus sans session, même avec le bon mot de passe.
+        self::assertSame(422, $this->http($session, 'POST', '/login', ['login' => 'cluca', 'password' => self::PASSWORD])->status);
+        $wrong = $this->http($session, 'POST', '/login', ['type' => 'admin', 'login' => 'cluca', 'password' => self::PASSWORD]);
+        self::assertSame(422, $wrong->status);
+        self::assertStringContainsString('« Direction »', $wrong->body);
+        self::assertSame(302, $this->http($session, 'GET', '/treasury')->status, 'Pas de session ouverte');
+
+        // Bon type : connexion par nom d'utilisateur (sans casse) ou par e-mail.
+        self::assertSame(302, $this->http($session, 'POST', '/login', ['type' => 'finance', 'login' => 'CLuca', 'password' => self::PASSWORD])->status);
+        self::assertSame(200, $this->http($session, 'GET', '/treasury')->status);
+        $this->http($session, 'POST', '/logout');
+        $again = $this->sessionFor(null);
+        self::assertSame(302, $this->http($again, 'POST', '/login', ['type' => 'finance', 'login' => 'cluca@test.local', 'password' => self::PASSWORD])->status);
+        self::assertSame('cluca', $this->value("SELECT summary FROM activity_log WHERE action = 'login' ORDER BY id DESC LIMIT 1"));
     }
 
     public function testPostWithoutCsrfTokenIsRejected(): void
@@ -56,10 +86,10 @@ final class HttpTest extends DatabaseTestCase
         $id = $this->createUser('viewer', 'lock@test.local');
         $session = $this->sessionFor(null);
         for ($i = 0; $i < 6; $i++) {
-            $this->http($session, 'POST', '/login', ['email' => 'lock@test.local', 'password' => 'faux']);
+            $this->http($session, 'POST', '/login', ['type' => 'viewer', 'login' => 'lock@test.local', 'password' => 'faux']);
         }
         self::assertNotNull($this->value('SELECT locked_until FROM users WHERE id = :id', ['id' => $id]));
-        $locked = $this->http($session, 'POST', '/login', ['email' => 'lock@test.local', 'password' => self::PASSWORD]);
+        $locked = $this->http($session, 'POST', '/login', ['type' => 'viewer', 'login' => 'lock@test.local', 'password' => self::PASSWORD]);
         self::assertSame(422, $locked->status);
 
         // L'administrateur le voit dans la cloche ; le gestionnaire voit les échecs du jour ; la consultation ne voit rien.
@@ -78,7 +108,7 @@ final class HttpTest extends DatabaseTestCase
         $matrix = [
             'admin' => ['/' => 200, '/products' => 200, '/products/create' => 200, '/products/data?draw=1' => 200, '/movements' => 200, '/movements/create' => 200,
                 '/movements/data?draw=1' => 200, '/suppliers' => 200, '/suppliers/create' => 200, '/suppliers/data?draw=1' => 200, '/settings' => 200,
-                '/users' => 200, '/users/create' => 200, '/users/data?draw=1' => 200, '/activity' => 200, '/activity/data?draw=1' => 200, '/activity/summary' => 200, '/search?q=te' => 200, '/audit' => 200],
+                '/users' => 200, '/users/create' => 200, '/users/data?draw=1' => 200, '/activity' => 200, '/activity/data?draw=1' => 200, '/activity/summary' => 200, '/search?q=te' => 200, '/audit' => 403],
             'manager' => ['/' => 200, '/products' => 200, '/products/create' => 200, '/movements/create' => 200, '/suppliers' => 200, '/settings' => 403, '/users' => 403,
                 '/users/data?draw=1' => 403, '/activity' => 200, '/activity/data?draw=1' => 200, '/search?q=te' => 200, '/audit' => 403],
             // Magasinier : stock et livraisons en quantités ; ni réservation à créer, ni facture, ni client, ni rapport.

@@ -14,7 +14,7 @@ use App\Repositories\AuditRepository;
 use App\Repositories\ReferenceRepository;
 
 /**
- * Audit des mouvements de stock (permission audit.view : Direction et Audit). Lecture seule.
+ * Audit des mouvements de stock (permission audit.view : compte Audit seul). Lecture seule.
  * La page (audit/index) charge sa synthèse par /audit/summary et sa piste d'audit par /audit/data, avec les mêmes
  * filtres ; /audit/movements/{id} donne la fiche de contrôle d'un mouvement.
  */

@@ -117,7 +117,7 @@ final class AuditFlowTest extends DatabaseTestCase
 
     public function testEmptyPeriodIsFullyCompliant(): void
     {
-        $s = json_decode($this->http($this->sessionFor($this->createUser('admin')), 'GET', '/audit/summary?from=2001-01-01&to=2001-01-31')->body, true);
+        $s = json_decode($this->http($this->sessionFor($this->createUser('audit')), 'GET', '/audit/summary?from=2001-01-01&to=2001-01-31')->body, true);
         self::assertSame(0, $s['total']);
         self::assertSame(100.0, (float) $s['compliance']);
         self::assertSame('good', $s['grade']);

@@ -64,7 +64,8 @@
         order: [[0, 'asc']],
         columns: [
           { data: 'name', title: t('fields.name'), html: function (r) { return '<strong>' + esc(r.name) + '</strong>'; } },
-          { data: 'email', title: t('fields.email') },
+          { data: 'username', title: t('fields.username'), text: function (r) { return r.username || '—'; } },
+          { data: 'email', title: t('fields.email'), text: function (r) { return r.email || '—'; } },
           { data: 'role', title: t('fields.role'), text: function (r) { return t('role.' + r.role); } },
           { data: 'is_active', title: t('fields.state'), html: function (r) {
             var state = userState(r);

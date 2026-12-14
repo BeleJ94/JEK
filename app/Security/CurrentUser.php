@@ -10,12 +10,19 @@ final class CurrentUser
 {
     public function __construct(
         public readonly int $id,
-        public readonly string $email,
+        public readonly ?string $email,
+        public readonly ?string $username,
         public readonly string $firstName,
         public readonly string $lastName,
         public readonly Role $role,
         public readonly string $locale,
     ) {
+    }
+
+    /** Identifiant de connexion affiché et journalisé : le nom d'utilisateur, à défaut l'e-mail. */
+    public function login(): string
+    {
+        return (string) ($this->username ?? $this->email);
     }
 
     public function name(): string

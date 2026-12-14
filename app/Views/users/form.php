@@ -20,7 +20,8 @@ $active = (bool) old('is_active', $item['is_active'] ?? true);
     <div class="form-grid">
         <?= $f('first_name', 'text', ['required' => true, 'attrs' => ['maxlength' => 80]]) ?>
         <?= $f('last_name', 'text', ['required' => true, 'attrs' => ['maxlength' => 80]]) ?>
-        <?= $f('email', 'email', ['required' => true, 'attrs' => ['maxlength' => 190]]) ?>
+        <?= $f('username', 'text', ['attrs' => ['maxlength' => 60, 'autocapitalize' => 'none', 'spellcheck' => 'false', 'pattern' => '[A-Za-z0-9][A-Za-z0-9._\-]{2,59}'], 'hint' => t('users.username_hint')]) ?>
+        <?= $f('email', 'email', ['attrs' => ['maxlength' => 190], 'hint' => t('users.email_hint')]) ?>
         <?= $view->partial('partials/field', ['name' => 'password', 'labelKey' => 'fields.password', 'type' => 'password', 'value' => '', 'required' => $id === null,
             'attrs' => ['minlength' => $minPassword, 'autocomplete' => 'new-password'],
             'hint' => $id === null ? t('users.password_hint', ['min' => $minPassword]) : t('users.password_keep')]) ?>

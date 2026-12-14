@@ -101,8 +101,8 @@ final class UserAndActivityTest extends DatabaseTestCase
     public function testActivityListSummaryAndFilters(): void
     {
         $session = $this->sessionFor(null);
-        $this->http($session, 'POST', '/login', ['email' => 'admin@test.local', 'password' => 'faux']);
-        $this->http($session, 'POST', '/login', ['email' => 'admin@test.local', 'password' => self::PASSWORD]);
+        $this->http($session, 'POST', '/login', ['type' => 'admin', 'login' => 'admin@test.local', 'password' => 'faux']);
+        $this->http($session, 'POST', '/login', ['type' => 'admin', 'login' => 'admin@test.local', 'password' => self::PASSWORD]);
 
         $all = json_decode($this->http($session, 'GET', '/activity/data?draw=1')->body, true);
         self::assertSame(2, $all['recordsTotal']);

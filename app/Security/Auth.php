@@ -54,9 +54,13 @@ final class Auth
      *   error = clé i18n (message volontairement générique pour ne pas révéler l'existence du compte)
      *   user_id = compte visé par un mot de passe erroné (journalisation uniquement, jamais renvoyé au client)
      */
-    public function attempt(string $email, string $password): array
+    /**
+     * Connexion par identifiant (nom d'utilisateur ou e-mail) et mot de passe. Avec $type, le compte doit être de ce
+     * type (étape « type de compte » de la page de connexion) : sinon refus, sans ouvrir de session.
+     */
+    public function attempt(string $login, string $password, ?Role $type = null): array
     {
-        $row = $this->identities->findByEmail(trim($email));
+        $row = $this->identities->findByLogin($login);
         if ($row === null) {
             // Vérification factice : même durée de réponse que pour un compte existant.
             password_verify($password, '$2y$10$tK6nKHd3NnV9s1/.xCmune9CDFKcd6NhQj4nkFQ44RGqGAAG.Q1s6');
@@ -77,6 +81,9 @@ final class Auth
             );
 
             return ['ok' => false, 'error' => 'auth.invalid', 'user_id' => (int) $row['id']];
+        }
+        if ($type !== null && $row['role'] !== $type->value) {
+            return ['ok' => false, 'error' => 'auth.wrong_type', 'user_id' => (int) $row['id']];
         }
 
         $this->identities->recordSuccess((int) $row['id']);
@@ -102,7 +109,8 @@ final class Auth
     {
         return new CurrentUser(
             (int) $row['id'],
-            (string) $row['email'],
+            $row['email'] !== null ? (string) $row['email'] : null,
+            $row['username'] ?? null,
             (string) $row['first_name'],
             (string) $row['last_name'],
             Role::from((string) $row['role']),

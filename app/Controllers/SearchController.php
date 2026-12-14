@@ -58,7 +58,7 @@ final class SearchController extends Controller
                 'title' => t('nav.users'),
                 'items' => array_map(static fn (array $u): array => [
                     'label' => $u['name'],
-                    'sub' => $u['email'],
+                    'sub' => $u['username'] ?? $u['email'],
                     'url' => url('/users/' . $u['id'] . '/edit'),
                     'icon' => 'user',
                     'badge' => t('role.' . $u['role']),

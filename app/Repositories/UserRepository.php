@@ -10,6 +10,7 @@ final class UserRepository extends Repository
 {
     public const SORTABLE = [
         'name' => 'u.last_name',
+        'username' => 'u.username',
         'email' => 'u.email',
         'role' => 'u.role',
         'is_active' => 'u.is_active',
@@ -36,21 +37,21 @@ final class UserRepository extends Repository
 
         return $this->paginate(
             $dt,
-            "u.id, u.email, u.first_name, u.last_name, CONCAT(u.first_name, ' ', u.last_name) AS name, u.role,
+            "u.id, u.username, u.email, u.first_name, u.last_name, CONCAT(u.first_name, ' ', u.last_name) AS name, u.role,
              u.is_active, u.last_login_at, (u.locked_until IS NOT NULL AND u.locked_until > NOW()) AS is_locked",
             'users u',
             [],
             [],
             $where,
             $params,
-            ['u.email', 'u.first_name', 'u.last_name'],
+            ['u.username', 'u.email', 'u.first_name', 'u.last_name'],
         );
     }
 
     public function find(int $id): ?array
     {
         return $this->db->fetchOne(
-            'SELECT u.id, u.email, u.first_name, u.last_name, u.role, u.locale, u.is_active, u.last_login_at
+            'SELECT u.id, u.username, u.email, u.first_name, u.last_name, u.role, u.locale, u.is_active, u.last_login_at
                FROM users u WHERE u.id = :id',
             ['id' => $id]
         );
@@ -59,10 +60,10 @@ final class UserRepository extends Repository
     /** Recherche rapide (Ctrl + K) : nom, prénom ou e-mail. */
     public function search(string $term, int $limit = 6): array
     {
-        [$sql, $params] = $this->searchClause(['u.email', 'u.first_name', 'u.last_name', "CONCAT(u.first_name, ' ', u.last_name)"], $term);
+        [$sql, $params] = $this->searchClause(['u.username', 'u.email', 'u.first_name', 'u.last_name', "CONCAT(u.first_name, ' ', u.last_name)"], $term);
 
         return $this->db->fetchAll(
-            "SELECT u.id, CONCAT(u.first_name, ' ', u.last_name) AS name, u.email, u.role, u.is_active
+            "SELECT u.id, CONCAT(u.first_name, ' ', u.last_name) AS name, u.username, u.email, u.role, u.is_active
                FROM users u WHERE $sql ORDER BY u.last_name, u.first_name LIMIT " . max(1, min(20, $limit)),
             $params
         );
@@ -88,11 +89,19 @@ final class UserRepository extends Repository
         );
     }
 
+    public function usernameExists(string $username, ?int $exceptId = null): bool
+    {
+        return (bool) $this->db->fetchValue(
+            'SELECT 1 FROM users WHERE username = :username AND id <> :id',
+            ['username' => mb_strtolower($username), 'id' => $exceptId ?? 0]
+        );
+    }
+
     public function create(array $data, string $passwordHash): int
     {
         return $this->db->insert(
-            'INSERT INTO users (email, password_hash, first_name, last_name, role, locale, is_active)
-             VALUES (:email, :hash, :first_name, :last_name, :role, :locale, :is_active)',
+            'INSERT INTO users (username, email, password_hash, first_name, last_name, role, locale, is_active)
+             VALUES (:username, :email, :hash, :first_name, :last_name, :role, :locale, :is_active)',
             self::params($data) + ['hash' => $passwordHash]
         );
     }
@@ -100,7 +109,7 @@ final class UserRepository extends Repository
     public function update(int $id, array $data): void
     {
         $this->db->execute(
-            'UPDATE users SET email = :email, first_name = :first_name, last_name = :last_name, role = :role,
+            'UPDATE users SET username = :username, email = :email, first_name = :first_name, last_name = :last_name, role = :role,
                     locale = :locale, is_active = :is_active
               WHERE id = :id',
             self::params($data) + ['id' => $id]
@@ -118,7 +127,8 @@ final class UserRepository extends Repository
     private static function params(array $data): array
     {
         return [
-            'email' => mb_strtolower((string) $data['email']),
+            'username' => ($data['username'] ?? null) !== null && $data['username'] !== '' ? mb_strtolower((string) $data['username']) : null,
+            'email' => ($data['email'] ?? null) !== null && $data['email'] !== '' ? mb_strtolower((string) $data['email']) : null,
             'first_name' => $data['first_name'],
             'last_name' => $data['last_name'],
             'role' => $data['role'],

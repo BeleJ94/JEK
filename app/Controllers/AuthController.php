@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Core\Request;
 use App\Core\Response;
+use App\Domain\Role;
 use App\Repositories\IdentityRepository;
 use App\Services\ActivityLogger;
 
@@ -26,23 +27,33 @@ final class AuthController extends Controller
             return $this->redirect($user->role->homePath());
         }
 
-        return $this->render('auth/login', ['email' => ''], 200, 'layouts/minimal');
+        // Étape 1 : choix du type de compte ; étape 2 (?type=…) : identifiant et mot de passe.
+        return $this->loginPage(Role::tryFrom((string) $request->string('type')), '', null, 200);
+    }
+
+    private function loginPage(?Role $type, string $login, ?string $error, int $status): Response
+    {
+        return $this->render('auth/login', ['type' => $type, 'roles' => Role::cases(), 'login' => $login, 'error' => $error], $status, 'layouts/minimal');
     }
 
     public function login(Request $request): Response
     {
-        $email = (string) $request->string('email');
-        $result = $this->ctx->auth->attempt($email, (string) ($request->body['password'] ?? ''));
+        $login = (string) $request->string('login');
+        $type = Role::tryFrom((string) $request->string('type'));
+        if ($type === null) {
+            return $this->loginPage(null, '', t('auth.choose_type'), 422);
+        }
+        $result = $this->ctx->auth->attempt($login, (string) ($request->body['password'] ?? ''), $type);
         if (!$result['ok']) {
-            // Mot de passe erroné sur un compte existant (borné par le verrouillage : le journal ne peut pas être inondé).
+            // Échec sur un compte existant (borné par le verrouillage : le journal ne peut pas être inondé).
             if (isset($result['user_id'])) {
-                $this->logger->log('login_failed', 'user', $result['user_id'], null, null, mb_substr($email, 0, 190), $email);
+                $this->logger->log('login_failed', 'user', $result['user_id'], null, null, mb_substr($login, 0, 190), $login);
             }
 
-            return $this->render('auth/login', ['email' => $email, 'error' => t($result['error'])], 422, 'layouts/minimal');
+            return $this->loginPage($type, $login, t($result['error'], ['type' => t($type->labelKey())]), 422);
         }
         $user = $result['user'];
-        $this->logger->log('login', 'user', $user->id, null, null, $user->email);
+        $this->logger->log('login', 'user', $user->id, null, null, $user->login());
 
         return $this->redirect($user->role->homePath());
     }
@@ -51,7 +62,7 @@ final class AuthController extends Controller
     {
         $user = $this->ctx->auth->user();
         if ($user !== null) {
-            $this->logger->log('logout', 'user', $user->id, null, null, $user->email);
+            $this->logger->log('logout', 'user', $user->id, null, null, $user->login());
         }
         $this->ctx->auth->logout();
 
