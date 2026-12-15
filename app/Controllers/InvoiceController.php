@@ -25,6 +25,8 @@ final class InvoiceController extends Controller
         private readonly ReservationRepository $reservations,
         private readonly CustomerRepository $customers,
         private readonly \App\Services\ReservationService $service,
+        private readonly \App\Repositories\TreasuryRepository $treasury,
+        private readonly \App\Security\SiteScope $scope,
     ) {
         parent::__construct($ctx);
     }
@@ -53,7 +55,11 @@ final class InvoiceController extends Controller
     public function show(Request $request, array $params): Response
     {
         $invoice = $this->invoices->find($this->id($params)) ?? throw HttpException::notFound();
-        $reservation = $this->reservations->find((int) $invoice['reservation_id']) ?? throw HttpException::notFound();
+        // Site de la facture (origine) ou site du compte qui l'a reçue pour encaissement.
+        $isOrigin = $this->scope->allowsSite((int) $invoice['origin_site_id']);
+        $isCollector = $invoice['collect_account_id'] !== null && $this->scope->allowsSite((int) $invoice['collect_site_id']) && $this->scope->allowsAccount((int) $invoice['collect_account_id']);
+        $reservation = ($isOrigin ? $this->reservations->find((int) $invoice['reservation_id']) : $this->reservations->findForCollection((int) $invoice['reservation_id']))
+            ?? throw HttpException::notFound();
         $lines = $this->reservations->lines((int) $reservation['id']);
         $payments = $this->reservations->payments((int) $reservation['id']);
         $totals = self::totals($lines, (float) $reservation['total'], (float) $reservation['paid_amount']);
@@ -70,9 +76,32 @@ final class InvoiceController extends Controller
             'totals' => $totals,
             'state' => $state,
             'pdf' => $this->pdf($invoice, $reservation, $lines, $payments, $totals, $state),
-            'canManage' => $this->user()->can('invoices.manage'),
-            'canPay' => $this->user()->can('payments.manage'),
+            'canManage' => $isOrigin && $this->user()->can('invoices.manage'),
+            'canPay' => ($isOrigin || $isCollector) && $this->user()->can('payments.manage'),
+            'canDeliver' => $isOrigin && $this->user()->can('deliveries.manage'),
+            'payUrl' => $isCollector ? '/invoices/' . $invoice['id'] . '/collect-pay' : null,
+            'isOrigin' => $isOrigin,
+            'isCollector' => $isCollector,
+            'collectTargets' => $isOrigin && $this->user()->can('invoices.manage') ? $this->treasury->transferTargets() : [],
         ]);
+    }
+
+    /** Confie la facture à un compte d'un autre site pour encaissement, ou reprend ce transfert (account_id vide). */
+    public function collect(Request $request, array $params): Response
+    {
+        $id = $this->id($params);
+        $this->service->transferCollection($id, $request->body);
+
+        return $this->saved($request, '/invoices/' . $id, t(empty($request->body['account_id']) ? 'invoices.collect_cancelled' : 'invoices.collect_saved'));
+    }
+
+    /** Encaissement d'une facture reçue d'un autre site : l'argent entre dans le compte qui l'a reçue. */
+    public function collectPay(Request $request, array $params): Response
+    {
+        $id = $this->id($params);
+        $this->service->payCollected($id, $request->body);
+
+        return $this->saved($request, '/invoices/' . $id, t('reservations.paid_saved'));
     }
 
     /** Modifie les montants de la facture : prix unitaire et remise de chaque ligne. */
@@ -179,10 +208,12 @@ final class InvoiceController extends Controller
     private function filters(Request $request): array
     {
         $payment = $request->string('payment');
+        $collect = $request->string('collect');
         $isDate = static fn (?string $d): bool => $d !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1;
 
         return [
             'payment' => in_array($payment, Reservation::PAYMENTS, true) ? $payment : null,
+            'collect' => in_array($collect, ['here', 'away'], true) ? $collect : null,
             'customer_id' => $request->int('customer_id'),
             'from' => $isDate($request->string('from')) ? $request->string('from') : null,
             'to' => $isDate($request->string('to')) ? $request->string('to') : null,

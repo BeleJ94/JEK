@@ -107,22 +107,22 @@ final class HttpTest extends DatabaseTestCase
     {
         $matrix = [
             'admin' => ['/' => 200, '/products' => 200, '/products/create' => 200, '/products/data?draw=1' => 200, '/movements' => 200, '/movements/create' => 200,
-                '/movements/data?draw=1' => 200, '/suppliers' => 200, '/suppliers/create' => 200, '/suppliers/data?draw=1' => 200, '/settings' => 200,
+                '/movements/data?draw=1' => 200, '/suppliers' => 200, '/suppliers/create' => 200, '/suppliers/data?draw=1' => 200, '/settings' => 302, '/settings/sites' => 200, '/settings/warehouses' => 200, '/settings/categories' => 200, '/settings/accounts' => 200,
                 '/users' => 200, '/users/create' => 200, '/users/data?draw=1' => 200, '/activity' => 200, '/activity/data?draw=1' => 200, '/activity/summary' => 200, '/search?q=te' => 200, '/audit' => 403],
-            'manager' => ['/' => 200, '/products' => 200, '/products/create' => 200, '/movements/create' => 200, '/suppliers' => 200, '/settings' => 403, '/users' => 403,
+            'manager' => ['/' => 200, '/products' => 200, '/products/create' => 200, '/movements/create' => 200, '/suppliers' => 200, '/settings' => 403, '/settings/sites' => 403, '/settings/accounts' => 403, '/users' => 403,
                 '/users/data?draw=1' => 403, '/activity' => 200, '/activity/data?draw=1' => 200, '/search?q=te' => 200, '/audit' => 403],
             // Magasinier : stock et livraisons en quantités ; ni réservation à créer, ni facture, ni client, ni rapport.
-            'clerk' => ['/' => 200, '/products' => 200, '/products/create' => 403, '/movements' => 200, '/movements/create' => 200, '/suppliers' => 403, '/settings' => 403, '/activity' => 403,
+            'clerk' => ['/' => 200, '/products' => 200, '/products/create' => 403, '/movements' => 200, '/movements/create' => 200, '/suppliers' => 403, '/settings' => 403, '/settings/sites' => 403, '/settings/accounts' => 403, '/activity' => 403,
                 '/vouchers' => 200, '/reservations' => 200, '/reservations/create' => 403, '/deliveries' => 200, '/invoices' => 403, '/invoices/data?draw=1' => 403,
                 '/customers' => 403, '/reports/good' => 403],
             // Financier : les chiffres de vente et la trésorerie ; ni articles, ni stock, ni mouvements ou bons de stock.
             'finance' => ['/' => 302, '/products' => 403, '/products/data?draw=1' => 403, '/products/create' => 403, '/movements' => 403, '/movements/data?draw=1' => 403, '/movements/create' => 403,
                 '/vouchers' => 403, '/treasury' => 200, '/reservations' => 200, '/reservations/create' => 200, '/invoices' => 200, '/invoices/data?draw=1' => 200, '/deliveries' => 200,
-                '/customers' => 200, '/customers/create' => 403, '/reports/good' => 403, '/reports/good/data?draw=1' => 403, '/reports/bad' => 403, '/reports/movements' => 403, '/reports/supply' => 200, '/reports/reservations' => 200, '/suppliers' => 403, '/settings' => 403, '/users' => 403, '/activity' => 403, '/audit' => 403],
+                '/customers' => 200, '/customers/create' => 403, '/reports/good' => 403, '/reports/good/data?draw=1' => 403, '/reports/bad' => 403, '/reports/movements' => 403, '/reports/supply' => 200, '/reports/reservations' => 200, '/suppliers' => 403, '/settings' => 403, '/settings/sites' => 403, '/settings/accounts' => 403, '/users' => 403, '/activity' => 403, '/audit' => 403],
             // Audit : tout en lecture (montants, coûts, rapports, journal) et l'audit des mouvements ; aucune saisie.
             'audit' => ['/' => 200, '/audit' => 200, '/audit/summary' => 200, '/audit/data?draw=1' => 200, '/products' => 200, '/products/create' => 403,
                 '/movements' => 200, '/movements/create' => 403, '/vouchers' => 200, '/reservations' => 200, '/reservations/create' => 403, '/invoices' => 200,
-                '/customers' => 200, '/customers/create' => 403, '/reports/movements' => 200, '/activity' => 200, '/suppliers' => 403, '/settings' => 403, '/users' => 403],
+                '/customers' => 200, '/customers/create' => 403, '/reports/movements' => 200, '/activity' => 200, '/suppliers' => 403, '/settings' => 403, '/settings/sites' => 403, '/settings/accounts' => 403, '/users' => 403],
             'viewer' => ['/' => 200, '/products' => 200, '/products/data?draw=1' => 200, '/movements' => 200, '/movements/create' => 403, '/suppliers' => 403, '/users' => 403,
                 '/activity' => 403, '/activity/data?draw=1' => 403, '/notifications' => 200],
         ];

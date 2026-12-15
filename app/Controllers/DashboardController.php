@@ -30,7 +30,7 @@ final class DashboardController extends Controller
         return $this->render('dashboard/index', [
             'title' => t('nav.dashboard'), 'stats' => $this->dashboard->stats($this->user()),
             // Critères des filtres des tableaux du tableau de bord.
-            'categories' => $this->reference->categories(), 'warehouses' => $this->reference->warehouses(),
+            'categories' => $this->reference->categories(), 'warehouses' => $this->reference->scopedWarehouses(),
         ]);
     }
 

@@ -71,6 +71,10 @@ $total = array_sum(array_map(static fn (array $a): float => (float) $a['balance'
         <input type="hidden" name="_form" value="new">
         <input type="hidden" name="is_active" value="1">
         <div class="form-grid">
+            <?php if (count($siteChoices = $siteScope->choices()) > 1): ?>
+            <?= $view->partial('partials/field', ['name' => 'site_id', 'labelKey' => 'fields.site_id', 'type' => 'select', 'required' => true, 'class' => 'span-2',
+                'value' => $adding ? old('site_id') : $siteScope->defaultSiteId(), 'options' => array_column($siteChoices, 'name', 'id')]) ?>
+            <?php endif; ?>
             <?= $view->partial('partials/field', ['name' => 'code', 'labelKey' => 'treasury.account_code', 'required' => true, 'value' => $adding ? old('code') : '', 'attrs' => ['maxlength' => 10, 'placeholder' => 'BANQUE2']]) ?>
             <?= $view->partial('partials/field', ['name' => 'name', 'labelKey' => 'fields.name', 'required' => true, 'value' => $adding ? old('name') : '', 'attrs' => ['maxlength' => 80]]) ?>
             <?= $view->partial('partials/field', ['name' => 'kind', 'labelKey' => 'treasury.kind', 'type' => 'select', 'required' => true, 'value' => $adding ? old('kind') : 'bank',

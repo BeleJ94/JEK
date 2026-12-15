@@ -4,7 +4,9 @@
  * versement tant qu'il reste à payer.
  *
  * @var array $r en-tête de la réservation  @var list<array> $payments  @var float $balance  @var bool $canPay  @var int|null $invoiceId
+ * @var ?string $payUrl autre adresse d'encaissement (facture reçue d'un autre site)
  */
+$payUrl ??= null;
 $today = date('Y-m-d');
 $amount = rtrim(rtrim(number_format($balance, 2, '.', ''), '0'), '.');
 ?>
@@ -21,7 +23,7 @@ $amount = rtrim(rtrim(number_format($balance, 2, '.', ''), '0'), '.');
     </ul>
 <?php endif; ?>
 <?php if ($canPay): ?>
-    <form method="post" action="<?= e(url('/reservations/' . $r['id'] . '/pay')) ?>" class="sd-payform" data-live data-confirm-title="<?= e(t('reservations.pay')) ?>"
+    <form method="post" action="<?= e(url($payUrl ?? '/reservations/' . $r['id'] . '/pay')) ?>" class="sd-payform" data-live data-confirm-title="<?= e(t('reservations.pay')) ?>"
           data-confirm="<?= e(t('reservations.pay_confirm', ['customer' => $r['customer_name']])) ?>">
         <?= csrf_field() ?>
         <?php if ($invoiceId !== null): ?><input type="hidden" name="invoice_id" value="<?= e($invoiceId) ?>"><?php endif; ?>

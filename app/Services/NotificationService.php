@@ -6,6 +6,9 @@ namespace App\Services;
 
 use App\Repositories\ActivityLogRepository;
 use App\Repositories\ProductRepository;
+use App\Repositories\InvoiceRepository;
+use App\Repositories\PurchaseRepository;
+use App\Repositories\TransferRepository;
 use App\Repositories\UserRepository;
 use App\Security\CurrentUser;
 
@@ -21,6 +24,9 @@ final class NotificationService
         private readonly UserRepository $users,
         private readonly ActivityLogRepository $activity,
         private readonly ProductRepository $products,
+        private readonly TransferRepository $transfers,
+        private readonly InvoiceRepository $invoices,
+        private readonly PurchaseRepository $purchases,
     ) {
     }
 
@@ -44,6 +50,39 @@ final class NotificationService
                 $items[] = [
                     'key' => 'stock_low', 'count' => $counts['low'], 'level' => 'warn', 'icon' => 'triangle-alert',
                     'label' => t('notify.stock_low', ['count' => $counts['low']]), 'drill' => $drill('low', t('notify.stock_low_title')),
+                ];
+            }
+        }
+        if ($user->can('stock.view')) {
+            // Marchandise expédiée par un autre site, attendue dans un dépôt de mes sites.
+            $incoming = $this->transfers->toReceiveCount();
+            if ($incoming > 0) {
+                $items[] = [
+                    'key' => 'transfers_to_receive', 'count' => $incoming, 'level' => 'warn', 'icon' => 'truck',
+                    'label' => t('notify.transfers_to_receive', ['count' => $incoming]),
+                    'link' => url('/transfers', ['status' => 'transit', 'direction' => 'in']),
+                ];
+            }
+        }
+        if ($user->can('purchases.view')) {
+            // Commandes fournisseurs dont la date de livraison prévue est passée.
+            $late = $this->purchases->lateCount();
+            if ($late > 0) {
+                $items[] = [
+                    'key' => 'purchases_late', 'count' => $late, 'level' => 'warn', 'icon' => 'clipboard-list',
+                    'label' => t('notify.purchases_late', ['count' => $late]),
+                    'link' => url('/purchases', ['status' => 'late']),
+                ];
+            }
+        }
+        if ($user->can('invoices.view')) {
+            // Factures d'un autre site confiées à un compte de mes sites : le client vient payer ici.
+            $toCollect = $this->invoices->toCollectCount();
+            if ($toCollect > 0) {
+                $items[] = [
+                    'key' => 'invoices_to_collect', 'count' => $toCollect, 'level' => 'warn', 'icon' => 'hand-coins',
+                    'label' => t('notify.invoices_to_collect', ['count' => $toCollect]),
+                    'link' => url('/invoices', ['collect' => 'here', 'payment' => 'unpaid']),
                 ];
             }
         }

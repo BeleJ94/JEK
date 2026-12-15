@@ -35,6 +35,8 @@ enum Role: string
         'stock.adjust' => ['admin', 'manager'],                   // ajustements d'inventaire et remises en état
         'products.manage' => ['admin', 'manager'],                // création et modification des articles
         'suppliers.manage' => ['admin', 'manager'],               // fournisseurs
+        'purchases.view' => ['admin', 'manager', 'clerk', 'viewer', 'finance', 'audit'], // commandes fournisseurs (sans montant pour le magasinier)
+        'purchases.manage' => ['admin', 'manager'],               // commander, annuler, clôturer (réception : stock.move ; paiement : treasury.manage)
         'amounts.view' => ['admin', 'manager', 'viewer', 'finance', 'audit'], // prix de vente, totaux, paiements : tout montant
         'costs.view' => ['admin', 'manager', 'finance', 'audit'],          // coûts d'achat et valeur du stock
         'reports.view' => ['admin', 'manager', 'finance', 'audit'],        // rapports (ils montrent les valeurs : mêmes rôles que costs.view)

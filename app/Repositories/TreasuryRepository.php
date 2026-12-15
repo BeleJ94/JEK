@@ -5,9 +5,15 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\DataTableRequest;
+use App\Core\Database;
+use App\Security\SiteScope;
 use App\Domain\Treasury;
 
-/** Comptes de trésorerie, mouvements, clôtures de caisse et rapports. Écritures dans la transaction de TreasuryService. */
+/**
+ * Comptes de trésorerie, mouvements, clôtures de caisse et rapports. Écritures dans la transaction de TreasuryService.
+ * Chaque compte et chaque échéance appartient à un site : les listes et rapports se lisent sur les sites affichés
+ * (sélecteur du haut), les fiches sur les sites autorisés (SiteScope).
+ */
 final class TreasuryRepository extends Repository
 {
     public const SORTABLE = [
@@ -41,18 +47,41 @@ final class TreasuryRepository extends Repository
         ROUND(m.balance_after - m.amount, 2) AS balance_before, m.moved_on, m.label, m.counterpart, m.document,
         m.supplier_id, m.reservation_id, m.payment_id, m.linked_id, m.closing_id, m.created_at,
         (m.proof_file IS NOT NULL) AS has_proof, m.proof_name, m.proof_at,
-        a.code AS account_code, a.name AS account_name, a.kind AS account_kind, s.name AS supplier_name, r.reference AS reservation_reference,
-        l.reference AS linked_reference, la.name AS linked_account, cc.reference AS closing_reference,
+        a.code AS account_code, a.name AS account_name, a.kind AS account_kind, a.site_id AS account_site_id, st.name AS account_site, s.name AS supplier_name, r.reference AS reservation_reference,
+        l.reference AS linked_reference, la.name AS linked_account, lst.name AS linked_site, (la.site_id <> a.site_id) AS cross_site, cc.reference AS closing_reference,
         CONCAT(u.first_name, ' ', u.last_name) AS user_name";
 
     private const FROM = 'treasury_movements m
         JOIN treasury_accounts a ON a.id = m.account_id
+        JOIN sites st ON st.id = a.site_id
         LEFT JOIN suppliers s ON s.id = m.supplier_id
         LEFT JOIN reservations r ON r.id = m.reservation_id
         LEFT JOIN treasury_movements l ON l.id = m.linked_id
         LEFT JOIN treasury_accounts la ON la.id = l.account_id
+        LEFT JOIN sites lst ON lst.id = la.site_id
         LEFT JOIN cash_closings cc ON cc.id = m.closing_id
         LEFT JOIN users u ON u.id = m.created_by';
+
+    public function __construct(Database $db, private readonly SiteScope $scope)
+    {
+        parent::__construct($db);
+    }
+
+    /** Condition « le compte de cette colonne est sur un site affiché ». */
+    private function inSites(string $column): string
+    {
+        return $this->scope->siteIds() === null && $this->scope->accountIds() === null ? '1=1'
+            : "$column IN (SELECT x.id FROM treasury_accounts x WHERE " . $this->own('x') . ')';
+    }
+
+    /**
+     * Condition « compte visible » sur l'alias d'un compte : site affiché (ou autorisé avec $allowed) et, pour un
+     * utilisateur relié à des caisses, l'une de ses caisses.
+     */
+    private function own(string $alias, bool $allowed = false): string
+    {
+        return ($allowed ? $this->scope->allowedSiteSql("$alias.site_id") : $this->scope->siteSql("$alias.site_id")) . ' AND ' . $this->scope->accountSql("$alias.id");
+    }
 
     // ------------------------------------------------------------------ Comptes
 
@@ -62,17 +91,29 @@ final class TreasuryRepository extends Repository
         return $this->db->fetchAll(
             'SELECT a.*, COALESCE(SUM(IF(m.amount > 0, m.amount, 0)), 0) AS today_in, COALESCE(SUM(IF(m.amount < 0, -m.amount, 0)), 0) AS today_out,
                     (SELECT MAX(c.closed_on) FROM cash_closings c WHERE c.account_id = a.id) AS last_closing,
-                    (SELECT COUNT(*) FROM treasury_movements x WHERE x.account_id = a.id) AS movements
-               FROM treasury_accounts a
-               LEFT JOIN treasury_movements m ON m.account_id = a.id AND m.moved_on = CURDATE()'
-            . ($activeOnly ? ' WHERE a.is_active = 1' : '') . '
+                    (SELECT COUNT(*) FROM treasury_movements x WHERE x.account_id = a.id) AS movements, st.name AS site_name, st.code AS site_code
+               FROM treasury_accounts a JOIN sites st ON st.id = a.site_id
+               LEFT JOIN treasury_movements m ON m.account_id = a.id AND m.moved_on = CURDATE()
+              WHERE ' . $this->own('a') . ($activeOnly ? ' AND a.is_active = 1' : '') . '
               GROUP BY a.id ORDER BY a.is_active DESC, FIELD(a.kind, \'cash\', \'mobile\', \'bank\'), a.name'
         );
     }
 
     public function account(int $id): ?array
     {
-        return $this->db->fetchOne('SELECT * FROM treasury_accounts WHERE id = :id', ['id' => $id]);
+        return $this->db->fetchOne('SELECT a.*, st.name AS site_name FROM treasury_accounts a JOIN sites st ON st.id = a.site_id WHERE a.id = :id AND '
+            . $this->own('a', true), ['id' => $id]);
+    }
+
+    /**
+     * Comptes actifs qui peuvent recevoir un virement : ceux de tous les sites (un compte peut recevoir l'argent d'un autre site).
+     *
+     * @return list<array{id: int, name: string, code: string, site_id: int, site_name: string}>
+     */
+    public function transferTargets(): array
+    {
+        return $this->db->fetchAll('SELECT a.id, a.name, a.code, a.site_id, st.name AS site_name FROM treasury_accounts a JOIN sites st ON st.id = a.site_id
+            WHERE a.is_active = 1 ORDER BY st.name, FIELD(a.kind, \'cash\', \'mobile\', \'bank\'), a.name');
     }
 
     public function lockAccount(int $id): ?array
@@ -80,13 +121,26 @@ final class TreasuryRepository extends Repository
         return $this->db->fetchOne('SELECT * FROM treasury_accounts WHERE id = :id FOR UPDATE', ['id' => $id]);
     }
 
-    /** Premier compte actif d'une nature (encaissement automatique d'un paiement client). */
-    public function defaultAccount(string $kind): ?array
+    /** Compte actif d'une nature, de préférence sur le site donné (encaissement automatique d'un paiement client). */
+    public function defaultAccount(string $kind, ?int $siteId = null): ?array
     {
         return $this->db->fetchOne(
-            "SELECT * FROM treasury_accounts WHERE is_active = 1 ORDER BY kind = :k DESC, kind = 'cash' DESC, id LIMIT 1",
-            ['k' => $kind]
+            "SELECT * FROM treasury_accounts WHERE is_active = 1 ORDER BY site_id = :s DESC, " . $this->scope->accountSql('id') . " DESC, kind = :k DESC, kind = 'cash' DESC, id LIMIT 1",
+            ['k' => $kind, 's' => $siteId ?? 0]
         );
+    }
+
+    /** Site d'une réservation (site de son dépôt) : ses paiements entrent dans un compte de ce site. */
+    public function reservationSite(int $reservationId): ?int
+    {
+        $v = $this->db->fetchValue('SELECT w.site_id FROM reservations r JOIN warehouses w ON w.id = r.warehouse_id WHERE r.id = :id', ['id' => $reservationId]);
+
+        return $v !== null && $v !== false ? (int) $v : null;
+    }
+
+    public function activeSiteExists(int $siteId): bool
+    {
+        return (bool) $this->db->fetchValue('SELECT COUNT(*) FROM sites WHERE id = :id AND is_active = 1', ['id' => $siteId]);
     }
 
     public function codeExists(string $code, ?int $exceptId): bool
@@ -97,8 +151,8 @@ final class TreasuryRepository extends Repository
     public function createAccount(array $a): int
     {
         return $this->db->insert(
-            'INSERT INTO treasury_accounts (code, name, kind, number, opening_balance, opened_on, balance, is_active)
-             VALUES (:code, :name, :kind, :number, :opening_balance, :opened_on, :opening_balance2, :is_active)',
+            'INSERT INTO treasury_accounts (site_id, code, name, kind, number, opening_balance, opened_on, balance, is_active)
+             VALUES (:site_id, :code, :name, :kind, :number, :opening_balance, :opened_on, :opening_balance2, :is_active)',
             $a + ['opening_balance2' => $a['opening_balance']]
         );
     }
@@ -115,26 +169,16 @@ final class TreasuryRepository extends Repository
 
     // ------------------------------------------------------------------ Mouvements
 
-    public function nextReference(string $prefix, string $table, string $day): string
-    {
-        $prefix .= '-' . date('Y', (int) strtotime($day)) . '-';
-        $last = (int) $this->db->fetchValue(
-            "SELECT COALESCE(MAX(CAST(SUBSTRING(reference, :l) AS UNSIGNED)), 0) FROM $table WHERE reference LIKE :p",
-            ['l' => strlen($prefix) + 1, 'p' => $prefix . '%']
-        );
-
-        return $prefix . sprintf('%04d', $last + 1);
-    }
 
     public function insertMovement(array $m): int
     {
-        $m += ['label' => null, 'counterpart' => null, 'document' => null, 'supplier_id' => null, 'reservation_id' => null, 'payment_id' => null, 'linked_id' => null, 'closing_id' => null];
+        $m += ['label' => null, 'counterpart' => null, 'document' => null, 'supplier_id' => null, 'purchase_order_id' => null, 'reservation_id' => null, 'payment_id' => null, 'linked_id' => null, 'closing_id' => null];
 
         return $this->db->insert(
             'INSERT INTO treasury_movements (reference, account_id, type, category, amount, balance_after, moved_on, label, counterpart, document,
-                                             supplier_id, reservation_id, payment_id, linked_id, closing_id, created_by)
+                                             supplier_id, purchase_order_id, reservation_id, payment_id, linked_id, closing_id, created_by)
              VALUES (:reference, :account_id, :type, :category, :amount, :balance_after, :moved_on, :label, :counterpart, :document,
-                     :supplier_id, :reservation_id, :payment_id, :linked_id, :closing_id, :created_by)',
+                     :supplier_id, :purchase_order_id, :reservation_id, :payment_id, :linked_id, :closing_id, :created_by)',
             $m
         );
     }
@@ -146,7 +190,8 @@ final class TreasuryRepository extends Repository
 
     public function find(int $id): ?array
     {
-        return $this->db->fetchOne('SELECT ' . self::SELECT . ', m.proof_file, m.proof_mime FROM ' . self::FROM . ' WHERE m.id = :id', ['id' => $id]);
+        return $this->db->fetchOne('SELECT ' . self::SELECT . ', m.proof_file, m.proof_mime FROM ' . self::FROM . ' WHERE m.id = :id AND '
+            . $this->own('a', true), ['id' => $id]);
     }
 
     public function setProof(int $id, string $file, string $name, string $mime, ?int $userId): void
@@ -158,7 +203,7 @@ final class TreasuryRepository extends Repository
     /** Filtres : account_id, type, category, direction (in | out), proof (with | without), from, to. */
     public function datatable(DataTableRequest $dt, array $filters): array
     {
-        [$where, $params] = self::conditions($filters);
+        [$where, $params] = $this->conditions($filters);
 
         return $this->paginate($dt, self::SELECT, self::FROM, [], [], $where, $params, ['m.reference', 'm.label', 'm.counterpart', 'm.document', 'r.reference', 's.name']);
     }
@@ -166,7 +211,7 @@ final class TreasuryRepository extends Repository
     /** @return array{count: int, in: float, out: float, net: float} totaux des mouvements filtrés */
     public function totals(array $filters): array
     {
-        [$where, $params] = self::conditions($filters);
+        [$where, $params] = $this->conditions($filters);
         $row = $this->db->fetchOne('SELECT COUNT(*) AS n, COALESCE(SUM(IF(m.amount > 0, m.amount, 0)), 0) AS i, COALESCE(SUM(IF(m.amount < 0, -m.amount, 0)), 0) AS o
             FROM ' . self::FROM . ' WHERE ' . implode(' AND ', $where ?: ['1=1']), $params) ?? [];
         $in = round((float) ($row['i'] ?? 0), 2);
@@ -190,11 +235,12 @@ final class TreasuryRepository extends Repository
     {
         $start = date('Y-m-d', strtotime('-' . ($days - 1) . ' days'));
         $base = (float) $this->db->fetchValue(
-            'SELECT COALESCE(SUM(opening_balance), 0) + COALESCE((SELECT SUM(amount) FROM treasury_movements WHERE moved_on < :s), 0) FROM treasury_accounts',
+            'SELECT COALESCE(SUM(opening_balance), 0) + COALESCE((SELECT SUM(amount) FROM treasury_movements WHERE moved_on < :s AND ' . $this->inSites('account_id') . '), 0)
+               FROM treasury_accounts WHERE ' . $this->scope->siteSql('site_id') . ' AND ' . $this->scope->accountSql('id'),
             ['s' => $start]
         );
         $changes = [];
-        foreach ($this->db->fetchAll('SELECT moved_on AS d, SUM(amount) AS a FROM treasury_movements WHERE moved_on >= :s GROUP BY moved_on', ['s' => $start]) as $r) {
+        foreach ($this->db->fetchAll('SELECT moved_on AS d, SUM(amount) AS a FROM treasury_movements WHERE moved_on >= :s AND ' . $this->inSites('account_id') . ' GROUP BY moved_on', ['s' => $start]) as $r) {
             $changes[(string) $r['d']] = (float) $r['a'];
         }
         $out = [];
@@ -232,7 +278,7 @@ final class TreasuryRepository extends Repository
 
     public function closingsDatatable(DataTableRequest $dt, array $filters): array
     {
-        $where = [];
+        $where = [$this->own('a')];
         $params = [];
         if (!empty($filters['account_id'])) {
             $where[] = 'c.account_id = :f_a';
@@ -318,6 +364,7 @@ final class TreasuryRepository extends Repository
                     COALESCE(SUM(IF(m.moved_on BETWEEN :f3 AND :t2 AND m.amount < 0, -m.amount, 0)), 0) AS `out`,
                     COALESCE(SUM(IF(m.moved_on BETWEEN :f4 AND :t3, 1, 0)), 0) AS n
                FROM treasury_accounts a LEFT JOIN treasury_movements m ON m.account_id = a.id
+              WHERE ' . $this->own('a') . '
               GROUP BY a.id ORDER BY FIELD(a.kind, \'cash\', \'mobile\', \'bank\'), a.name',
             ['f1' => $from, 'f2' => $from, 'f3' => $from, 'f4' => $from, 't1' => $to, 't2' => $to, 't3' => $to]
         );
@@ -340,9 +387,9 @@ final class TreasuryRepository extends Repository
     public function byCategory(string $from, string $to, ?int $accountId): array
     {
         $params = ['f' => $from, 't' => $to];
-        $account = '';
+        $account = ' AND ' . $this->inSites('m.account_id');
         if ($accountId) {
-            $account = ' AND m.account_id = :a';
+            $account .= ' AND m.account_id = :a';
             $params['a'] = $accountId;
         }
 
@@ -370,7 +417,7 @@ final class TreasuryRepository extends Repository
                     COALESCE(SUM(IF(i.due_on > CURDATE() + INTERVAL 7 DAY AND i.due_on <= CURDATE() + INTERVAL 30 DAY, r.total - r.paid_amount, 0)), 0) AS month,
                     COALESCE(SUM(IF(i.due_on IS NULL OR i.due_on > CURDATE() + INTERVAL 30 DAY, r.total - r.paid_amount, 0)), 0) AS later
                FROM reservations r LEFT JOIN invoices i ON i.reservation_id = r.id
-              WHERE r.status <> 'cancelled' AND r.total > r.paid_amount"
+              WHERE r.status <> 'cancelled' AND r.total > r.paid_amount AND " . $this->scope->sql('r.warehouse_id')
         ) ?? [];
         $out = array_map(static fn ($v): float => round((float) $v, 2), $row + ['overdue' => 0, 'week' => 0, 'month' => 0, 'later' => 0]);
         $out['total'] = round($out['overdue'] + $out['week'] + $out['month'] + $out['later'], 2);
@@ -408,7 +455,7 @@ final class TreasuryRepository extends Repository
                     COALESCE(SUM(IF(c.closed_on >= DATE_FORMAT(CURDATE(), '%Y-%m-01'), c.difference, 0)), 0) AS month_gap,
                     COALESCE(SUM(IF(c.closed_on >= DATE_FORMAT(CURDATE(), '%Y-%m-01'), 1, 0)), 0) AS month_closings
                FROM treasury_accounts a LEFT JOIN cash_closings c ON c.account_id = a.id
-              WHERE a.kind = 'cash' AND a.is_active = 1 GROUP BY a.id ORDER BY a.name"
+              WHERE a.kind = 'cash' AND a.is_active = 1 AND " . $this->own('a') . " GROUP BY a.id ORDER BY a.name"
         );
         $yesterday = strtotime('yesterday');
 
@@ -430,7 +477,7 @@ final class TreasuryRepository extends Repository
     {
         $row = $this->db->fetchOne(
             "SELECT COUNT(*) AS n, COALESCE(SUM(-amount), 0) AS a, COALESCE(SUM(moved_on < CURDATE() - INTERVAL $graceDays DAY), 0) AS late
-               FROM treasury_movements WHERE type = 'out' AND proof_file IS NULL"
+               FROM treasury_movements WHERE type = 'out' AND proof_file IS NULL AND " . $this->inSites('account_id')
         ) ?? [];
 
         return ['count' => (int) ($row['n'] ?? 0), 'amount' => round((float) ($row['a'] ?? 0), 2), 'overdue' => (int) ($row['late'] ?? 0)];
@@ -471,7 +518,7 @@ final class TreasuryRepository extends Repository
     public function dayDetail(string $day): array
     {
         if ($day <= date('Y-m-d')) {
-            return ['movements' => $this->db->fetchAll('SELECT ' . self::SELECT . ' FROM ' . self::FROM . ' WHERE m.moved_on = :d ORDER BY m.id', ['d' => $day]),
+            return ['movements' => $this->db->fetchAll('SELECT ' . self::SELECT . ' FROM ' . self::FROM . ' WHERE m.moved_on = :d AND ' . $this->own('a') . ' ORDER BY m.id', ['d' => $day]),
                 'receipts' => [], 'planned' => []];
         }
         $first = $day === date('Y-m-d', strtotime('+1 day'));
@@ -481,10 +528,10 @@ final class TreasuryRepository extends Repository
             'receipts' => $this->db->fetchAll(
                 "SELECT i.reference, c.name AS customer, r.reference AS reservation, ROUND(r.total - r.paid_amount, 2) AS amount
                    FROM reservations r JOIN invoices i ON i.reservation_id = r.id JOIN customers c ON c.id = r.customer_id
-                  WHERE r.status <> 'cancelled' AND r.total > r.paid_amount AND i.due_on = :d ORDER BY amount DESC",
+                  WHERE r.status <> 'cancelled' AND r.total > r.paid_amount AND i.due_on = :d AND " . $this->scope->sql('r.warehouse_id') . ' ORDER BY amount DESC',
                 ['d' => $day]
             ),
-            'planned' => $this->db->fetchAll('SELECT ' . self::PLANNED_SELECT . ' WHERE p.movement_id IS NULL AND ' . ($first ? 'p.due_on <= :d' : 'p.due_on = :d') . ' ORDER BY p.due_on, p.id', ['d' => $day]),
+            'planned' => $this->db->fetchAll('SELECT ' . self::PLANNED_SELECT . ' WHERE p.movement_id IS NULL AND ' . $this->scope->siteSql('p.site_id') . ' AND ' . ($first ? 'p.due_on <= :d' : 'p.due_on = :d') . ' ORDER BY p.due_on, p.id', ['d' => $day]),
         ];
     }
 
@@ -492,28 +539,29 @@ final class TreasuryRepository extends Repository
     {
         return array_map(static fn (array $r): array => ['day' => (string) $r['d'], 'amount' => round((float) $r['a'], 2)], $this->db->fetchAll(
             "SELECT i.due_on AS d, SUM(r.total - r.paid_amount) AS a FROM reservations r JOIN invoices i ON i.reservation_id = r.id
-              WHERE r.status <> 'cancelled' AND r.total > r.paid_amount AND i.due_on BETWEEN :f AND :t GROUP BY i.due_on",
+              WHERE r.status <> 'cancelled' AND r.total > r.paid_amount AND i.due_on BETWEEN :f AND :t AND " . $this->scope->sql('r.warehouse_id') . ' GROUP BY i.due_on',
             ['f' => $from, 't' => $to]
         ));
     }
 
     // ------------------------------------------------------------------ Échéancier
 
-    private const PLANNED_SELECT = "p.*, a.name AS account_name, a.code AS account_code, m.reference AS movement_reference,
+    private const PLANNED_SELECT = "p.*, ps.name AS site_name, a.name AS account_name, a.code AS account_code, m.reference AS movement_reference,
         CONCAT(u.first_name, ' ', u.last_name) AS user_name
-        FROM treasury_planned p LEFT JOIN treasury_accounts a ON a.id = p.account_id
+        FROM treasury_planned p JOIN sites ps ON ps.id = p.site_id LEFT JOIN treasury_accounts a ON a.id = p.account_id
         LEFT JOIN treasury_movements m ON m.id = p.movement_id LEFT JOIN users u ON u.id = p.created_by";
 
     /** Échéances non réglées jusqu'à $to (les retards compris). @return list<array> */
     public function openPlanned(string $to): array
     {
-        return $this->db->fetchAll('SELECT ' . self::PLANNED_SELECT . ' WHERE p.movement_id IS NULL AND p.due_on <= :t ORDER BY p.due_on, p.id', ['t' => $to]);
+        return $this->db->fetchAll('SELECT ' . self::PLANNED_SELECT . ' WHERE p.movement_id IS NULL AND p.due_on <= :t AND ' . $this->scope->siteSql('p.site_id') . ' ORDER BY p.due_on, p.id', ['t' => $to]);
     }
 
     /** @param string $status open | settled @return list<array> */
     public function planned(string $status, ?string $direction = null): array
     {
         $where = $status === 'settled' ? 'p.movement_id IS NOT NULL AND p.settled_on >= CURDATE() - INTERVAL 90 DAY' : 'p.movement_id IS NULL';
+        $where .= ' AND ' . $this->scope->siteSql('p.site_id');
         $params = [];
         if ($direction !== null) {
             $where .= ' AND p.direction = :dir';
@@ -525,14 +573,14 @@ final class TreasuryRepository extends Repository
 
     public function findPlanned(int $id): ?array
     {
-        return $this->db->fetchOne('SELECT ' . self::PLANNED_SELECT . ' WHERE p.id = :id', ['id' => $id]);
+        return $this->db->fetchOne('SELECT ' . self::PLANNED_SELECT . ' WHERE p.id = :id AND ' . $this->scope->allowedSiteSql('p.site_id'), ['id' => $id]);
     }
 
     public function insertPlanned(array $p): int
     {
         return $this->db->insert(
-            'INSERT INTO treasury_planned (direction, category, label, counterpart, amount, due_on, account_id, recurrence, created_by)
-             VALUES (:direction, :category, :label, :counterpart, :amount, :due_on, :account_id, :recurrence, :created_by)',
+            'INSERT INTO treasury_planned (site_id, direction, category, label, counterpart, amount, due_on, account_id, recurrence, created_by)
+             VALUES (:site_id, :direction, :category, :label, :counterpart, :amount, :due_on, :account_id, :recurrence, :created_by)',
             $p
         );
     }
@@ -602,17 +650,125 @@ final class TreasuryRepository extends Repository
         $opening = round(array_sum(array_column($accounts, 'opening')), 2);
         $overdue = (float) $this->db->fetchValue(
             "SELECT COALESCE(SUM(r.total - r.paid_amount), 0) FROM reservations r JOIN invoices i ON i.reservation_id = r.id
-              WHERE r.status <> 'cancelled' AND r.total > r.paid_amount AND i.due_on < CURDATE()"
+              WHERE r.status <> 'cancelled' AND r.total > r.paid_amount AND i.due_on < CURDATE() AND " . $this->scope->sql('r.warehouse_id')
         );
 
         return ['days' => $dayList, 'accounts' => array_values($accounts), 'unassigned' => $unassigned, 'totals' => $totals,
             'opening' => $opening, 'closing' => round($opening + array_sum($totals), 2), 'overdue_receipts' => round($overdue, 2)];
     }
 
-    /** @return array{0: list<string>, 1: array<string, mixed>} */
-    private static function conditions(array $filters): array
+    // ------------------------------------------------------------------ Soldes entre sites
+
+    /**
+     * Ce que chaque site doit aux autres, sur une période (bornes facultatives) :
+     *  - encaissement pour un autre site : un compte du site B reçoit le paiement d'une facture du site A → B doit à A ;
+     *  - virement entre sites : A envoie de l'argent à B → B doit à A (un virement de B vers A règle donc la dette) ;
+     *  - marchandise reçue d'un autre site (au coût) : donnée à titre d'information, hors solde.
+     * Seules les paires qui touchent un site affiché sont rendues.
+     *
+     * @return array{pairs: list<array>, operations: list<array>}
+     */
+    public function siteBalances(?string $from, ?string $to): array
     {
-        $where = [];
+        $sites = array_column($this->db->fetchAll('SELECT id, name FROM sites'), 'name', 'id');
+        $shown = $this->scope->siteIds();
+        $period = static function (string $col) use ($from, $to, &$params): string {
+            $sql = '';
+            if ($from !== null) {
+                $sql .= " AND $col >= :from";
+                $params['from'] = $from;
+            }
+            if ($to !== null) {
+                $sql .= " AND $col <= :to";
+                $params['to'] = $to;
+            }
+
+            return $sql;
+        };
+        $ops = [];
+        // debtor : site qui doit ; creditor : site à qui il doit.
+        $params = [];
+        foreach ($this->db->fetchAll("SELECT m.id, m.reference, m.moved_on, m.amount, a.site_id AS debtor, w.site_id AS creditor, i.id AS invoice_id, i.reference AS invoice, a.name AS account
+               FROM treasury_movements m JOIN treasury_accounts a ON a.id = m.account_id JOIN reservations r ON r.id = m.reservation_id
+               JOIN warehouses w ON w.id = r.warehouse_id LEFT JOIN invoices i ON i.reservation_id = r.id
+              WHERE m.category = 'customer_payment' AND a.site_id <> w.site_id" . $period('m.moved_on') . ' ORDER BY m.moved_on, m.id', $params) as $r) {
+            $ops[] = ['kind' => 'collect', 'day' => $r['moved_on'], 'reference' => $r['invoice'] ?? $r['reference'], 'detail' => $r['account'],
+                'link' => $r['invoice_id'] ? '/invoices/' . $r['invoice_id'] : '/treasury/movements/' . $r['id'],
+                'debtor' => (int) $r['debtor'], 'creditor' => (int) $r['creditor'], 'amount' => round((float) $r['amount'], 2)];
+        }
+        $params = [];
+        foreach ($this->db->fetchAll("SELECT m.id, m.reference, m.moved_on, -m.amount AS amount, a.site_id AS sender, la.site_id AS receiver, a.name AS from_account, la.name AS to_account
+               FROM treasury_movements m JOIN treasury_accounts a ON a.id = m.account_id
+               JOIN treasury_movements l ON l.id = m.linked_id JOIN treasury_accounts la ON la.id = l.account_id
+              WHERE m.type = 'transfer_out' AND a.site_id <> la.site_id" . $period('m.moved_on') . ' ORDER BY m.moved_on, m.id', $params) as $r) {
+            $ops[] = ['kind' => 'transfer', 'day' => $r['moved_on'], 'reference' => $r['reference'], 'detail' => $r['from_account'] . ' → ' . $r['to_account'],
+                'link' => '/treasury/movements/' . $r['id'], 'debtor' => (int) $r['receiver'], 'creditor' => (int) $r['sender'], 'amount' => round((float) $r['amount'], 2)];
+        }
+        $params = [];
+        foreach ($this->db->fetchAll("SELECT t.id, t.reference, t.received_on, wf.site_id AS sender, wt.site_id AS receiver,
+                    SUM(l.received_quantity * l.unit_cost) AS amount
+               FROM site_transfers t JOIN site_transfer_lines l ON l.transfer_id = t.id
+               JOIN warehouses wf ON wf.id = t.from_warehouse_id JOIN warehouses wt ON wt.id = t.to_warehouse_id
+              WHERE t.status = 'received'" . $period('t.received_on') . ' GROUP BY t.id ORDER BY t.received_on, t.id', $params) as $r) {
+            $ops[] = ['kind' => 'goods', 'day' => $r['received_on'], 'reference' => $r['reference'], 'detail' => '',
+                'link' => '/transfers/' . $r['id'], 'debtor' => (int) $r['receiver'], 'creditor' => (int) $r['sender'], 'amount' => round((float) $r['amount'], 2)];
+        }
+        if ($shown !== null) {
+            $ops = array_values(array_filter($ops, static fn (array $o): bool => in_array($o['debtor'], $shown, true) || in_array($o['creditor'], $shown, true)));
+        }
+
+        // Paires : site a (plus petit identifiant) et site b ; montants signés « b doit à a ».
+        $pairs = [];
+        foreach ($ops as &$o) {
+            $a = min($o['debtor'], $o['creditor']);
+            $b = max($o['debtor'], $o['creditor']);
+            $key = "$a-$b";
+            $pairs[$key] ??= ['key' => $key, 'a' => $a, 'b' => $b, 'a_name' => $sites[$a] ?? '?', 'b_name' => $sites[$b] ?? '?',
+                'collect_b' => 0.0, 'collect_a' => 0.0, 'sent_a' => 0.0, 'sent_b' => 0.0, 'goods_a' => 0.0, 'goods_b' => 0.0, 'count' => 0];
+            $p = &$pairs[$key];
+            $bOwes = $o['debtor'] === $b;
+            match ($o['kind']) {
+                // collect_b : encaissé par b pour a ; sent_a : envoyé par a à b ; goods_a : marchandise de a reçue par b.
+                'collect' => $bOwes ? $p['collect_b'] += $o['amount'] : $p['collect_a'] += $o['amount'],
+                'transfer' => $bOwes ? $p['sent_a'] += $o['amount'] : $p['sent_b'] += $o['amount'],
+                'goods' => $bOwes ? $p['goods_a'] += $o['amount'] : $p['goods_b'] += $o['amount'],
+            };
+            $p['count']++;
+            unset($p);
+            $o['debtor_name'] = $sites[$o['debtor']] ?? '?';
+            $o['creditor_name'] = $sites[$o['creditor']] ?? '?';
+            $o['pair'] = $key;
+        }
+        unset($o);
+        foreach ($pairs as &$p) {
+            foreach (['collect_a', 'collect_b', 'sent_a', 'sent_b', 'goods_a', 'goods_b'] as $k) {
+                $p[$k] = round($p[$k], 2);
+            }
+            // Solde : positif = b doit à a.
+            $p['net'] = round($p['collect_b'] + $p['sent_a'] - $p['collect_a'] - $p['sent_b'], 2);
+            $p['debtor'] = $p['net'] >= 0 ? $p['b'] : $p['a'];
+            $p['creditor'] = $p['net'] >= 0 ? $p['a'] : $p['b'];
+            $p['amount'] = abs($p['net']);
+            $p['goods'] = round($p['goods_a'] - $p['goods_b'], 2);
+        }
+        unset($p);
+        usort($pairs, static fn (array $x, array $y): int => $y['amount'] <=> $x['amount'] ?: strcmp($x['key'], $y['key']));
+
+        return ['pairs' => $pairs, 'operations' => array_reverse($ops)];
+    }
+
+    /** Compte actif d'un site pour recevoir un règlement : caisse d'abord. */
+    public function siteAccount(int $siteId): ?int
+    {
+        $v = $this->db->fetchValue("SELECT id FROM treasury_accounts WHERE site_id = :s AND is_active = 1 ORDER BY FIELD(kind, 'cash', 'mobile', 'bank'), id LIMIT 1", ['s' => $siteId]);
+
+        return $v !== null && $v !== false ? (int) $v : null;
+    }
+
+    /** @return array{0: list<string>, 1: array<string, mixed>} */
+    private function conditions(array $filters): array
+    {
+        $where = [$this->own('a')];
         $params = [];
         foreach (['account_id' => 'm.account_id', 'type' => 'm.type', 'category' => 'm.category'] as $key => $column) {
             if (!empty($filters[$key])) {

@@ -39,6 +39,13 @@ $today = date('Y-m-d');
 <section class="card">
     <form class="filters" data-filters-for="invoices">
         <div class="field">
+            <label for="filter-collect"><?= e(t('invoices.collect')) ?></label>
+            <select id="filter-collect" name="collect" class="input" data-filter>
+                <option value=""><?= e(t('common.all')) ?></option>
+                <?php foreach (['here' => t('invoices.collect_here'), 'away' => t('invoices.collect_away')] as $c => $label): ?><option value="<?= e($c) ?>"<?= $sel($filters['collect'], $c) ?>><?= e($label) ?></option><?php endforeach; ?>
+            </select>
+        </div>
+        <div class="field">
             <label for="filter-payment"><?= e(t('fields.payment')) ?></label>
             <select id="filter-payment" name="payment" class="input" data-filter>
                 <option value=""><?= e(t('common.all')) ?></option>

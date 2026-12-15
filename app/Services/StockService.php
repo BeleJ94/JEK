@@ -16,6 +16,7 @@ use App\Repositories\StockRepository;
 use App\Repositories\SupplierRepository;
 use App\Repositories\VoucherRepository;
 use App\Security\Auth;
+use App\Security\SiteScope;
 
 /**
  * Mouvements de stock : entrée, sortie, transfert entre dépôts, ajustement d'inventaire, déclassement et remise en état.
@@ -36,6 +37,9 @@ final class StockService
 {
     private const NUMBERING_LOCK = 'jek_movement_reference';
 
+    /** Vrai pendant recordPurchase : le coût de la commande s'applique même si l'utilisateur ne voit pas les coûts. */
+    private bool $purchaseCost = false;
+
     public function __construct(
         private readonly Database $db,
         private readonly StockRepository $stock,
@@ -46,6 +50,8 @@ final class StockService
         private readonly Auth $auth,
         private readonly StockSettings $settings,
         private readonly VoucherRepository $vouchers,
+        private readonly SiteScope $sites,
+        private readonly \App\Core\Numbering $numbering,
     ) {
     }
 
@@ -110,6 +116,25 @@ final class StockService
     }
 
     /**
+     * Réception d'une commande fournisseur : entrées « Achat » au coût de la commande, réunies sur un bon d'entrée.
+     * $common : warehouse_id, supplier_id, moved_on, document, notes ; $lines : [idArticle => [quantity, unit_cost]].
+     * Appel réservé à PurchaseService, dans sa transaction.
+     *
+     * @return int identifiant du bon d'entrée
+     */
+    public function recordPurchase(array $common, array $lines): int
+    {
+        $this->purchaseCost = true;
+        try {
+            $ids = $this->recordBatch(['type' => Movement::IN, 'state' => Movement::GOOD, 'reason' => 'purchase'] + $common, $lines);
+        } finally {
+            $this->purchaseCost = false;
+        }
+
+        return (int) ($this->stock->find($ids[0])['voucher_id'] ?? 0);
+    }
+
+    /**
      * Enregistre le mouvement d'un seul article, justifié par son bon de stock. Mêmes champs que apply().
      *
      * @return int identifiant du mouvement
@@ -143,6 +168,15 @@ final class StockService
     }
 
     /**
+     * Mouvement d'un transfert entre sites (sortie à l'expédition, entrée à la réception ou au retour) : motif « transit »,
+     * rattaché au bon TS, sans bon de stock. Appel réservé à TransferService, dans sa transaction.
+     */
+    public function recordTransit(array $input, int $transferId): int
+    {
+        return $this->apply(['reason' => Movement::TRANSIT] + $input, 0.0, $transferId);
+    }
+
+    /**
      * Crée le bon de stock des mouvements qui viennent d'être enregistrés (mêmes type, dépôt, motif, date) et les y
      * rattache. À appeler dans la transaction, sous le verrou de numérotation.
      *
@@ -152,7 +186,7 @@ final class StockService
     {
         $m = $this->stock->find($ids[0]) ?? throw new HttpException(500, 'errors.server');
         $id = $this->vouchers->insert([
-            'reference' => $this->vouchers->nextReference((string) $m['type'], (string) $m['moved_on']),
+            'reference' => $this->numbering->forWarehouse('stock_vouchers', VoucherRepository::PREFIXES[(string) $m['type']] ?? 'BE', (string) $m['moved_on'], (int) $m['warehouse_id']),
             'type' => $m['type'], 'state' => $m['state'], 'reason' => $m['reason'], 'warehouse_id' => $m['warehouse_id'],
             'to_warehouse_id' => $m['to_warehouse_id'], 'supplier_id' => $m['supplier_id'], 'document' => $m['document'],
             'moved_on' => $m['moved_on'], 'notes' => $m['notes'], 'created_by' => $this->auth->user()?->id,
@@ -168,9 +202,10 @@ final class StockService
      *
      * @param float $release quantité réservée que ce mouvement livre : elle est libérée du dépôt avant le contrôle du
      *                       disponible (appel réservé à ReservationService)
+     * @param ?int  $transferId  bon de transfert entre sites (motif « transit », appel de recordTransit seulement)
      * @return int identifiant du mouvement
      */
-    private function apply(array $input, float $release): int
+    private function apply(array $input, float $release, ?int $transferId = null): int
     {
         $type = (string) ($input['type'] ?? '');
         if (!in_array($type, Movement::TYPES, true)) {
@@ -203,9 +238,14 @@ final class StockService
         if ($data['reason'] === Movement::SALE && $release <= 0) {
             throw ValidationException::withMessage('reason', t('stock.error_sale_manual'));
         }
-        $data['reason'] ??= array_values(array_diff(Movement::reasonsFor($type, $state), [Movement::SALE]))[0];
+        // Transit : seulement par un transfert entre sites (expédition, réception), jamais à la main.
+        if ($data['reason'] === Movement::TRANSIT && $transferId === null) {
+            throw ValidationException::withMessage('reason', t('stock.error_transit_manual'));
+        }
+        $data['reason'] ??= array_values(array_diff(Movement::reasonsFor($type, $state), [Movement::SALE, Movement::TRANSIT]))[0];
+        // Le dépôt touché (l'origine d'un transfert) appartient à un site de l'utilisateur ; la destination peut être ailleurs.
         $warehouse = $this->reference->warehouse($data['warehouse_id']);
-        if ($warehouse === null || (int) $warehouse['is_active'] !== 1) {
+        if ($warehouse === null || (int) $warehouse['is_active'] !== 1 || !$this->sites->allowsWarehouse((int) $warehouse['id'])) {
             throw Validator::fail('warehouse_id', 'in');
         }
         $destination = null;
@@ -217,19 +257,24 @@ final class StockService
             if ((int) $destination['id'] === (int) $warehouse['id']) {
                 throw ValidationException::withMessage('to_warehouse_id', t('stock.error_same_warehouse'));
             }
+            // Vers un autre site, la marchandise voyage : expédition puis réception (TransferService), pas de transfert immédiat.
+            if ((int) $destination['site_id'] !== (int) $warehouse['site_id']) {
+                throw ValidationException::withMessage('to_warehouse_id', t('stock.error_other_site'));
+            }
         }
         $supplier = null;
         if ($type === Movement::IN && $data['supplier_id'] !== null) {
             $supplier = $this->suppliers->find($data['supplier_id']) ?? throw Validator::fail('supplier_id', 'in');
         }
         // Seuls ceux qui voient les coûts peuvent en saisir un ; sinon l'entrée est valorisée au coût actuel de l'article.
-        $unitCost = $type === Movement::IN && ($user === null || $user->can('costs.view')) ? $data['unit_cost'] : null;
+        // Coût saisi par qui voit les coûts ; coût d'une commande fournisseur quel que soit l'utilisateur (le magasinier réceptionne).
+        $unitCost = $type === Movement::IN && ($user === null || $user->can('costs.view') || $this->purchaseCost) ? $data['unit_cost'] : null;
 
         if (!$this->stock->lock(self::NUMBERING_LOCK)) {
             throw new HttpException(503, 'errors.busy');
         }
         try {
-            return $this->db->transaction(function () use ($type, $state, $data, $warehouse, $destination, $supplier, $unitCost, $user, $release): int {
+            return $this->db->transaction(function () use ($type, $state, $data, $warehouse, $destination, $supplier, $unitCost, $user, $release, $transferId): int {
                 $product = $this->products->lock($data['product_id']);
                 if ($product === null || (int) $product['is_active'] !== 1) {
                     throw Validator::fail('product_id', 'in');
@@ -298,13 +343,13 @@ final class StockService
                     $this->stock->setLevel($productId, (int) $destination['id'], $state, $levels[(int) $destination['id']][$state] + $quantity);
                 }
                 $movement = [
-                    'reference' => $this->stock->nextReference($data['moved_on']),
+                    'reference' => $this->numbering->forWarehouse('stock_movements', 'MV', $data['moved_on'], $warehouseId, 'Ym'),
                     'type' => $type, 'state' => $state, 'reason' => $data['reason'], 'product_id' => $productId, 'warehouse_id' => $warehouseId,
                     'to_warehouse_id' => $destination !== null ? (int) $destination['id'] : null,
                     'quantity' => $quantity, 'unit_cost' => round($cost, 4), 'balance_after' => $after,
                     'supplier_id' => $supplier !== null ? (int) $supplier['id'] : null,
                     'document' => $data['document'], 'moved_on' => $data['moved_on'], 'notes' => $data['notes'],
-                    'created_by' => $user?->id,
+                    'created_by' => $user?->id, 'transfer_id' => $transferId,
                 ];
                 $id = $this->stock->insert($movement);
 

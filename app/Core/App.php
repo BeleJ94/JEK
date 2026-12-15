@@ -104,6 +104,7 @@ final class App
         FormState::load((array) $session->pullFlash('errors', []), (array) $session->pullFlash('old', []));
         $view = $this->container->get(View::class);
         $view->share('currentUser', $user);
+        $view->share('siteScope', $user !== null ? $this->container->get(\App\Security\SiteScope::class) : null);
         $view->share('currentPath', $request->path);
         $view->share('flashSuccess', $session->pullFlash('success'));
         $view->share('flashError', $session->pullFlash('error'));

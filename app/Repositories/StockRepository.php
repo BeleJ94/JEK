@@ -5,10 +5,20 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\DataTableRequest;
+use App\Core\Database;
+use App\Security\SiteScope;
 
-/** Niveaux de stock et mouvements. Les écritures se font dans la transaction ouverte par StockService. */
+/**
+ * Niveaux de stock et mouvements. Les écritures se font dans la transaction ouverte par StockService.
+ * Les lectures se limitent aux mouvements d'un dépôt affiché (origine ou destination) : App\Security\SiteScope.
+ */
 final class StockRepository extends Repository
 {
+    public function __construct(Database $db, private readonly SiteScope $scope)
+    {
+        parent::__construct($db);
+    }
+
     public const SORTABLE = [
         'moved_on' => 'm.moved_on',
         'reference' => 'm.reference',
@@ -61,7 +71,7 @@ final class StockRepository extends Repository
             $params['f_to'] = $filters['to'];
         }
 
-        return $this->paginate($dt, self::SELECT, self::FROM, [], [], $where, $params, ['m.reference', 'v.reference', 'p.sku', 'p.name', 'm.document', 'm.notes', 's.name']);
+        return $this->paginate($dt, self::SELECT, self::FROM, [$this->scope->sql('m.warehouse_id', 'm.to_warehouse_id')], [], $where, $params, ['m.reference', 'v.reference', 'p.sku', 'p.name', 'm.document', 'm.notes', 's.name']);
     }
 
     public function find(int $id): ?array
@@ -73,14 +83,14 @@ final class StockRepository extends Repository
     public function forProduct(int $productId, int $limit = 20): array
     {
         return $this->db->fetchAll(
-            'SELECT ' . self::SELECT . ' FROM ' . self::FROM . ' WHERE m.product_id = :id ORDER BY m.moved_on DESC, m.id DESC LIMIT ' . max(1, min(200, $limit)),
+            'SELECT ' . self::SELECT . ' FROM ' . self::FROM . ' WHERE m.product_id = :id AND ' . $this->scope->sql('m.warehouse_id', 'm.to_warehouse_id') . ' ORDER BY m.moved_on DESC, m.id DESC LIMIT ' . max(1, min(200, $limit)),
             ['id' => $productId]
         );
     }
 
     public function recent(int $limit = 8): array
     {
-        return $this->db->fetchAll('SELECT ' . self::SELECT . ' FROM ' . self::FROM . ' ORDER BY m.moved_on DESC, m.id DESC LIMIT ' . max(1, min(50, $limit)));
+        return $this->db->fetchAll('SELECT ' . self::SELECT . ' FROM ' . self::FROM . ' WHERE ' . $this->scope->sql('m.warehouse_id', 'm.to_warehouse_id') . ' ORDER BY m.moved_on DESC, m.id DESC LIMIT ' . max(1, min(50, $limit)));
     }
 
     /** Nombre de mouvements par jour et par type depuis une date (graphique de l'accueil). */
@@ -88,7 +98,7 @@ final class StockRepository extends Repository
     {
         return $this->db->fetchAll(
             "SELECT m.moved_on AS day, IF(m.type IN ('in', 'out'), m.type, 'other') AS kind, COUNT(*) AS n
-               FROM stock_movements m WHERE m.moved_on >= :since GROUP BY m.moved_on, kind",
+               FROM stock_movements m WHERE m.moved_on >= :since AND " . $this->scope->sql('m.warehouse_id', 'm.to_warehouse_id') . " GROUP BY m.moved_on, kind",
             ['since' => $since]
         );
     }
@@ -98,7 +108,7 @@ final class StockRepository extends Repository
     {
         $row = $this->db->fetchOne(
             "SELECT COUNT(*) AS total, COALESCE(SUM(type = 'in'), 0) AS `in`, COALESCE(SUM(type = 'out'), 0) AS `out`
-               FROM stock_movements WHERE moved_on = :d",
+               FROM stock_movements WHERE moved_on = :d AND " . $this->scope->sql('warehouse_id', 'to_warehouse_id'),
             ['d' => $day]
         ) ?? [];
 
@@ -140,23 +150,15 @@ final class StockRepository extends Repository
         return (float) $this->db->fetchValue('SELECT COALESCE(SUM(quantity + bad_quantity), 0) FROM stock_levels WHERE product_id = :p', ['p' => $productId]);
     }
 
-    /** Prochaine référence du mois : MV-AAAAMM-0001. À appeler sous le verrou de numérotation (StockService). */
-    public function nextReference(string $day): string
-    {
-        $prefix = 'MV-' . date('Ym', (int) strtotime($day)) . '-';
-        $last = (int) $this->db->fetchValue('SELECT COALESCE(MAX(CAST(SUBSTRING(reference, 11) AS UNSIGNED)), 0) FROM stock_movements WHERE reference LIKE :p', ['p' => $prefix . '%']);
-
-        return $prefix . sprintf('%04d', $last + 1);
-    }
 
     public function insert(array $m): int
     {
         return $this->db->insert(
             'INSERT INTO stock_movements (reference, type, state, reason, product_id, warehouse_id, to_warehouse_id, quantity, unit_cost, balance_after,
-                                          supplier_id, document, moved_on, notes, created_by)
+                                          supplier_id, document, moved_on, notes, created_by, transfer_id)
              VALUES (:reference, :type, :state, :reason, :product_id, :warehouse_id, :to_warehouse_id, :quantity, :unit_cost, :balance_after,
-                     :supplier_id, :document, :moved_on, :notes, :created_by)',
-            $m
+                     :supplier_id, :document, :moved_on, :notes, :created_by, :transfer_id)',
+            $m + ['transfer_id' => null]
         );
     }
 

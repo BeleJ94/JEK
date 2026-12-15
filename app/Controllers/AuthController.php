@@ -8,6 +8,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Domain\Role;
 use App\Repositories\IdentityRepository;
+use App\Security\SiteScope;
 use App\Services\ActivityLogger;
 
 final class AuthController extends Controller
@@ -16,6 +17,7 @@ final class AuthController extends Controller
         ControllerContext $ctx,
         private readonly ActivityLogger $logger,
         private readonly IdentityRepository $identities,
+        private readonly SiteScope $sites,
     ) {
         parent::__construct($ctx);
     }
@@ -67,6 +69,16 @@ final class AuthController extends Controller
         $this->ctx->auth->logout();
 
         return $this->redirect('/login');
+    }
+
+    /** Sélecteur de site du haut de page : un site autorisé, ou « tous les sites » (site_id vide). */
+    public function switchSite(Request $request): Response
+    {
+        $this->sites->select($request->int('site_id'));
+        $back = $request->string('back');
+
+        return Response::redirect($back !== null && str_starts_with($back, '/') && !str_starts_with($back, '//')
+            ? url($back) : url('/'));
     }
 
     public function switchLocale(Request $request): Response

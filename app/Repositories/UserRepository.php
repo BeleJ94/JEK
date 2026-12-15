@@ -38,7 +38,8 @@ final class UserRepository extends Repository
         return $this->paginate(
             $dt,
             "u.id, u.username, u.email, u.first_name, u.last_name, CONCAT(u.first_name, ' ', u.last_name) AS name, u.role,
-             u.is_active, u.last_login_at, (u.locked_until IS NOT NULL AND u.locked_until > NOW()) AS is_locked",
+             u.is_active, u.last_login_at, (u.locked_until IS NOT NULL AND u.locked_until > NOW()) AS is_locked,
+             (SELECT GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ') FROM user_sites us JOIN sites s ON s.id = us.site_id WHERE us.user_id = u.id) AS sites",
             'users u',
             [],
             [],
@@ -51,7 +52,7 @@ final class UserRepository extends Repository
     public function find(int $id): ?array
     {
         return $this->db->fetchOne(
-            'SELECT u.id, u.username, u.email, u.first_name, u.last_name, u.role, u.locale, u.is_active, u.last_login_at
+            'SELECT u.id, u.username, u.email, u.first_name, u.last_name, u.role, u.locale, u.is_active, u.last_login_at, u.locked_until, u.created_at
                FROM users u WHERE u.id = :id',
             ['id' => $id]
         );
@@ -114,6 +115,43 @@ final class UserRepository extends Repository
               WHERE id = :id',
             self::params($data) + ['id' => $id]
         );
+    }
+
+    /** @return list<int> sites affectés à l'utilisateur (aucun = tous les sites) */
+    public function siteIds(int $userId): array
+    {
+        return array_map('intval', array_column($this->db->fetchAll('SELECT site_id FROM user_sites WHERE user_id = :u ORDER BY site_id', ['u' => $userId]), 'site_id'));
+    }
+
+    /** @return list<int> caisses tenues par l'utilisateur (aucune = tous les comptes de ses sites) */
+    public function accountIds(int $userId): array
+    {
+        return array_map('intval', array_column($this->db->fetchAll('SELECT account_id FROM user_accounts WHERE user_id = :u ORDER BY account_id', ['u' => $userId]), 'account_id'));
+    }
+
+    /** @param list<int> $accountIds */
+    public function setAccounts(int $userId, array $accountIds): void
+    {
+        $this->db->execute('DELETE FROM user_accounts WHERE user_id = :u', ['u' => $userId]);
+        foreach ($accountIds as $accountId) {
+            $this->db->execute('INSERT INTO user_accounts (user_id, account_id) VALUES (:u, :a)', ['u' => $userId, 'a' => $accountId]);
+        }
+    }
+
+    /** @return list<array{id: int, name: string, site_id: int, site_name: string, is_active: int}> comptes proposés sur la fiche utilisateur */
+    public function treasuryAccounts(): array
+    {
+        return $this->db->fetchAll('SELECT a.id, a.name, a.code, a.site_id, a.is_active, s.name AS site_name FROM treasury_accounts a JOIN sites s ON s.id = a.site_id
+            ORDER BY s.name, FIELD(a.kind, \'cash\', \'mobile\', \'bank\'), a.name');
+    }
+
+    /** @param list<int> $siteIds */
+    public function setSites(int $userId, array $siteIds): void
+    {
+        $this->db->execute('DELETE FROM user_sites WHERE user_id = :u', ['u' => $userId]);
+        foreach ($siteIds as $siteId) {
+            $this->db->execute('INSERT INTO user_sites (user_id, site_id) VALUES (:u, :s)', ['u' => $userId, 's' => $siteId]);
+        }
     }
 
     public function updatePassword(int $id, string $hash): void

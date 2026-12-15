@@ -67,6 +67,7 @@
           { data: 'username', title: t('fields.username'), text: function (r) { return r.username || '—'; } },
           { data: 'email', title: t('fields.email'), text: function (r) { return r.email || '—'; } },
           { data: 'role', title: t('fields.role'), text: function (r) { return t('role.' + r.role); } },
+          { data: 'sites', title: t('fields.sites'), orderable: false, text: function (r) { return r.role === 'admin' || r.role === 'audit' || !r.sites ? t('js.sites_all') : r.sites; } },
           { data: 'is_active', title: t('fields.state'), html: function (r) {
             var state = userState(r);
             return Core.badge({ active: 'success', inactive: 'muted', locked: 'danger' }[state], t('user_state.' + state));
@@ -181,13 +182,15 @@
             return '<strong>' + esc(Core.formatDate(r.moved_on, locale)) + '</strong>';
           }, text: function (r) { return Core.formatDate(r.moved_on, locale); } },
           { data: 'reference', title: t('fields.reference'), className: 'nowrap', html: function (r) { return '<strong>' + esc(r.reference) + '</strong>'; }, text: function (r) { return r.reference; } },
-          { data: 'account_name', title: t('js.treasury_account'), className: 'nowrap', text: function (r) { return r.account_name; } },
+          { data: 'account_name', title: t('js.treasury_account'), className: 'nowrap', html: function (r) {
+            return esc(r.account_name) + (r.account_site ? '<span class="cell-id__sub">' + esc(r.account_site) + '</span>' : '');
+          }, text: function (r) { return r.account_name; } },
           { data: 'type', title: t('fields.type'), className: 'nowrap', html: function (r) {
             return Core.badge({ 'in': 'success', out: 'warning', transfer_in: 'info', transfer_out: 'info', adjust: 'neutral' }[r.type], t('treasury_type.' + r.type))
               + '<span class="cell-id__sub">' + esc(t('treasury_category.' + r.category)) + '</span>';
           }, text: function (r) { return t('treasury_type.' + r.type) + ' · ' + t('treasury_category.' + r.category); } },
           { data: 'category', title: t('js.treasury_label'), html: function (r) {
-            var who = r.counterpart || r.supplier_name || r.linked_account || '';
+            var who = r.counterpart || r.supplier_name || (r.linked_account ? r.linked_account + (Number(r.cross_site) ? ' · ' + r.linked_site : '') : '');
             return esc(r.label || '—') + (who ? '<span class="cell-id__sub">' + esc(who) + '</span>' : '');
           }, text: function (r) { return [r.label, r.counterpart || r.supplier_name || r.linked_account].filter(Boolean).join(' · '); } },
           { data: 'amount', title: t('js.treasury_amount'), className: 'dt-right nowrap', html: function (r) {
@@ -209,7 +212,7 @@
         columns: [
           { data: 'name', title: t('js.treasury_account'), html: function (r) {
             var icon = { cash: 'banknote', mobile: 'smartphone', bank: 'landmark' }[r.kind] || 'wallet';
-            return '<span class="dir-name"><span class="td-account__icon td-account__icon--' + esc(r.kind) + '"><i data-lucide="' + icon + '"></i></span><span><strong>' + esc(r.name) + '</strong><span class="cell-id__sub">' + esc(r.code) + '</span></span></span>';
+            return '<span class="dir-name"><span class="td-account__icon td-account__icon--' + esc(r.kind) + '"><i data-lucide="' + icon + '"></i></span><span><strong>' + esc(r.name) + '</strong><span class="cell-id__sub">' + esc(r.code + (r.site_name ? ' · ' + r.site_name : '')) + '</span></span></span>';
           }, text: function (r) { return r.name + ' (' + r.code + ')'; } },
           { data: 'kind', title: t('js.treasury_kind'), className: 'nowrap', text: function (r) { return t('treasury_kind.' + r.kind); } },
           { data: 'number', title: t('js.treasury_number'), text: function (r) { return r.number || '—'; } },
@@ -284,6 +287,63 @@
         ]
       },
 
+      purchases: {
+        previewIcon: 'clipboard-list',
+        previewSub: function (r) { return r.supplier_name + ' · ' + Core.formatDate(r.ordered_on, locale); },
+        order: [[1, 'desc']],
+        columns: [
+          { data: 'reference', title: t('fields.reference'), className: 'nowrap', html: function (r) { return '<strong>' + esc(r.reference) + '</strong>' + (r.supplier_ref ? '<span class="cell-id__sub">' + esc(r.supplier_ref) + '</span>' : ''); }, text: function (r) { return r.reference; } },
+          { data: 'ordered_on', title: t('js.purchase_ordered_on'), className: 'nowrap', text: function (r) { return Core.formatDate(r.ordered_on, locale); } },
+          { data: 'supplier_name', title: t('js.purchase_supplier'), html: function (r) {
+            return '<strong>' + esc(r.supplier_name) + '</strong><span class="cell-id__sub">' + esc(r.site_name + ' · ' + r.warehouse_name) + '</span>';
+          }, text: function (r) { return r.supplier_name; } },
+          { data: 'items', title: t('js.delivery_items'), orderable: false, html: function (r) {
+            return '<span class="cell-clip" title="' + esc(r.articles || '') + '"><strong>' + esc(r.items) + '</strong> · ' + esc(r.articles || '') + '</span>';
+          }, text: function (r) { return r.articles || ''; } },
+          { data: 'expected_on', title: t('js.purchase_expected_on'), className: 'nowrap', html: function (r) {
+            if (!r.expected_on) return '<span class="muted">—</span>';
+            var d = esc(Core.formatDate(r.expected_on, locale));
+            return Number(r.late) ? '<strong class="qty qty--out">' + d + '</strong>' : d;
+          }, text: function (r) { return r.expected_on ? Core.formatDate(r.expected_on, locale) : ''; } },
+          { data: 'status', title: t('fields.status'), html: function (r) {
+            return Core.badge({ open: 'info', partial: 'warning', received: 'success', closed: 'muted', cancelled: 'muted' }[r.status], t('purchase_state.' + r.status));
+          }, text: function (r) { return t('purchase_state.' + r.status); } },
+          { data: 'total', title: t('js.purchase_total'), perm: 'amounts', className: 'dt-right nowrap', text: function (r) { return Core.formatMoney(r.total, locale); } },
+          { data: 'due', title: t('js.purchase_due'), perm: 'amounts', className: 'dt-right nowrap', html: function (r) {
+            var v = Number(r.due);
+            return v > 0 ? '<strong>' + esc(Core.formatMoney(v, locale)) + '</strong>' : '<span class="muted">' + esc(Core.formatMoney(v, locale)) + '</span>';
+          }, text: function (r) { return Core.formatMoney(r.due, locale); } }
+        ]
+      },
+
+      transfers: {
+        order: [[1, 'desc']],
+        columns: [
+          { data: 'reference', title: t('fields.reference'), className: 'nowrap', html: function (r) { return '<strong>' + esc(r.reference) + '</strong>'; }, text: function (r) { return r.reference; } },
+          { data: 'shipped_on', title: t('js.transfer_shipped_on'), className: 'nowrap', text: function (r) { return Core.formatDate(r.shipped_on, locale); } },
+          { data: 'from_name', title: t('js.transfer_from'), html: function (r) {
+            return '<strong>' + esc(r.from_site) + '</strong><span class="cell-id__sub">' + esc(r.from_name) + '</span>';
+          }, text: function (r) { return r.from_site + ' · ' + r.from_name; } },
+          { data: 'to_name', title: t('js.transfer_to'), html: function (r) {
+            return '<strong>' + esc(r.to_site) + '</strong><span class="cell-id__sub">' + esc(r.to_name) + '</span>';
+          }, text: function (r) { return r.to_site + ' · ' + r.to_name; } },
+          { data: 'items', title: t('js.delivery_items'), html: function (r) {
+            return '<span class="cell-clip" title="' + esc(r.articles || '') + '"><strong>' + esc(r.items) + '</strong> · ' + esc(r.articles || '') + '</span>';
+          }, text: function (r) { return r.articles || ''; } },
+          { data: 'quantity', title: t('js.transfer_sent_received'), className: 'dt-right nowrap', orderable: false, html: function (r) {
+            var sent = Core.formatNumber(r.quantity, locale);
+            if (r.received_quantity === null || r.received_quantity === undefined) return sent;
+            var gap = Number(r.received_quantity) < Number(r.quantity);
+            return sent + ' <span class="muted">/</span> <strong class="' + (gap ? 'qty qty--out' : '') + '">' + Core.formatNumber(r.received_quantity, locale) + '</strong>';
+          }, text: function (r) { return Core.formatNumber(r.quantity, locale) + (r.received_quantity != null ? ' / ' + Core.formatNumber(r.received_quantity, locale) : ''); } },
+          { data: 'status', title: t('fields.status'), html: function (r) {
+            var gap = r.status === 'received' && Number(r.received_quantity) < Number(r.quantity);
+            return Core.badge({ transit: 'warning', received: gap ? 'danger' : 'success', cancelled: 'muted' }[r.status], t('transfer_state.' + (gap ? 'gap' : r.status)));
+          }, text: function (r) { var gap = r.status === 'received' && Number(r.received_quantity) < Number(r.quantity); return t('transfer_state.' + (gap ? 'gap' : r.status)); } },
+          { data: 'user_name', title: t('js.user'), text: function (r) { return r.user_name || '—'; } }
+        ]
+      },
+
       suppliers: {
         order: [[0, 'asc']],
         columns: [
@@ -294,6 +354,9 @@
           { data: 'phone', title: t('fields.phone'), className: 'nowrap', text: function (r) { return r.phone || '—'; } },
           { data: 'entries', title: t('js.supplier_entries'), className: 'dt-right' },
           { data: 'last_entry', title: t('js.supplier_last_entry'), className: 'nowrap', text: function (r) { return r.last_entry ? Core.formatDate(r.last_entry, locale) : '—'; } },
+          { data: 'due', title: t('js.purchase_due'), perm: 'amounts', className: 'dt-right nowrap', html: function (r) {
+            return Number(r.due) > 0 ? '<strong>' + esc(money(r.due)) + '</strong>' : '<span class="muted">—</span>';
+          }, text: function (r) { return money(r.due); } },
           { data: 'is_active', title: t('fields.state'), html: function (r) {
             return Core.badge(Number(r.is_active) ? 'success' : 'muted', t('user_state.' + (Number(r.is_active) ? 'active' : 'inactive')));
           }, text: function (r) { return t('user_state.' + (Number(r.is_active) ? 'active' : 'inactive')); } }
@@ -403,7 +466,9 @@
         previewSub: function (r) { return r.customer_name + ' · ' + Core.formatDate(r.invoiced_on, locale); },
         order: [[0, 'desc']],
         columns: [
-          { data: 'reference', title: t('fields.reference'), className: 'nowrap', html: function (r) { return '<strong>' + esc(r.reference) + '</strong>'; }, text: function (r) { return r.reference; } },
+          { data: 'reference', title: t('fields.reference'), className: 'nowrap', html: function (r) {
+            return '<strong>' + esc(r.reference) + '</strong>' + (r.collect_account ? '<span class="cell-id__sub"><i data-lucide="hand-coins"></i> ' + esc(r.collect_account + ' · ' + r.collect_site) + '</span>' : '');
+          }, text: function (r) { return r.reference; } },
           { data: 'invoiced_on', title: t('js.invoice_date'), className: 'nowrap', text: function (r) { return date(r.invoiced_on); } },
           { data: 'customer_name', title: t('fields.customer_id'), html: function (r) {
             return '<strong>' + esc(r.customer_name) + '</strong>' + (r.customer_phone ? '<span class="cell-id__sub">' + esc(r.customer_phone) + '</span>' : '');
@@ -553,8 +618,10 @@
       report_movements: { opening: { type: 'qty' }, qty_in: { type: 'qty' }, qty_out: { type: 'qty' }, transfers: { type: 'qty' }, adjusted: { type: 'qty' }, downgraded: { type: 'qty' }, closing: { type: 'qty' } },
       report_reservations: { quantity: { type: 'qty' }, reserved_unpaid: { type: 'qty' }, reserved_paid: { type: 'qty' }, available: { type: 'qty' }, reserved_amount: { type: 'money' } },
       vouchers: { moved_on: { type: 'date' }, items: { type: 'int' } },
+      transfers: { shipped_on: { type: 'date' }, items: { type: 'int' } },
+      purchases: { ordered_on: { type: 'date' }, expected_on: { type: 'date' }, total: { type: 'money' }, due: { type: 'money' } },
       movements: { moved_on: { type: 'date' }, balance_before: { type: 'qty' }, balance_after: { type: 'qty' }, unit_cost: { type: 'money' } },
-      suppliers: { entries: { type: 'int' }, last_entry: { type: 'date' } },
+      suppliers: { entries: { type: 'int' }, last_entry: { type: 'date' }, due: { type: 'money' } },
       activity: { created_at: { type: 'datetime' } },
       treasury_accounts: { balance: { type: 'money' }, today_in: { type: 'money' }, today_out: { type: 'money' }, movements: { type: 'int' } }
     };

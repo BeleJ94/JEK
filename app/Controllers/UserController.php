@@ -9,6 +9,7 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
 use App\Domain\Role;
+use App\Repositories\ReferenceRepository;
 use App\Repositories\UserRepository;
 use App\Services\UserService;
 
@@ -20,6 +21,7 @@ final class UserController extends Controller
         ControllerContext $ctx,
         private readonly UserRepository $users,
         private readonly UserService $service,
+        private readonly ReferenceRepository $reference,
     ) {
         parent::__construct($ctx);
     }
@@ -56,6 +58,8 @@ final class UserController extends Controller
     public function edit(Request $request, array $params): Response
     {
         $user = $this->users->find($this->id($params)) ?? throw HttpException::notFound();
+        $user['sites'] = $this->users->siteIds((int) $user['id']);
+        $user['accounts'] = $this->users->accountIds((int) $user['id']);
 
         return $this->form($user, (int) $user['id']);
     }
@@ -75,6 +79,8 @@ final class UserController extends Controller
             'id' => $id,
             'roles' => Role::cases(),
             'minPassword' => UserService::MIN_PASSWORD,
+            'sites' => $this->reference->sites(),
+            'accounts' => $this->users->treasuryAccounts(),
         ]);
     }
 }

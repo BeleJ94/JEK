@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\DataTableRequest;
+use App\Core\Database;
+use App\Security\SiteScope;
 
 /**
  * Bons de stock : en-tête d'un mouvement saisi à la main (entrée, sortie, transfert, inventaire, changement d'état),
@@ -12,6 +14,11 @@ use App\Core\DataTableRequest;
  */
 final class VoucherRepository extends Repository
 {
+    public function __construct(Database $db, private readonly SiteScope $scope)
+    {
+        parent::__construct($db);
+    }
+
     /** Préfixe de numérotation par type de mouvement. */
     public const PREFIXES = ['in' => 'BE', 'out' => 'BS', 'transfer' => 'BT', 'adjust' => 'INV', 'downgrade' => 'BC', 'restore' => 'BC'];
 
@@ -43,7 +50,7 @@ final class VoucherRepository extends Repository
     /** Filtres : type, warehouse_id (origine ou destination), supplier_id, signed (yes | no), from, to. */
     public function datatable(DataTableRequest $dt, array $filters): array
     {
-        [$where, $params] = self::conditions($filters);
+        [$where, $params] = $this->conditions($filters);
 
         return $this->paginate($dt, self::SELECT . ', (SELECT COUNT(*) FROM stock_movements m WHERE m.voucher_id = v.id) AS items, ' . self::ARTICLES . ' AS articles',
             self::FROM, [], [], $where, $params, ['v.reference', 'v.document', 'v.notes', 's.name', 'v.received_by', self::ARTICLES]);
@@ -52,7 +59,7 @@ final class VoucherRepository extends Repository
     /** @return array{count: int, signed: int, unsigned: int} */
     public function totals(array $filters): array
     {
-        [$where, $params] = self::conditions($filters);
+        [$where, $params] = $this->conditions($filters);
         $row = $this->db->fetchOne(
             'SELECT COUNT(*) AS n, COALESCE(SUM(v.signed_at IS NOT NULL), 0) AS signed FROM stock_vouchers v WHERE ' . implode(' AND ', $where ?: ['1=1']),
             $params
@@ -62,9 +69,10 @@ final class VoucherRepository extends Repository
     }
 
     /** @return array{0: list<string>, 1: array<string, mixed>} */
-    private static function conditions(array $filters): array
+    private function conditions(array $filters): array
     {
-        $where = [];
+        // Bons d'un dépôt affiché (origine ou destination) : App\Security\SiteScope.
+        $where = [$this->scope->sql('v.warehouse_id', 'v.to_warehouse_id')];
         $params = [];
         foreach (['type' => 'v.type', 'supplier_id' => 'v.supplier_id'] as $key => $column) {
             if (!empty($filters[$key])) {
@@ -94,7 +102,7 @@ final class VoucherRepository extends Repository
     /** Un bon, avec son justificatif (signed_file : nom de rangement, jamais montré). */
     public function find(int $id): ?array
     {
-        return $this->db->fetchOne('SELECT ' . self::SELECT . ', v.signed_file FROM ' . self::FROM . ' WHERE v.id = :id', ['id' => $id]);
+        return $this->db->fetchOne('SELECT ' . self::SELECT . ', v.signed_file FROM ' . self::FROM . ' WHERE v.id = :id AND ' . $this->scope->allowedSql('v.warehouse_id', 'v.to_warehouse_id'), ['id' => $id]);
     }
 
     /** Lignes d'un bon : un mouvement de stock par article. */
@@ -107,17 +115,6 @@ final class VoucherRepository extends Repository
         );
     }
 
-    /** Prochaine référence de l'année pour ce type : BE-AAAA-0001. À appeler sous le verrou de numérotation (StockService). */
-    public function nextReference(string $type, string $day): string
-    {
-        $prefix = (self::PREFIXES[$type] ?? 'BE') . '-' . date('Y', (int) strtotime($day)) . '-';
-        $last = (int) $this->db->fetchValue(
-            'SELECT COALESCE(MAX(CAST(SUBSTRING(reference, :l) AS UNSIGNED)), 0) FROM stock_vouchers WHERE reference LIKE :p',
-            ['l' => strlen($prefix) + 1, 'p' => $prefix . '%']
-        );
-
-        return $prefix . sprintf('%04d', $last + 1);
-    }
 
     public function insert(array $v): int
     {

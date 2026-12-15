@@ -36,7 +36,7 @@ final class VoucherController extends Controller
         return $this->render('vouchers/index', [
             'title' => t('nav.vouchers'),
             'filters' => $this->filters($request),
-            'warehouses' => $this->reference->warehouses(),
+            'warehouses' => $this->reference->scopedWarehouses(),
             'suppliers' => $this->suppliers->options(),
             'canMove' => $this->user()->can('stock.move'),
         ]);

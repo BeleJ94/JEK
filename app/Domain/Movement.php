@@ -28,8 +28,8 @@ final class Movement
     public const STATES = [self::GOOD, self::BAD];
 
     public const REASONS = [
-        self::IN => ['purchase', 'return', 'production', 'initial', 'other'],
-        self::OUT => ['sale', 'consumption', 'loss', 'expired', 'supplier_return', 'destruction', 'other'],
+        self::IN => ['purchase', 'return', 'production', 'initial', 'other', 'transit'],
+        self::OUT => ['sale', 'consumption', 'loss', 'expired', 'supplier_return', 'destruction', 'other', 'transit'],
         self::TRANSFER => ['transfer'],
         self::ADJUST => ['inventory'],
         self::DOWNGRADE => ['damaged', 'expired', 'defect', 'other'],
@@ -39,14 +39,20 @@ final class Movement
     /** Motif réservé aux livraisons des réservations : une vente ne se saisit jamais comme mouvement manuel. */
     public const SALE = 'sale';
 
-    /** Motifs proposés à la saisie manuelle d'un mouvement (sans la vente). */
+    /**
+     * Motif des mouvements d'un transfert entre sites (App\Services\TransferService) : sortie à l'expédition, entrée à la
+     * réception (ou au retour d'une expédition annulée). Jamais saisi à la main.
+     */
+    public const TRANSIT = 'transit';
+
+    /** Motifs proposés à la saisie manuelle d'un mouvement (sans la vente ni le transit). */
     public static function manualReasons(): array
     {
-        return array_map(static fn (array $list): array => array_values(array_diff($list, [self::SALE])), self::REASONS);
+        return array_map(static fn (array $list): array => array_values(array_diff($list, [self::SALE, self::TRANSIT])), self::REASONS);
     }
 
     /** Une marchandise en mauvais état ne se vend pas et ne se consomme pas : elle sort en perte, retour ou destruction. */
-    public const BAD_OUT_REASONS = ['loss', 'expired', 'supplier_return', 'destruction', 'other'];
+    public const BAD_OUT_REASONS = ['loss', 'expired', 'supplier_return', 'destruction', 'other', 'transit'];
 
     /** Permission exigée pour enregistrer un mouvement de ce type. */
     public static function permission(string $type): string

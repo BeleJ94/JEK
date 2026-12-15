@@ -35,7 +35,7 @@ final class ReservationController extends Controller
             'title' => t('nav.reservations'),
             'filters' => self::filters($request),
             'customers' => $this->customers->options(),
-            'warehouses' => $this->reference->warehouses(),
+            'warehouses' => $this->reference->scopedWarehouses(),
             'open' => $this->reservations->totals(['status' => Reservation::OPEN]),
             'canManage' => $this->user()->can('reservations.manage'),
         ]);
@@ -72,7 +72,7 @@ final class ReservationController extends Controller
             'title' => t('reservations.new'),
             'customers' => $this->customers->options(),
             'products' => $this->products->options(),
-            'warehouses' => $this->reference->warehouses(true),
+            'warehouses' => $this->reference->scopedWarehouses(true),
             'customerId' => old('customer_id', $request->int('customer_id')),
             'productId' => $request->int('product_id'),
             'warehouseId' => old('warehouse_id', $request->int('warehouse_id')),

@@ -100,7 +100,7 @@ $total = array_sum(array_map(static fn (array $l): float => (float) $l['quantity
                     <dt><?= e(t('deliveries.uploaded')) ?></dt><dd><?= e(format_date($d['signed_at'], true)) ?><?= $d['signed_by_name'] ? ' · ' . e($d['signed_by_name']) : '' ?></dd>
                     <dt><?= e(t('deliveries.file')) ?></dt><dd><?= e($d['signed_name']) ?></dd>
                 </dl>
-                <p class="sd-side__go"><a class="btn btn--primary" href="<?= e(url("/deliveries/$id/signed")) ?>" target="_blank" rel="noopener"><i data-lucide="eye"></i><?= e(t('deliveries.view_signed')) ?></a></p>
+                <p class="sd-side__go"><a class="btn btn--primary" href="<?= e(url("/deliveries/$id/signed")) ?>" target="_blank" rel="noopener" data-file-preview data-file-name="<?= e($d['signed_name']) ?>" data-file-title="<?= e(t('deliveries.view_signed') . ' · ' . $d['reference']) ?>"><i data-lucide="eye"></i><?= e(t('deliveries.view_signed')) ?></a></p>
             <?php else: ?>
                 <p class="muted sd-side__hint"><?= e(t('deliveries.unsigned_hint')) ?></p>
             <?php endif; ?>

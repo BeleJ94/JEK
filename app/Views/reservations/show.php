@@ -57,44 +57,8 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, '.', '
     </div>
 </div>
 
-<div class="kpis kpis--compact">
-    <?php if ($amounts): ?>
-    <div class="kpi kpi--hero">
-        <div class="kpi__label"><?= e(t('invoices.total_ttc')) ?></div>
-        <div class="kpi__value"><?= e(format_money($totals['total'])) ?></div>
-        <div class="kpi__hint"><?= e(t('reservations.lines_count', ['count' => count($lines)])) ?></div>
-    </div>
-    <div class="kpi">
-        <div class="kpi__label"><?= e(t('invoices.total_paid')) ?></div>
-        <div class="kpi__value"><?= e(format_money($totals['paid'])) ?></div>
-        <div class="kpi__hint"><?= e(t('reservations.payments_count', ['count' => count($payments)])) ?></div>
-    </div>
-    <div class="kpi<?= $balance > 0 && !$cancelled ? ' kpi--warn' : '' ?>">
-        <div class="kpi__label"><?= e(t('invoices.balance')) ?></div>
-        <div class="kpi__value"><?= e(format_money($balance)) ?></div>
-        <div class="kpi__hint"><?= e($r['paid_on'] !== null ? t('reservations.settled_on', ['date' => format_date($r['paid_on'])]) : t('reservation_payment.unpaid')) ?></div>
-    </div>
-    <?php else: ?>
-    <div class="kpi kpi--hero">
-        <div class="kpi__label"><?= e(t('fields.quantity')) ?></div>
-        <div class="kpi__value"><?= e(format_qty($reserved)) ?></div>
-        <div class="kpi__hint"><?= e(t('reservations.lines_count', ['count' => count($lines)])) ?></div>
-    </div>
-    <div class="kpi">
-        <div class="kpi__label"><?= e(t('reservations.delivered')) ?></div>
-        <div class="kpi__value"><?= e(format_qty($delivered)) ?></div>
-    </div>
-    <div class="kpi">
-        <div class="kpi__label"><?= e(t('reservations.remaining')) ?></div>
-        <div class="kpi__value"><?= e(format_qty($cancelled ? 0 : array_sum(array_map(static fn (array $l): float => max(0.0, (float) $l['remaining']), $lines)))) ?></div>
-    </div>
-    <?php endif; ?>
-    <div class="kpi">
-        <div class="kpi__label"><?= e(t('reservations.delivery')) ?></div>
-        <div class="kpi__value"><?= e($progress) ?> %</div>
-        <div class="kpi__hint"><?= e(t('reservation_status.' . $r['status'])) ?><?= $r['delivered_on'] ? ' · ' . e(format_date($r['delivered_on'])) : '' ?></div>
-    </div>
-</div>
+<?= $view->partial('partials/sale_journey', ['r' => $r, 'lines' => $lines, 'deliveries' => $deliveries, 'payments' => $payments, 'totals' => $totals, 'amounts' => $amounts,
+    'canDeliver' => $canDeliver, 'canPay' => $canPay, 'invoiceRef' => $r['invoice_reference'] ?? null, 'deliverHref' => '#sd-deliver']) ?>
 
 <div class="grid grid--main-side sd-show">
     <div class="sd-show__main">
@@ -155,8 +119,10 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, '.', '
             </div>
         </section>
 
+        <?= $view->partial('partials/delivery_notes', ['r' => $r, 'deliveries' => $deliveries, 'canDeliver' => $canDeliver]) ?>
+
         <?php if ($canDeliver && $open): ?>
-        <section class="card sd-lines">
+        <section class="card sd-lines" id="sd-deliver">
             <div class="sd-lines__bar"><h2><i data-lucide="package-check"></i><?= e(t('reservations.deliver')) ?></h2><span class="muted sd-lines__hint"><?= e(t('reservations.deliver_hint')) ?></span></div>
             <form method="post" action="<?= e(url("/reservations/$id/deliver")) ?>" data-live data-confirm-title="<?= e(t('reservations.deliver')) ?>"
                   data-confirm="<?= e(t('reservations.deliver_confirm', ['customer' => $r['customer_name']])) ?>">
@@ -180,28 +146,6 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, '.', '
                     <button type="submit" class="btn btn--primary"><i data-lucide="package-check"></i><?= e(t('reservations.deliver')) ?></button>
                 </div>
             </form>
-        </section>
-        <?php endif; ?>
-
-        <?php if ($deliveries !== []): ?>
-        <section class="card sd-lines">
-            <div class="sd-lines__bar"><h2><i data-lucide="truck"></i><?= e(t('deliveries.title')) ?> <span class="badge badge--muted"><?= e(count($deliveries)) ?></span></h2></div>
-            <div class="table-wrap">
-                <table class="table sd-table">
-                    <thead><tr><th><?= e(t('fields.reference')) ?></th><th><?= e(t('js.date')) ?></th><th><?= e(t('fields.lines')) ?></th><th><?= e(t('deliveries.signed_note')) ?></th><th></th></tr></thead>
-                    <tbody>
-                    <?php foreach ($deliveries as $d): ?>
-                        <tr>
-                            <td class="nowrap"><a href="<?= e(url('/deliveries/' . $d['id'])) ?>"><strong><?= e($d['reference']) ?></strong></a></td>
-                            <td class="nowrap"><?= e(format_date($d['delivered_on'])) ?></td>
-                            <td><?= e(implode(' · ', array_map(static fn (array $x): string => $x['product_name'] . ' × ' . format_qty($x['quantity']) . ' ' . $x['unit'], $d['lines']))) ?></td>
-                            <td class="nowrap"><a href="<?= e(url('/deliveries/' . $d['id'])) ?>"><?= badge($d['signed_at'] !== null ? 'success' : 'warning', t('delivery_state.' . ($d['signed_at'] !== null ? 'signed' : 'unsigned'))) ?></a></td>
-                            <td class="num"><button type="button" class="btn btn--sm" data-doc-pdf="delivery-<?= e($d['id']) ?>"><i data-lucide="file-text"></i><?= e(t('deliveries.pdf')) ?></button></td>
-                        </tr>
-                    <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
         </section>
         <?php endif; ?>
 
@@ -275,7 +219,7 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, '.', '
         </section>
 
         <?php if ($amounts): ?>
-        <section class="card sd-side">
+        <section class="card sd-side" id="sd-payments">
             <h2><i data-lucide="hand-coins"></i><?= e(t('invoices.payments')) ?> <span class="badge badge--muted"><?= e(count($payments)) ?></span></h2>
             <?= $view->partial('reservations/payments', ['r' => $r, 'payments' => $payments, 'balance' => $balance, 'canPay' => $canPay && !$cancelled && $balance > 0, 'invoiceId' => null]) ?>
         </section>

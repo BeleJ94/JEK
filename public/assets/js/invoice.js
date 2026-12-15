@@ -17,9 +17,7 @@
     var data = button.hasAttribute('data-invoice-pdf') ? read('invoice-pdf') : (read('documents-pdf') || {})[button.getAttribute('data-doc-pdf')];
     if (!data) return;
     button.disabled = true;
-    window.JEK.loadLogo()
-      .then(function (logo) { data.logo = logo; return window.JEK.loadPdfMake(); })
-      .then(function (pdfMake) { return window.JEK.previewPdf(pdfMake, data.title, window.JEKExport.invoiceDocDefinition(data, window.JEK.config.accent)); })
+    window.JEK.pdfPreview(data.title, function (logo) { data.logo = logo; return window.JEKExport.invoiceDocDefinition(data, window.JEK.config.accent); })
       .catch(function () { if (window.Swal) window.Swal.fire({ icon: 'error', text: window.JEK.t('js.error_generic') }); })
       .then(function () { button.disabled = false; });
   });

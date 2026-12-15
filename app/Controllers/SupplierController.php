@@ -17,6 +17,8 @@ final class SupplierController extends Controller
         ControllerContext $ctx,
         private readonly SupplierRepository $suppliers,
         private readonly ReferenceService $service,
+        private readonly \App\Repositories\PurchaseRepository $purchases,
+        private readonly \App\Security\SiteScope $sites,
     ) {
         parent::__construct($ctx);
     }
@@ -30,7 +32,9 @@ final class SupplierController extends Controller
     {
         $dt = DataTableRequest::fromQuery($request->query, SupplierRepository::SORTABLE, ['s.name', 'ASC']);
 
-        return $this->json($this->suppliers->datatable($dt, ['state' => $request->string('state')]));
+        $result = $this->suppliers->datatable($dt, ['state' => $request->string('state')], $this->sites->sql('o.warehouse_id'));
+
+        return $this->json($this->withoutAmounts($result, ['due']));
     }
 
     public function create(Request $request): Response
@@ -49,7 +53,10 @@ final class SupplierController extends Controller
     {
         $supplier = $this->suppliers->find($this->id($params)) ?? throw HttpException::notFound();
 
-        return $this->render('suppliers/form', ['title' => t('suppliers.edit'), 'item' => $supplier, 'id' => (int) $supplier['id']]);
+        return $this->render('suppliers/form', ['title' => t('suppliers.edit'), 'item' => $supplier, 'id' => (int) $supplier['id'],
+            'due' => $this->user()->can('amounts.view') ? $this->purchases->supplierDue((int) $supplier['id']) : null,
+            'canPurchases' => $this->user()->can('purchases.view'),
+        ]);
     }
 
     public function update(Request $request, array $params): Response

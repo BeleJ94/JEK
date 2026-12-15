@@ -4,7 +4,7 @@
  * Le solde du compte choisi s'affiche sous la liste (treasury.js) ; une sortie ne peut pas rendre un compte négatif.
  *
  * @var string $day date proposée  @var ?string $back page de retour
- * @var string $type in|out|transfer  @var list<array> $accounts comptes actifs  @var list<array> $suppliers  @var int|null $accountId
+ * @var string $type in|out|transfer  @var list<array> $accounts comptes actifs des sites affichés  @var list<array> $targets comptes de tous les sites (virement)  @var list<array> $suppliers  @var int|null $accountId
  */
 use App\Domain\Treasury;
 
@@ -15,6 +15,17 @@ $f = static fn (string $name, string $labelKey, string $type = 'text', array $ex
 $accountOptions = ['' => t('treasury.choose_account')];
 foreach ($accounts as $a) {
     $accountOptions[$a['id']] = $a['name'] . ' — ' . format_money((float) $a['balance']);
+}
+// Destination d'un virement : comptes de tous les sites, groupés par site s'il y en a plusieurs.
+$targetOptions = ['' => t('treasury.choose_account')];
+if (count(array_unique(array_column($targets, 'site_id'))) > 1) {
+    foreach ($targets as $a) {
+        $targetOptions[$a['site_name']][$a['id']] = $a['name'];
+    }
+} else {
+    foreach ($targets as $a) {
+        $targetOptions[$a['id']] = $a['name'];
+    }
 }
 $balances = array_column(array_map(static fn (array $a): array => [$a['id'], (float) $a['balance']], $accounts), 1, 0);
 $names = ['in' => t('treasury.new_in'), 'out' => t('treasury.new_out'), 'transfer' => t('treasury.new_transfer')];
@@ -49,14 +60,14 @@ foreach ($suppliers as $s) {
     <?php if ($back): ?><input type="hidden" name="back" value="<?= e($back) ?>"><?php endif; ?>
     <div class="form-grid">
         <?= $f('moved_on', 'treasury.moved_on', 'date', ['required' => true, 'value' => $day, 'attrs' => ['max' => date('Y-m-d')]]) ?>
-        <?= $f('amount', 'treasury.amount', 'number', ['required' => true, 'attrs' => ['min' => '0.01', 'step' => '0.01', 'inputmode' => 'decimal', 'autofocus' => 'autofocus']]) ?>
+        <?= $f('amount', 'treasury.amount', 'number', ['required' => true, 'value' => $presetAmount ?? null, 'attrs' => ['min' => '0.01', 'step' => '0.01', 'inputmode' => 'decimal', 'autofocus' => 'autofocus']]) ?>
         <?= $f('account_id', $type === 'transfer' ? 'treasury.from_account' : 'treasury.account', 'select', [
             'required' => true, 'options' => $accountOptions, 'value' => $accountId,
             'hint' => ' ', 'attrs' => ['data-balance-for' => $type === 'in' ? 'in' : 'out'],
         ]) ?>
         <?php if ($type === 'transfer'): ?>
-            <?= $f('to_account_id', 'treasury.to_account', 'select', ['required' => true, 'options' => $accountOptions]) ?>
-            <?= $f('label', 'treasury.label', 'text', ['class' => 'span-2', 'attrs' => ['maxlength' => 160, 'placeholder' => t('treasury.transfer_placeholder')]]) ?>
+            <?= $f('to_account_id', 'treasury.to_account', 'select', ['required' => true, 'options' => $targetOptions, 'value' => $toAccountId ?? null, 'hint' => count($targetOptions) > count($accountOptions) || count(array_filter($targetOptions, 'is_array')) ? t('treasury.to_other_site_hint') : null]) ?>
+            <?= $f('label', 'treasury.label', 'text', ['class' => 'span-2', 'value' => $presetLabel ?? null, 'attrs' => ['maxlength' => 160, 'placeholder' => t('treasury.transfer_placeholder')]]) ?>
         <?php else: ?>
             <?php
             $categories = ['' => t('treasury.choose_category')];

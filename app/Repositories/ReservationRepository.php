@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\DataTableRequest;
+use App\Core\Database;
+use App\Security\SiteScope;
 
 /**
  * Réservations des clients : en-tête (reservations), lignes d'articles (reservation_lines), paiements
@@ -14,6 +16,11 @@ use App\Core\DataTableRequest;
  */
 final class ReservationRepository extends Repository
 {
+    public function __construct(Database $db, private readonly SiteScope $scope)
+    {
+        parent::__construct($db);
+    }
+
     /** Répertoire : une ligne par réservation. */
     public const SORTABLE = [
         'reference' => 'r.reference',
@@ -69,7 +76,7 @@ final class ReservationRepository extends Repository
      */
     public function datatable(DataTableRequest $dt, array $filters): array
     {
-        [$where, $params] = self::conditions($filters, true);
+        [$where, $params] = $this->conditions($filters, true);
 
         return $this->paginate($dt, self::HEADER . ',
             (SELECT COUNT(*) FROM reservation_lines l WHERE l.reservation_id = r.id) AS items, ' . self::ARTICLES . ' AS articles,
@@ -80,7 +87,7 @@ final class ReservationRepository extends Repository
     /** Une ligne par article réservé (détail d'un article depuis les rapports). Mêmes filtres que datatable(). */
     public function lineDatatable(DataTableRequest $dt, array $filters): array
     {
-        [$where, $params] = self::conditions($filters);
+        [$where, $params] = $this->conditions($filters);
 
         return $this->paginate($dt, self::HEADER . self::LINE, self::HEADER_FROM . self::LINE_FROM, [], [], $where, $params, ['r.reference', 'c.name', 'p.sku', 'p.name', 'r.customer_ref', 'r.notes']);
     }
@@ -93,7 +100,7 @@ final class ReservationRepository extends Repository
      */
     public function totals(array $filters): array
     {
-        [$where, $params] = self::conditions($filters, true);
+        [$where, $params] = $this->conditions($filters, true);
         $row = $this->db->fetchOne(
             'SELECT COUNT(*) AS n, COALESCE(SUM(r.total), 0) AS amount,
                     COALESCE(SUM(r.paid_on IS NULL), 0) AS unpaid, COALESCE(SUM(r.total - r.paid_amount), 0) AS unpaid_amount,
@@ -113,9 +120,10 @@ final class ReservationRepository extends Repository
      * @param bool $headerOnly true : requête sur les en-têtes seuls, les critères d'article passent par une sous-requête
      * @return array{0: list<string>, 1: array<string, mixed>}
      */
-    private static function conditions(array $filters, bool $headerOnly = false): array
+    private function conditions(array $filters, bool $headerOnly = false): array
     {
-        $where = [];
+        // Documents d'un dépôt affiché : App\Security\SiteScope.
+        $where = [$this->scope->sql('r.warehouse_id')];
         $params = [];
         foreach (['status' => 'r.status', 'customer_id' => 'r.customer_id', 'warehouse_id' => 'r.warehouse_id'] as $key => $column) {
             if (!empty($filters[$key])) {
@@ -153,7 +161,22 @@ final class ReservationRepository extends Repository
     /** En-tête d'une réservation, avec client, dépôt, auteur et facture éventuelle. */
     public function find(int $id): ?array
     {
+        return $this->db->fetchOne('SELECT ' . self::HEADER . ' FROM ' . self::HEADER_FROM . ' WHERE r.id = :id AND ' . $this->scope->allowedSql('r.warehouse_id'), ['id' => $id]);
+    }
+
+    /**
+     * Sans contrôle de site : réservation d'une facture confiée à un compte de mes sites pour encaissement. À n'appeler
+     * qu'après InvoiceRepository::find, qui a vérifié l'accès.
+     */
+    public function findForCollection(int $id): ?array
+    {
         return $this->db->fetchOne('SELECT ' . self::HEADER . ' FROM ' . self::HEADER_FROM . ' WHERE r.id = :id', ['id' => $id]);
+    }
+
+    /** Verrou sans contrôle de site (encaissement d'une facture transférée, accès vérifié par l'appelant). */
+    public function lockForCollection(int $id): ?array
+    {
+        return $this->db->fetchOne('SELECT id, reference, customer_id, warehouse_id, status, paid_on, total, paid_amount FROM reservations WHERE id = :id FOR UPDATE', ['id' => $id]);
     }
 
     /**
@@ -194,7 +217,7 @@ final class ReservationRepository extends Repository
         }
 
         return array_map(static fn (array $note): array => $note + ['lines' => $lines[(int) $note['id']] ?? []], $this->db->fetchAll(
-            "SELECT d.id, d.reference, d.delivered_on, d.received_by, d.signed_at, d.created_at, CONCAT(u.first_name, ' ', u.last_name) AS user_name
+            "SELECT d.id, d.reference, d.delivered_on, d.received_by, d.signed_at, d.signed_name, d.created_at, CONCAT(u.first_name, ' ', u.last_name) AS user_name
                FROM deliveries d LEFT JOIN users u ON u.id = d.created_by WHERE d.reservation_id = :id ORDER BY d.id",
             ['id' => $id]
         ));
@@ -220,15 +243,6 @@ final class ReservationRepository extends Repository
         ));
     }
 
-    /** Prochain numéro de l'année d'un document à préfixe de deux lettres (BL, AV) : BL-AAAA-0001. À appeler sous son verrou. */
-    public function nextNumber(string $table, string $prefix, string $day): string
-    {
-        $table = ['BL' => 'deliveries', 'AV' => 'credit_notes'][$prefix] ?? throw new \InvalidArgumentException($table);
-        $start = $prefix . '-' . date('Y', (int) strtotime($day)) . '-';
-        $last = (int) $this->db->fetchValue("SELECT COALESCE(MAX(CAST(SUBSTRING(reference, 9) AS UNSIGNED)), 0) FROM $table WHERE reference LIKE :p", ['p' => $start . '%']);
-
-        return $start . sprintf('%04d', $last + 1);
-    }
 
     /** @param list<array{0: int, 1: float}> $lines [idLigne, quantité] */
     public function insertDelivery(string $reference, int $reservationId, string $deliveredOn, ?int $userId, array $lines): int
@@ -263,10 +277,10 @@ final class ReservationRepository extends Repository
         return $id;
     }
 
-    /** En-tête verrouillé jusqu'à la fin de la transaction. */
+    /** En-tête verrouillé jusqu'à la fin de la transaction ; hors des sites autorisés : introuvable. */
     public function lock(int $id): ?array
     {
-        return $this->db->fetchOne('SELECT id, reference, customer_id, warehouse_id, status, paid_on, total, paid_amount FROM reservations WHERE id = :id FOR UPDATE', ['id' => $id]);
+        return $this->db->fetchOne('SELECT id, reference, customer_id, warehouse_id, status, paid_on, total, paid_amount FROM reservations WHERE id = :id AND ' . $this->scope->allowedSql('warehouse_id') . ' FOR UPDATE', ['id' => $id]);
     }
 
     /** Réservations ouvertes d'un article, ce qui reste à livrer (fiche de l'article). */
@@ -274,19 +288,11 @@ final class ReservationRepository extends Repository
     {
         return $this->db->fetchAll(
             'SELECT ' . self::HEADER . self::LINE . ' FROM ' . self::HEADER_FROM . self::LINE_FROM
-            . " WHERE l.product_id = :id AND r.status = 'open' AND l.quantity > l.delivered_quantity ORDER BY r.reserved_on, r.id LIMIT 50",
+            . " WHERE l.product_id = :id AND r.status = 'open' AND l.quantity > l.delivered_quantity AND " . $this->scope->sql('r.warehouse_id') . " ORDER BY r.reserved_on, r.id LIMIT 50",
             ['id' => $productId]
         );
     }
 
-    /** Prochaine référence de l'année : RES-AAAA-0001. À appeler sous le verrou de numérotation (ReservationService). */
-    public function nextReference(string $day): string
-    {
-        $prefix = 'RES-' . date('Y', (int) strtotime($day)) . '-';
-        $last = (int) $this->db->fetchValue('SELECT COALESCE(MAX(CAST(SUBSTRING(reference, 10) AS UNSIGNED)), 0) FROM reservations WHERE reference LIKE :p', ['p' => $prefix . '%']);
-
-        return $prefix . sprintf('%04d', $last + 1);
-    }
 
     public function insert(array $r): int
     {

@@ -131,6 +131,22 @@ final class TreasuryController extends Controller
         ]);
     }
 
+    /** Soldes entre sites : qui doit combien à qui, et le détail des opérations. Bornes facultatives from / to. */
+    public function sites(Request $request): Response
+    {
+        $from = $this->date($request, 'from');
+        $to = $this->date($request, 'to');
+        $balances = $this->treasury->siteBalances($from, $to);
+        // Règlement proposé : virement d'un compte du site débiteur vers un compte du site créancier.
+        $settle = [];
+        foreach ($balances['pairs'] as $p) {
+            $settle[$p['key']] = [$this->treasury->siteAccount((int) $p['debtor']), $this->treasury->siteAccount((int) $p['creditor'])];
+        }
+
+        return $this->render('treasury/sites', ['title' => t('treasury.sites_title'), 'balances' => $balances, 'from' => $from, 'to' => $to, 'settle' => $settle,
+            'canManage' => $this->user()->can('treasury.manage'), 'canCosts' => $this->user()->can('costs.view')]);
+    }
+
     /** Formulaire : type = in (recette) | out (dépense) | transfer (virement interne). */
     public function create(Request $request): Response
     {
@@ -141,8 +157,12 @@ final class TreasuryController extends Controller
             'title' => ['in' => t('treasury.new_in'), 'out' => t('treasury.new_out'), 'transfer' => t('treasury.new_transfer')][$type],
             'type' => $type,
             'accounts' => $this->treasury->accounts(true),
+            'targets' => $this->treasury->transferTargets(),
             'suppliers' => $this->suppliers->options(),
             'accountId' => $request->int('account_id'),
+            'toAccountId' => $request->int('to_account_id'),
+            'presetAmount' => is_numeric($request->string('amount')) ? $request->string('amount') : null,
+            'presetLabel' => $request->string('label'),
             'day' => $this->date($request, 'moved_on') ?? date('Y-m-d'),
             'back' => self::back($request->string('back')),
         ]);
@@ -292,7 +312,7 @@ final class TreasuryController extends Controller
         return $this->render('treasury/account', ['title' => $account['name'], 'account' => $stats, 'month' => $month,
             'categories' => $this->treasury->byCategory($from, $to, (int) $account['id']),
             'cash' => array_values(array_filter($this->treasury->cashStatus(), static fn (array $c): bool => (int) $c['id'] === (int) $account['id']))[0] ?? null,
-            'others' => count($this->treasury->accounts(true)) > 1,
+            'others' => count($this->treasury->transferTargets()) > 1,
             'canEdit' => $this->user()->can('treasury.accounts'), 'canManage' => $this->user()->can('treasury.manage')]);
     }
 
@@ -300,14 +320,14 @@ final class TreasuryController extends Controller
     {
         $this->service->saveAccount(null, $request->body);
 
-        return $this->saved($request, '/treasury/accounts', t('treasury.account_saved'));
+        return $this->saved($request, ($request->body['_back'] ?? '') === 'settings' ? '/settings/accounts' : '/treasury/accounts', t('treasury.account_saved'));
     }
 
     public function updateAccount(Request $request, array $params): Response
     {
         $id = $this->service->saveAccount($this->id($params), $request->body);
 
-        return $this->saved($request, '/treasury/accounts/' . $id, t('treasury.account_saved'));
+        return $this->saved($request, ($request->body['_back'] ?? '') === 'settings' ? '/settings/accounts' : '/treasury/accounts/' . $id, t('treasury.account_saved'));
     }
 
     // ------------------------------------------------------------------ Échéancier

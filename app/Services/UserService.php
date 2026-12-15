@@ -6,8 +6,10 @@ namespace App\Services;
 
 use App\Core\Database;
 use App\Core\HttpException;
+use App\Core\ValidationException;
 use App\Core\Validator;
 use App\Domain\Role;
+use App\Repositories\ReferenceRepository;
 use App\Repositories\UserRepository;
 use App\Security\Auth;
 
@@ -20,6 +22,7 @@ final class UserService
         private readonly UserRepository $users,
         private readonly ActivityLogger $logger,
         private readonly Auth $auth,
+        private readonly ReferenceRepository $reference,
     ) {
     }
 
@@ -43,6 +46,8 @@ final class UserService
 
         return $this->db->transaction(function () use ($data): int {
             $id = $this->users->create($data, password_hash((string) $data['password'], PASSWORD_DEFAULT));
+            $this->users->setSites($id, $data['sites']);
+            $this->users->setAccounts($id, $data['accounts']);
             unset($data['password']);
             $this->logger->log('create', 'user', $id, null, $data, (string) ($data['username'] ?? $data['email']));
 
@@ -59,7 +64,11 @@ final class UserService
         }
         $this->db->transaction(function () use ($id, $data): void {
             $before = $this->users->find($id) ?? throw HttpException::notFound();
+            $before['sites'] = $this->users->siteIds($id);
+            $before['accounts'] = $this->users->accountIds($id);
             $this->users->update($id, $data);
+            $this->users->setSites($id, $data['sites']);
+            $this->users->setAccounts($id, $data['accounts']);
             if ($data['password'] !== null) {
                 $this->users->updatePassword($id, password_hash($data['password'], PASSWORD_DEFAULT));
             }
@@ -88,7 +97,63 @@ final class UserService
         if ($data['email'] !== null && $this->users->emailExists($data['email'], $id)) {
             throw Validator::fail('email', 'unique');
         }
+        $data['sites'] = $this->sites($input['sites'] ?? [], $data['role']);
+        $data['accounts'] = $this->accounts($input['accounts'] ?? [], $data['role'], $data['sites']);
 
         return $data;
+    }
+
+    /**
+     * Caisses tenues : comptes existants, sur les sites de l'utilisateur s'il en a. Rien pour la Direction et l'Audit.
+     * Aucune caisse cochée = tous les comptes de ses sites.
+     *
+     * @param list<int> $sites
+     * @return list<int>
+     */
+    private function accounts(mixed $input, string $role, array $sites): array
+    {
+        if (in_array($role, [Role::Admin->value, Role::Audit->value], true) || !is_array($input)) {
+            return [];
+        }
+        $known = array_column($this->users->treasuryAccounts(), 'site_id', 'id');
+        $ids = [];
+        foreach ($input as $value) {
+            $id = is_scalar($value) ? (int) $value : 0;
+            if (!isset($known[$id])) {
+                throw Validator::fail('accounts', 'in');
+            }
+            if ($sites !== [] && !in_array((int) $known[$id], $sites, true)) {
+                throw ValidationException::withMessage('accounts', t('users.error_account_site'));
+            }
+            $ids[$id] = $id;
+        }
+        sort($ids);
+
+        return array_values($ids);
+    }
+
+    /**
+     * Sites affectés : identifiants de sites existants. La Direction et l'Audit voient toujours tous les sites : rien
+     * n'est enregistré pour eux. Aucun site coché = tous les sites.
+     *
+     * @return list<int>
+     */
+    private function sites(mixed $input, string $role): array
+    {
+        if (in_array($role, [Role::Admin->value, Role::Audit->value], true) || !is_array($input)) {
+            return [];
+        }
+        $known = array_map('intval', array_column($this->reference->sites(), 'id'));
+        $ids = [];
+        foreach ($input as $value) {
+            $id = is_scalar($value) ? (int) $value : 0;
+            if (!in_array($id, $known, true)) {
+                throw Validator::fail('sites', 'in');
+            }
+            $ids[$id] = $id;
+        }
+        sort($ids);
+
+        return array_values($ids);
     }
 }

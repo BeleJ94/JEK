@@ -47,7 +47,7 @@
   <li><span>18</span>Questions fréquentes</li>
 </ul>
 <div class="note"><b>Nouveautés de cette version</b>
-Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 3) · tableau de bord à cinq graphiques interactifs (chapitre 4) · panneau <strong>Tendance des ventes</strong> et fenêtres d'aperçu sur les listes (chapitre 5) · colonne <strong>Stock avant</strong> dans le journal des mouvements (chapitre 6) · connexion en deux étapes (type de compte, puis nom d'utilisateur ou e-mail) (chapitre 2) · rôle <strong>Audit</strong> et page <strong>Audit des mouvements</strong>, réservée au compte Audit (chapitre 15) · <strong>Trésorerie</strong> : tableau de bord (à traiter, courbe de liquidité détaillée au clic, échéances), répertoire des comptes avec exports et caisse du jour, mouvements et synthèse comparée à la période précédente, position avec point bas (chapitre 16).</div>
+<strong>Commandes fournisseurs</strong> : commande, réceptions partielles, paiement en trésorerie (chapitre 7) · <strong>Paramètres</strong> : une page par répertoire (Sites, Dépôts, Catégories d'articles, Comptes de trésorerie) dans le menu Administration (chapitre 14) · <strong>Sites</strong> : chaque site regroupe ses dépôts, chaque utilisateur est rattaché à ses sites, et un sélecteur en haut de l'écran affiche un site ou tous (chapitres 2 et 14) · <strong>Transferts entre sites</strong> en deux temps : expédition, marchandise en transit, puis réception par le site destinataire (chapitre 6) · <strong>Trésorerie par site</strong> : chaque compte appartient à un site, et un virement peut aller vers le compte d'un autre site (chapitre 16) · <strong>Numéros par site</strong> en option : FAC-LSH-2026-0001 (chapitre 14) · <strong>Soldes entre sites</strong> : qui doit combien à qui, avec un règlement par virement (chapitre 16) · <strong>Facture à encaisser dans un autre site</strong> : la facture est confiée à un compte de l'autre site, qui la voit et l'encaisse (chapitre 9) · Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 3) · tableau de bord à cinq graphiques interactifs (chapitre 4) · panneau <strong>Tendance des ventes</strong> et fenêtres d'aperçu sur les listes (chapitre 5) · colonne <strong>Stock avant</strong> dans le journal des mouvements (chapitre 6) · connexion en deux étapes (type de compte, puis nom d'utilisateur ou e-mail) (chapitre 2) · rôle <strong>Audit</strong> et page <strong>Audit des mouvements</strong>, réservée au compte Audit (chapitre 15) · <strong>Trésorerie</strong> : tableau de bord (à traiter, courbe de liquidité détaillée au clic, échéances), répertoire des comptes avec exports et caisse du jour, mouvements et synthèse comparée à la période précédente, position avec point bas (chapitre 16).</div>
 
 <!-- 1 -->
 <h1><span class="n">1</span>Présentation du logiciel</h1>
@@ -102,6 +102,7 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
   <li><strong>Fil d'Ariane</strong> sous le menu : il indique où vous êtes et permet de remonter d'un niveau.</li>
   <li><strong>Recherche</strong> en haut de page, ou raccourci <strong>Ctrl + K</strong>.</li>
   <li><strong>Cloche</strong> : alertes à traiter (articles en rupture ou sous le seuil, comptes verrouillés, connexions refusées).</li>
+  <li><strong>Sélecteur de site</strong> (épingle, à gauche de FR / EN) : affiche un seul site, ou tous vos sites. Le stock, les mouvements, les bons, les réservations, les factures, les livraisons, les rapports et l'accueil ne montrent alors que les dépôts de ce site. Il n'apparaît que si vous avez accès à plusieurs sites.</li>
   <li><strong>FR / EN</strong> : langue de l'interface.</li>
 </ul>
 <h2>Les listes</h2>
@@ -200,11 +201,12 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
   <li>Un clic sur un article du panneau ouvre sa <strong>fenêtre de tendance</strong> : quantités vendues, part des ventes, évolution, ventes mois par mois et stock disponible, avec les mêmes boutons Voir plus de détails, Excel et PDF.</li>
 </ul>
 <h2>La fiche d'un article</h2>
-<figure><img src="img/article.png" alt=""><figcaption>Fiche d'un article : position de stock, prix et valeur, derniers mouvements, stock par dépôt, réservations en cours.</figcaption></figure>
+<figure><img src="img/article-commandes.png" alt=""><figcaption>Fiche d'un article : position de stock, prix et valeur, derniers mouvements, stock par site et dépôt (avec la marchandise en transit), réservations et commandes fournisseurs en cours.</figcaption></figure>
 <ul>
   <li><strong>Position de stock</strong> : bon état, réservé, non réservé, mauvais état. La jauge montre en vert le non réservé, en bleu le réservé ; le repère orange marque le seuil d'alerte.</li>
   <li><strong>Prix et valeur</strong> : prix de vente, coût d'achat (coût moyen pondéré), marge unitaire, valeur du stock. Les coûts ne sont visibles que de la Direction, du Gestionnaire de stock et de l'Audit ; le Magasinier ne voit pas ce bloc.</li>
   <li><strong>Derniers mouvements</strong> : chaque ligne rappelle le numéro de son bon de stock ; un clic ouvre le bon.</li>
+  <li><strong>Stock par site et dépôt</strong> : quand l'article est tenu dans plusieurs sites, une ligne de total par site précède ses dépôts.</li>
   <li><strong>Boutons</strong> : Entrée, Sortie, Réserver ; le menu « Plus » donne Transfert, Inventaire, Déclassement, Modifier, Désactiver.</li>
 </ul>
 <div class="note warn"><b>Suppression</b>Un article qui a déjà des mouvements ne peut pas être supprimé : son historique doit rester. On le désactive pour qu'il ne soit plus proposé.</div>
@@ -234,6 +236,15 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
 </ol>
 <div class="note warn"><b>Une vente ne se saisit pas ici</b>La sortie de stock d'une vente est créée automatiquement par la livraison d'une réservation. Une sortie manuelle avec le motif « Vente » est refusée, pour éviter de sortir deux fois la même marchandise.</div>
 <div class="note"><b>Coût d'achat</b>À chaque entrée d'achat, le coût unitaire saisi met à jour le coût moyen pondéré de l'article, qui sert à valoriser le stock. Le Magasinier saisit les quantités ; le coût est vu et renseigné par la Direction ou le Gestionnaire de stock.</div>
+<h2>Transferts entre sites <span class="new">NOUVEAU</span></h2>
+<figure><img src="img/transfert.png" alt=""><figcaption>Un transfert en transit : le site d'arrivée contrôle les quantités reçues et valide ; tant que rien n'est reçu, l'expédition peut être annulée.</figcaption></figure>
+<p>Un transfert entre deux dépôts du même site se fait immédiatement. Entre deux sites, il se fait en deux temps, pour que la marchandise sur la route ne soit comptée nulle part par erreur.</p>
+<ol class="steps">
+  <li><b>Expédition</b> : nouveau mouvement de type Transfert, dépôt d'origine, puis un dépôt de destination d'un autre site (les dépôts sont groupés par site). À l'enregistrement, le logiciel crée un transfert numéroté TS-AAAA-0001 : la marchandise sort du dépôt d'origine et passe « En transit ».</li>
+  <li><b>Réception</b> : le site destinataire voit le transfert dans le menu Mouvements, Transferts (une pastille signale ceux à recevoir). Il ouvre la fiche, indique la quantité réellement reçue sur chaque ligne, puis valide. La marchandise entre alors dans son dépôt.</li>
+</ol>
+<div class="note warn"><b>Écart à la réception</b>Si la quantité reçue est inférieure à la quantité expédiée, une remarque est obligatoire. La différence reste visible sur la fiche et dans la liste (indicateur « Reçus avec écart ») ; elle n'est pas remise en stock.</div>
+<div class="note"><b>Annuler un transfert</b>Tant que rien n'est reçu, le site d'origine peut annuler le transfert avec un motif : la marchandise revient dans le dépôt d'origine. La fiche d'un article affiche les quantités en transit, et le bon de transfert s'imprime en PDF depuis sa fiche.</div>
 <h2>Le bon de stock</h2>
 <p>Chaque mouvement saisi est justifié par un bon. Un seul bon réunit tous les articles d'une même saisie : une réception de dix articles donne un bon d'entrée de dix lignes.</p>
 <table>
@@ -265,7 +276,18 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
 <p>Les clients sont des entreprises. Chaque fiche porte le nom, le contact, le téléphone et l'adresse, repris sur les factures et les bons de livraison.</p>
 <p>La fiche client présente son compte : total facturé, total payé, solde restant dû, réservations et derniers paiements. La liste des clients affiche le solde de chacun. Les clients sont consultés par la Direction, le Gestionnaire de stock et le Financier.</p>
 <h2>Fournisseurs</h2>
-<p>Les fournisseurs servent à rattacher les entrées d'achat. La liste indique pour chacun le nombre d'entrées et la date de la dernière. Le rapport « Approvisionnements » détaille les achats par fournisseur.</p>
+<figure><img src="img/fournisseurs.png" alt=""><figcaption>Les fournisseurs, avec leurs entrées et ce qui leur reste dû.</figcaption></figure>
+<p>Les fournisseurs servent à rattacher les entrées d'achat. La liste indique pour chacun le nombre d'entrées, la date de la dernière et ce qui lui reste dû (marchandise reçue non payée). La fiche du fournisseur rappelle cette dette et mène à ses commandes à payer. Le rapport « Approvisionnements » détaille les achats par fournisseur.</p>
+<h2>Commandes fournisseurs <span class="new">NOUVEAU</span></h2>
+<figure><img src="img/cf-liste.png" alt=""><figcaption>Les commandes fournisseurs : à recevoir, en retard, montant commandé et dû aux fournisseurs.</figcaption></figure>
+<div class="grid2"><figure><img src="img/cf-nouvelle.png" alt=""><figcaption>Nouvelle commande : fournisseur, dépôt de livraison, articles avec quantité et coût.</figcaption></figure><figure><img src="img/cf-fiche.png" alt=""><figcaption>Fiche d'une commande en partie reçue : réception, paiement au fournisseur, clôture et suivi.</figcaption></figure></div>
+<p>Menu <b>Commandes fournisseurs</b>. La Direction et le Gestionnaire de stock passent la commande : fournisseur, dépôt de livraison, date prévue, articles avec quantité et coût unitaire. Le bon de commande s'imprime en PDF.</p>
+<ul>
+<li><b>Réceptionner</b> (Magasinier, Gestionnaire, Direction) : on saisit les quantités arrivées, même partielles. Elles entrent en stock en bon état, au coût de la commande, sur un bon d'entrée. La commande passe à « Reçue en partie », puis « Reçue ». On ne reçoit jamais plus que le reste commandé.</li>
+<li><b>Payer le fournisseur</b> (Direction, Financier) : la dépense sort d'un compte de trésorerie. Une avance est possible jusqu'au total commandé ; une fois la commande reçue, le paiement est limité à la valeur reçue.</li>
+<li><b>Annuler</b> une commande tant que rien n'est reçu ni payé, ou <b>Clôturer</b> une commande reçue en partie quand le reste n'est plus attendu.</li>
+</ul>
+<p>La liste signale les commandes en retard (date prévue passée) et ce qui reste dû aux fournisseurs. La cloche rappelle les retards. La fiche de chaque article affiche ses <b>commandes en cours</b> : fournisseur, dépôt, date prévue et quantité restant à recevoir. Le Magasinier voit les quantités, jamais les montants.</p>
 
 <!-- 8 -->
 <h1><span class="n">8</span>Réservations</h1>
@@ -280,8 +302,9 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
   <li>Enregistrez. La réservation reçoit son numéro (RES-AAAA-0001) et sa facture (FAC-AAAA-0001).</li>
 </ol>
 <div class="note warn"><b>Contrôle du disponible</b>On ne peut pas réserver plus que le stock non réservé du dépôt choisi. La ligne en cause est signalée et rien n'est enregistré.</div>
-<h2>La fiche d'une réservation</h2>
-<figure><img src="img/reservation.png" alt=""><figcaption>Fiche d'une réservation : articles, totaux, formulaire de livraison, paiements et bons de livraison.</figcaption></figure>
+<h2>La fiche d'une réservation <span class="new">NOUVEAU</span></h2>
+<figure><img src="img/reservation.png" alt=""><figcaption>Fiche d'une réservation : chiffres clés, parcours de la vente et prochaine étape, puis articles, bons de livraison et livraison.</figcaption></figure>
+<p>En haut, le bandeau donne le total, le payé, le reste et l'avancement de la livraison. Dessous, le <b>parcours de la vente</b> montre où en est le dossier : <b>Réservée → Facturée → Livrée → Bons signés → Payée</b> (coche verte : fait ; bleu : en cours). La ligne <b>Prochaine étape</b> dit quoi faire maintenant (livrer le reste, faire signer un bon, encaisser) et son bouton <b>Y aller</b> descend au bon endroit.</p>
 <p>Tout se fait depuis cette fiche : livrer (chapitre 10), encaisser (chapitre 9), enregistrer un retour (chapitre 11), ouvrir la facture, annuler. Chacun n'y voit que les blocs que son rôle autorise : le Magasinier y voit les articles et les quantités à livrer, sans prix ni paiements.</p>
 <h2>États d'une réservation</h2>
 <table>
@@ -299,7 +322,8 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
 <h1><span class="n">9</span>Factures et encaissements</h1>
 <h2>La facture</h2>
 <p>La facture naît avec la réservation : il n'y a rien à ressaisir. Elle porte une échéance à 30 jours et il n'y en a qu'une par réservation.</p>
-<figure><img src="img/facture.png" alt=""><figcaption>Fiche d'une facture : lignes, remises, TVA, paiements reçus et reste à payer.</figcaption></figure>
+<figure><img src="img/facture.png" alt=""><figcaption>Fiche d'une facture : même bandeau et même parcours que la réservation, le document, les paiements et les bons de livraison.</figcaption></figure>
+<p>La fiche facture reprend le bandeau de la réservation : chiffres clés, <b>parcours de la vente</b> et <b>prochaine étape</b>. Sous le document, les <b>bons de livraison</b> ont les mêmes boutons (<b>Bon</b>, <b>Faire signer</b>, <b>Bon signé</b>) : on peut faire signer un bon sans quitter la facture. Le Financier voit les bons et les bons signés, mais le dépôt reste réservé à ceux qui livrent.</p>
 <ul>
   <li><strong>Imprimer</strong> : le bouton PDF affiche la facture, prête à imprimer ou à envoyer, avec le logo et les cadres de signature (chapitre 12).</li>
   <li><strong>Modifier les montants</strong> : la Direction, le Gestionnaire de stock et le Financier peuvent corriger la facture ligne par ligne (prix unitaire et remise). Les totaux, la TVA et le reste à payer sont recalculés.</li>
@@ -326,6 +350,15 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
 <!-- 10 -->
 <h1><span class="n">10</span>Livraisons et bon signé</h1>
 <p>Une réservation peut être livrée en une fois ou en plusieurs. Chaque livraison produit son propre bon de livraison (BL-AAAA-0001) et sort la marchandise du stock. La livraison est faite par la Direction, le Gestionnaire de stock ou le Magasinier.</p>
+<h2>Encaisser dans un autre site <span class="new">NOUVEAU</span></h2>
+<figure><img src="img/fact-encaissement.png" alt=""><figcaption>Facture confiée à la caisse de Lubumbashi : la carte Encaissement indique le compte qui encaisse ; on peut changer de compte ou reprendre la facture.</figcaption></figure>
+<p>Exemple : le client est livré à Lubumbashi mais paie à Kinshasa. Sur la fiche de la facture, carte <strong>Encaissement</strong>, le site de la facture choisit le compte qui encaissera (par exemple la Caisse 1 de Kinshasa ; les comptes sont groupés par site), ajoute une remarque, puis <strong>Confier la facture</strong>.</p>
+<ul>
+  <li>Le site qui reçoit voit la facture dans sa liste (filtre <strong>Encaissement → À encaisser ici</strong>) et une pastille sur le menu Factures. Il ouvre la facture et enregistre le paiement : l'argent entre dans le compte choisi, la facture et la réservation sont mises à jour.</li>
+  <li><b>Caissier relié à sa caisse</b> : sur la fiche d'un utilisateur, la Direction coche ses <strong>Caisses tenues</strong>. Il ne voit alors en trésorerie que ces comptes, et parmi les factures confiées par un autre site, seulement celles confiées à ses caisses. Aucune caisse cochée : tous les comptes de ses sites.</li>
+  <li>Il ne voit que cette facture : pas la réservation, pas le stock de l'autre site, et il ne peut ni modifier les prix ni confier la facture ailleurs.</li>
+  <li>Le site de la facture peut changer de compte ou <strong>reprendre la facture</strong> tant qu'elle n'est pas soldée. Chaque transfert est noté dans le journal d'activité.</li>
+</ul>
 <h2>Livrer</h2>
 <ol class="steps">
   <li>Ouvrez la réservation, bloc Livrer.</li>
@@ -333,6 +366,8 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
   <li>Indiquez la date et cliquez sur Livrer. Le bon de livraison est créé.</li>
 </ol>
 <h2>Faire signer et déposer le bon</h2>
+<p>Depuis la fiche réservation, chaque bon de livraison a ses boutons : <b>Bon</b> (aperçu à imprimer), puis <b>Faire signer</b> tant qu'il n'est pas signé. Ce bouton ouvre une fenêtre en deux temps : ① imprimer le bon à faire signer, ② déposer le bon signé (scan ou photo) avec le nom du signataire. Une fois déposé, le bouton devient <b>Bon signé</b>, qui l'ouvre dans la fenêtre d'aperçu.</p>
+<figure><img src="img/faire-signer.png" alt=""><figcaption>« Faire signer » : imprimer le bon, puis déposer le bon signé.</figcaption></figure>
 <figure><img src="img/livraison.png" alt=""><figcaption>Fiche d'un bon de livraison : les trois étapes, le détail livré et le dépôt du bon signé.</figcaption></figure>
 <ol class="steps">
   <li>Ouvrez le bon (menu Livraisons, ou depuis la réservation) et cliquez sur Bon de livraison (PDF) pour l'imprimer.</li>
@@ -392,16 +427,25 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
 
 <!-- 14 -->
 <h1><span class="n">14</span>Administration</h1>
-<h2>Paramètres</h2>
-<figure><img src="img/parametres.png" alt=""><figcaption>Paramètres : dépôts et catégories, modifiables sur place.</figcaption></figure>
+<h2>Paramètres <span class="new">NOUVEAU</span></h2>
+<p>Dans le menu <b>Administration</b>, chaque répertoire a son entrée : <b>Sites</b>, <b>Dépôts</b>, <b>Catégories d'articles</b>, <b>Comptes de trésorerie</b>. Chaque page n'affiche que son répertoire.</p>
+<figure><img src="img/parametres.png" alt=""><figcaption>Administration › Sites : les sites, modifiables sur place, et la numérotation par site.</figcaption></figure>
+<figure><img src="img/parametres-comptes.png" alt=""><figcaption>Administration › Comptes de trésorerie.</figcaption></figure>
+<div class="grid2"><figure><img src="img/parametres-depots.png" alt=""><figcaption>Administration › Dépôts.</figcaption></figure><figure><img src="img/parametres-categories.png" alt=""><figcaption>Administration › Catégories d'articles.</figcaption></figure></div>
 <ul>
-  <li><strong>Dépôts</strong> : lieux où le stock est tenu (entrepôt, magasin, véhicule…). Chaque ligne se modifie sur place ; la coche en bout de ligne enregistre.</li>
+  <li><strong>Sites</strong> : villes ou agences (Kinshasa, Lubumbashi…). Chaque site regroupe un ou plusieurs dépôts ; son stock est la somme de ses dépôts. Le tableau indique pour chacun le nombre de dépôts, d'utilisateurs rattachés et la valeur du stock.</li>
+  <li><strong>Dépôts</strong> : lieux où le stock est tenu (entrepôt, magasin, véhicule…), chacun rattaché à un <strong>site</strong>. Chaque ligne se modifie sur place ; la coche en bout de ligne enregistre. Changer le site d'un dépôt déplace tout son stock avec lui.</li>
   <li><strong>Catégories</strong> : familles d'articles, qui servent de filtre dans les listes et les rapports.</li>
+  <li><strong>Comptes de trésorerie</strong> (Direction) : caisses, mobile money et banques, chacun rattaché à un site. On crée un compte sur la dernière ligne (code, nom, nature, site, numéro, solde d'ouverture) ; on renomme ou désactive sur place. La nature et le site sont fixés à la création, et un compte ne se désactive qu'avec un solde nul.</li>
   <li>La dernière ligne de chaque bloc sert à ajouter un dépôt ou une catégorie.</li>
 </ul>
-<div class="note warn"><b>Désactiver un dépôt</b>Un dépôt qui contient encore du stock ne peut pas être désactivé : transférez ou sortez d'abord son stock.</div>
+<div class="note warn"><b>Désactiver un dépôt ou un site</b>Un dépôt qui contient encore du stock ne peut pas être désactivé : transférez ou sortez d'abord son stock. Un site qui a encore un dépôt actif ne peut pas être désactivé : désactivez ou déplacez d'abord ses dépôts.</div>
+<h2>Numéros par site <span class="new">NOUVEAU</span></h2>
+<p>Sous la liste des sites, la case <strong>Préfixer les numéros par le code du site</strong> fait porter aux nouveaux documents le code de leur site, avec un compteur par site : FAC-2026-0001 devient FAC-LSH-2026-0001. Cela vaut pour les réservations, factures, bons de livraison, avoirs, mouvements et bons de stock, transferts entre sites, mouvements et clôtures de trésorerie. Les numéros déjà attribués ne changent pas. Le code d'un site ne contient que des lettres et des chiffres (10 au plus) ; le changer démarre une nouvelle série pour ce site.</p>
 <h2>Utilisateurs</h2>
+<figure><img src="img/user-caisses.png" alt=""><figcaption>Fiche d'un utilisateur en quatre étapes (identité, connexion, rôle, périmètre), avec le récapitulatif qui suit la saisie.</figcaption></figure>
 <p>La Direction crée les comptes, attribue à chacun son rôle (chapitre 3 : Direction, Gestionnaire de stock, Magasinier, Financier, Consultation, Audit) et active ou désactive un compte. Chaque compte se connecte avec un <strong>nom d'utilisateur</strong> (3 à 60 caractères : lettres sans accent, chiffres, point, tiret ou souligné, par exemple « cluca ») ou avec son <strong>e-mail</strong> : l'un des deux suffit, et chacun est unique. Un compte désactivé ne peut plus se connecter ; son historique est conservé.</p>
+<p><strong>Sites accessibles</strong> : cochez sur la fiche de l'utilisateur les sites où il travaille. Il ne voit alors que le stock, les mouvements, les bons, les réservations, les factures et les livraisons des dépôts de ces sites, et ne saisit un mouvement ou une réservation que dans ces dépôts. Un transfert peut toutefois envoyer de la marchandise vers un dépôt d'un autre site. Aucun site coché : l'utilisateur voit tous les sites. La <strong>Direction</strong> et l'<strong>Audit</strong> voient toujours tous les sites.</p>
 <h2>Journal d'activité</h2>
 <p>Le journal enregistre qui a fait quoi et quand : créations, modifications, suppressions, connexions et connexions refusées. Il se filtre par action, type d'élément, utilisateur et période, et chaque entrée renvoie à la fiche concernée.</p>
 
@@ -474,6 +518,23 @@ Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 
 <h2>Les mouvements</h2>
 <p>En haut de la liste, des raccourcis filtrent en un clic : <strong>Tous / Entrées / Sorties</strong>, la période (<strong>Aujourd'hui</strong>, <strong>7 jours</strong>, <strong>Ce mois</strong>, <strong>Mois dernier</strong>, <strong>Tout</strong>) et <strong>Dépenses sans justificatif</strong>. Sous les filtres, une ligne résume la sélection : entrées − sorties = solde net, et le nombre de mouvements.</p>
 <p>Onglet <strong>Liste</strong> : chaque mouvement d'argent avec son compte, son type, sa catégorie, son montant, le solde du compte après lui et un symbole de justificatif. Filtres : compte, sens, catégorie, dates, type, justificatif ; les totaux (entrées, sorties, solde net) suivent les filtres. Export Excel et PDF.</p>
+<h2>La trésorerie par site <span class="new">NOUVEAU</span></h2>
+<p>Chaque compte (caisse, mobile money, banque) et chaque échéance appartient à un site. Tableau de bord, journal, caisse du jour, position et synthèse se lisent sur le site choisi dans le sélecteur du haut, ou sur tous vos sites. À la création d'un compte, la Direction choisit son site.</p>
+<ul>
+  <li><b>Sortir de l'argent</b> : seulement d'un compte de vos sites. Une dépense, une clôture de caisse ou un règlement d'échéance sur le compte d'un autre site est refusé.</li>
+  <li><b>Envoyer de l'argent à un autre site</b> : faites un virement ; la liste du compte crédité propose les comptes de tous les sites, groupés par site. La sortie apparaît dans le journal du site qui envoie, l'entrée dans celui du site qui reçoit, avec la mention « Site A → Site B ».</li>
+  <li><b>Paiements clients</b> : un paiement entre dans un compte du site de la réservation (celui de son dépôt), de la nature qui correspond au mode de paiement.</li>
+  <li><b>Échéances</b> : une échéance suit le site de son compte ; sans compte, elle va au site indiqué dans la fenêtre.</li>
+</ul>
+<h2>Les soldes entre sites <span class="new">NOUVEAU</span></h2>
+<figure><img src="img/soldes-sites.png" alt=""><figcaption>Soldes entre sites : qui doit combien à qui, le détail par nature d'opération et le règlement par virement.</figcaption></figure>
+<p>Menu Trésorerie, <strong>Soldes entre sites</strong>. Pour chaque paire de sites, la page dit qui doit combien à l'autre, sur toute la période ou entre deux dates :</p>
+<ul>
+  <li><b>Encaissement pour un autre site</b> : quand Kinshasa encaisse une facture de Lubumbashi, Kinshasa doit ce montant à Lubumbashi.</li>
+  <li><b>Virement entre sites</b> : un virement de Kinshasa vers Lubumbashi règle cette dette ; un virement dans l'autre sens la crée.</li>
+  <li><b>Marchandise</b> : la valeur au coût de la marchandise reçue d'un autre site est montrée pour information. Elle n'entre pas dans le solde.</li>
+</ul>
+<p>Le bouton <strong>Régler par virement</strong> ouvre un virement déjà rempli : compte du site qui doit, compte du site créancier, montant et libellé. Sous les cartes, la liste des opérations renvoie à chaque facture, mouvement ou transfert.</p>
 <h2>Saisir une dépense, une recette ou un virement</h2>
 <ol class="steps">
   <li>Cliquez sur <strong>Dépense</strong>, <strong>Recette</strong> ou <strong>Virement</strong> (tableau de bord, mouvements ou fiche d'un compte).</li>

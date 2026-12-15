@@ -15,7 +15,7 @@ use App\Repositories\ActivityLogRepository;
  */
 final class ActivityController extends Controller
 {
-    public const ENTITY_TYPES = ['user', 'product', 'stock_movement', 'reservation', 'invoice', 'delivery', 'voucher', 'customer', 'supplier', 'category', 'warehouse', 'treasury_movement', 'treasury_account', 'cash_closing', 'treasury_planned'];
+    public const ENTITY_TYPES = ['user', 'product', 'stock_movement', 'reservation', 'invoice', 'delivery', 'voucher', 'customer', 'supplier', 'category', 'site', 'warehouse', 'site_transfer', 'treasury_movement', 'treasury_account', 'cash_closing', 'treasury_planned', 'settings', 'purchase_order'];
 
     /** Actions journalisées (filtre « Action »). */
     public const ACTIONS = ['create', 'update', 'delete', 'login', 'login_failed', 'logout'];
@@ -30,6 +30,8 @@ final class ActivityController extends Controller
         'invoice' => ['/invoices/{id}', 'reservations.view'],
         'delivery' => ['/deliveries/{id}', 'reservations.view'],
         'voucher' => ['/vouchers/{id}', 'stock.view'],
+        'site_transfer' => ['/transfers/{id}', 'stock.view'],
+        'purchase_order' => ['/purchases/{id}', 'purchases.view'],
     ];
 
     public function __construct(ControllerContext $ctx, private readonly ActivityLogRepository $activity)

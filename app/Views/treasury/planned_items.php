@@ -85,6 +85,10 @@ $catOptions = static function (string $direction): array {
             <?= $view->partial('partials/field', ['name' => 'amount', 'labelKey' => 'treasury.amount', 'type' => 'number', 'required' => true, 'value' => $adding ? old('amount') : '', 'attrs' => ['min' => '0.01', 'step' => '0.01']]) ?>
             <?= $view->partial('partials/field', ['name' => 'due_on', 'labelKey' => 'treasury.due_on', 'type' => 'date', 'required' => true, 'value' => $adding ? old('due_on') : $today]) ?>
             <?= $view->partial('partials/field', ['name' => 'account_id', 'labelKey' => 'treasury.account', 'type' => 'select', 'options' => $accountOptions, 'value' => $adding ? old('account_id') : '']) ?>
+            <?php if (count($siteChoices = $siteScope->choices()) > 1): ?>
+            <?= $view->partial('partials/field', ['name' => 'site_id', 'labelKey' => 'fields.site_id', 'type' => 'select', 'hint' => t('treasury.plan_site_hint'),
+                'value' => $adding ? old('site_id') : $siteScope->defaultSiteId(), 'options' => array_column($siteChoices, 'name', 'id')]) ?>
+            <?php endif; ?>
             <?= $view->partial('partials/field', ['name' => 'recurrence', 'labelKey' => 'treasury.recurrence', 'type' => 'select', 'value' => $adding ? old('recurrence') : 'none',
                 'options' => ['none' => t('treasury.once'), 'monthly' => t('treasury.monthly')]]) ?>
             <?= $view->partial('partials/field', ['name' => 'counterpart', 'labelKey' => 'treasury.counterpart', 'class' => 'span-2', 'value' => $adding ? old('counterpart') : '', 'attrs' => ['maxlength' => 120]]) ?>

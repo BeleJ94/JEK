@@ -24,7 +24,7 @@ final class TreasuryFlowTest extends DatabaseTestCase
         $this->today = date('Y-m-d');
         $opened = date('Y-m-d', strtotime('-60 days'));
         $account = fn (string $code, string $kind, float $opening): int => $this->db->insert(
-            'INSERT INTO treasury_accounts (code, name, kind, opening_balance, opened_on, balance) VALUES (:c, :n, :k, :o, :d, :o2)',
+            'INSERT INTO treasury_accounts (site_id, code, name, kind, opening_balance, opened_on, balance) VALUES (1, :c, :n, :k, :o, :d, :o2)',
             ['c' => $code, 'n' => $code . ' test', 'k' => $kind, 'o' => $opening, 'o2' => $opening, 'd' => $opened]
         );
         $this->cash = $account('CAISSE', 'cash', 1000);
@@ -54,6 +54,57 @@ final class TreasuryFlowTest extends DatabaseTestCase
         self::assertSame((int) $this->value('SELECT id FROM reservation_payments'), (int) $m['payment_id']);
         self::assertSame(10.0, $this->balance($this->momo));
         self::assertSame(1000.0, $this->balance($this->cash), 'Les autres comptes ne bougent pas');
+    }
+
+    public function testTreasuryIsReadPerSiteAndMoneyCanGoToAnotherSite(): void
+    {
+        $this->db->execute("INSERT INTO sites (id, code, name) VALUES (2, 'LSH', 'Lubumbashi')");
+        $this->db->execute("INSERT INTO warehouses (id, site_id, code, name) VALUES (2, 2, 'LS', 'Dépôt Lubumbashi')");
+        $admin = $this->sessionFor($this->createUser('admin'));
+        // Compte créé sur le site de Lubumbashi.
+        self::assertSame(302, $this->http($admin, 'POST', '/treasury/accounts', ['site_id' => '2', 'code' => 'CLSH', 'name' => 'Caisse Lubumbashi', 'kind' => 'cash', 'opening_balance' => '200', 'opened_on' => date('Y-m-d', strtotime('-60 days')), 'is_active' => '1'])->status);
+        $lsh = (int) $this->value("SELECT id FROM treasury_accounts WHERE code = 'CLSH'");
+        self::assertSame(2, (int) $this->value('SELECT site_id FROM treasury_accounts WHERE id = :id', ['id' => $lsh]));
+
+        // Financier de Lubumbashi : ne voit que ses comptes et ses mouvements.
+        $fin = $this->createUser('finance', 'fin-lsh@test.local');
+        $this->db->execute('INSERT INTO user_sites (user_id, site_id) VALUES (:u, 2)', ['u' => $fin]);
+        $finSession = $this->sessionFor($fin);
+        $accounts = json_decode($this->http($finSession, 'GET', '/treasury/accounts/data?draw=1&start=0&length=50')->body, true);
+        self::assertSame(['Caisse Lubumbashi'], array_column($accounts['data'], 'name'));
+        self::assertSame(404, $this->http($finSession, 'GET', '/treasury/accounts/' . $this->cash)->status, 'Compte du siège invisible');
+        // Pas de sortie d'un compte d'un autre site.
+        self::assertSame(422, $this->http($finSession, 'POST', '/treasury', ['type' => 'out', 'account_id' => $this->cash, 'category' => 'rent', 'amount' => '5', 'moved_on' => $this->today, 'label' => 'x'], self::AJAX)->status);
+
+        // Virement de Lubumbashi vers la banque du siège : accepté, chaque site voit sa ligne.
+        $form = $this->http($finSession, 'GET', '/treasury/create?type=transfer')->body;
+        self::assertStringContainsString('<optgroup label="Siège">', $form, 'La destination propose les comptes des autres sites');
+        self::assertSame(302, $this->http($finSession, 'POST', '/treasury', ['type' => 'transfer', 'account_id' => $lsh, 'to_account_id' => $this->bank, 'amount' => '150', 'moved_on' => $this->today])->status);
+        self::assertSame(50.0, $this->balance($lsh));
+        self::assertSame(150.0, $this->balance($this->bank));
+        $journal = json_decode($this->http($finSession, 'GET', '/treasury/data?draw=1&start=0&length=50')->body, true);
+        self::assertSame(['transfer_out'], array_column($journal['data'], 'type'));
+        self::assertStringContainsString('Lubumbashi → Siège', $journal['data'][0]['label']);
+        $all = json_decode($this->http($admin, 'GET', '/treasury/data?draw=1&start=0&length=50')->body, true);
+        self::assertSame(2, $all['recordsTotal'], 'La Direction voit les deux lignes');
+        // Sélecteur du haut sur le siège : seule l'entrée du siège.
+        self::assertSame(302, $this->http($admin, 'POST', '/site', ['site_id' => '1'])->status);
+        $siege = json_decode($this->http($admin, 'GET', '/treasury/data?draw=1&start=0&length=50')->body, true);
+        self::assertSame(['transfer_in'], array_column($siege['data'], 'type'));
+        self::assertSame(1, (int) $siege['data'][0]['cross_site']);
+
+        // Paiement d'une réservation de Lubumbashi : il entre dans la caisse de Lubumbashi.
+        $product = $this->db->insert("INSERT INTO products (sku, name, unit, cost, price) VALUES ('ART-T9', 'Savon', 'bidon', 2, 5)");
+        $this->service($this->createUser('admin'), StockService::class)->record(['type' => 'in', 'product_id' => $product, 'quantity' => '10', 'reason' => 'purchase', 'warehouse_id' => 2, 'moved_on' => $this->today]);
+        $customer = $this->db->insert("INSERT INTO customers (name, is_active) VALUES ('Client LSH', 1)");
+        $res = $this->service($fin, ReservationService::class)->create(['customer_id' => $customer, 'product_id' => $product, 'warehouse_id' => 2, 'quantity' => '2', 'unit_price' => '5', 'reserved_on' => $this->today]);
+        self::assertSame(302, $this->http($finSession, 'POST', "/reservations/$res/pay", ['amount' => '10', 'method' => 'cash', 'paid_on' => $this->today])->status);
+        self::assertSame(60.0, $this->balance($lsh));
+        self::assertSame(1000.0, $this->balance($this->cash));
+
+        // Échéance sans compte : rattachée au site de l'utilisateur.
+        self::assertSame(302, $this->http($finSession, 'POST', '/treasury/planned', ['direction' => 'out', 'category' => 'rent', 'label' => 'Loyer LSH', 'amount' => '30', 'due_on' => $this->today])->status);
+        self::assertSame(2, (int) $this->value("SELECT site_id FROM treasury_planned WHERE label = 'Loyer LSH'"));
     }
 
     public function testExpenseIncomeTransferAndCashClosing(): void

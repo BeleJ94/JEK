@@ -69,7 +69,7 @@ final class I18n
     }
 
     /** Préfixes de clés exposés au JavaScript (libellés de tableaux, statuts, messages). */
-    public const JS_PREFIXES = ['js.', 'fields.', 'role.', 'entity.', 'action.', 'user_state.', 'movement_type.', 'movement_reason.', 'stock_level.', 'stock_state.', 'reservation_state.', 'invoice_state.', 'delivery_state.', 'voucher_type.', 'voucher_state.', 'demand_class.', 'demand_trend.', 'audit_check.', 'audit_rule.', 'audit_why.', 'treasury_type.', 'treasury_category.', 'treasury_kind.'];
+    public const JS_PREFIXES = ['js.', 'fields.', 'role.', 'entity.', 'action.', 'user_state.', 'movement_type.', 'movement_reason.', 'stock_level.', 'stock_state.', 'reservation_state.', 'invoice_state.', 'delivery_state.', 'voucher_type.', 'voucher_state.', 'demand_class.', 'demand_trend.', 'audit_check.', 'audit_rule.', 'audit_why.', 'treasury_type.', 'treasury_category.', 'treasury_kind.', 'transfer_state.', 'purchase_state.'];
 
     /**
      * @param list<string> $prefixes

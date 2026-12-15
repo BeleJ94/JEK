@@ -52,7 +52,7 @@ test('utilitaires : échappement, dates, nombres, pastilles, URL, noms de fichie
 test('tableaux : chaque colonne triable existe côté serveur (SORTABLE), les libellés sont traduits', () => {
   const defs = Tables.definitions(t, 'fr');
   const repositories = { users: 'UserRepository', activity: 'ActivityLogRepository', products: 'ProductRepository', movements: 'StockRepository', suppliers: 'SupplierRepository',
-    customers: 'CustomerRepository', reservations: 'ReservationRepository', reservation_lines: 'ReservationRepository:LINE_SORTABLE', invoices: 'InvoiceRepository', deliveries: 'DeliveryRepository', vouchers: 'VoucherRepository', report_good: 'ProductRepository', report_bad: 'ProductRepository', dash_good: 'ProductRepository', dash_bad: 'ProductRepository', dash_reservations: 'ReservationRepository',
+    customers: 'CustomerRepository', reservations: 'ReservationRepository', reservation_lines: 'ReservationRepository:LINE_SORTABLE', invoices: 'InvoiceRepository', deliveries: 'DeliveryRepository', vouchers: 'VoucherRepository', transfers: 'TransferRepository', purchases: 'PurchaseRepository', report_good: 'ProductRepository', report_bad: 'ProductRepository', dash_good: 'ProductRepository', dash_bad: 'ProductRepository', dash_reservations: 'ReservationRepository',
     report_supply: 'ReportRepository:SUPPLY_SORTABLE', report_movements: 'ReportRepository:MOVEMENTS_SORTABLE', report_reservations: 'ReportRepository:RESERVATIONS_SORTABLE',
     audit: 'AuditRepository', treasury: 'TreasuryRepository', cash_closings: 'TreasuryRepository:CLOSING_SORTABLE',
     treasury_accounts: 'TreasuryRepository:ACCOUNT_SORTABLE' };
@@ -126,10 +126,10 @@ test('export : valeurs natives Excel, classeur stylé, PDF paginé et sans espac
     { name: 'Zoé Mbuyi', email: 'zoe@test.local', role: 'viewer', is_active: 0, is_locked: 0, last_login_at: null }
   ];
   const data = Exporter.tableData(defs.users.columns, rows, 'fr');
-  assert.deepEqual(data.body[0], ['Lina Kabila', 'lkabila', 'lina@test.local', fr['role.admin'], fr['user_state.active'], '27/11/2026 09:05']);
-  assert.equal(data.cells[0][5].v.toISOString(), '2026-11-27T09:05:00.000Z');
-  assert.equal(data.cells[0][5].fmt, 'dd/mm/yyyy hh:mm');
-  assert.equal(data.cells[1][5].v, null);
+  assert.deepEqual(data.body[0], ['Lina Kabila', 'lkabila', 'lina@test.local', fr['role.admin'], fr['js.sites_all'], fr['user_state.active'], '27/11/2026 09:05']);
+  assert.equal(data.cells[0][6].v.toISOString(), '2026-11-27T09:05:00.000Z');
+  assert.equal(data.cells[0][6].fmt, 'dd/mm/yyyy hh:mm');
+  assert.equal(data.cells[1][6].v, null);
 
   // Double minimal d'ExcelJS : on vérifie ce que le module configure.
   class Sheet {
@@ -168,10 +168,10 @@ test('export : valeurs natives Excel, classeur stylé, PDF paginé et sans espac
   assert.equal(sheet.rows.length, head + 2, 'En-tête du document, en-tête du tableau, deux lignes, pas de total sans colonne chiffrée');
   assert.equal(sheet.rows[head - 1].font.bold, true);
   assert.equal(sheet.rows[head - 1].fill.fgColor.argb, 'FF0A7D4F', 'Couleur demandée');
-  assert.deepEqual(sheet.autoFilter, { from: { row: head, column: 1 }, to: { row: head, column: 6 } });
+  assert.deepEqual(sheet.autoFilter, { from: { row: head, column: 1 }, to: { row: head, column: 7 } });
   assert.equal(sheet.opts.views[0].ySplit, head);
   assert.equal(sheet.columns[1].width, 60);
-  assert.equal(sheet.rows[head].cells[6].numFmt, 'dd/mm/yyyy hh:mm');
+  assert.equal(sheet.rows[head].cells[7].numFmt, 'dd/mm/yyyy hh:mm');
   assert.equal(sheet.pageSetup.orientation, 'landscape');
   assert.equal(Exporter.buildWorkbook({ Workbook }, 'Sans couleur', data).sheets[0].rows[head - 1].fill.fgColor.argb, 'FF0231CF', 'Couleur par défaut');
   assert.equal(Exporter.filtersLine({ labels: meta.labels }), 'Filtres : aucun');

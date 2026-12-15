@@ -14,11 +14,13 @@ final class SupplierRepository extends Repository
         'phone' => 's.phone',
         'entries' => 'entries',
         'last_entry' => 'last_entry',
+        'due' => 'due',
         'is_active' => 's.is_active',
     ];
 
     /** Filtres : state (active | inactive). */
-    public function datatable(DataTableRequest $dt, array $filters): array
+    /** $dueScope : restriction de sites sur o.warehouse_id pour la colonne « due » (valeur reçue non payée). */
+    public function datatable(DataTableRequest $dt, array $filters, string $dueScope = '1=1'): array
     {
         $where = [];
         if (in_array($filters['state'] ?? null, ['active', 'inactive'], true)) {
@@ -29,7 +31,8 @@ final class SupplierRepository extends Repository
             $dt,
             "s.id, s.name, s.contact, s.phone, s.email, s.is_active,
              (SELECT COUNT(*) FROM stock_movements m WHERE m.supplier_id = s.id) AS entries,
-             (SELECT MAX(m.moved_on) FROM stock_movements m WHERE m.supplier_id = s.id) AS last_entry",
+             (SELECT MAX(m.moved_on) FROM stock_movements m WHERE m.supplier_id = s.id) AS last_entry,
+             (SELECT COALESCE(SUM(o.received_value - o.paid_amount), 0) FROM purchase_orders o WHERE o.supplier_id = s.id AND o.status <> 'cancelled' AND $dueScope) AS due",
             'suppliers s',
             [],
             [],

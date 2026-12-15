@@ -5,14 +5,22 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\DataTableRequest;
+use App\Core\Database;
+use App\Security\SiteScope;
 
 /**
  * Rapports. Les rapports « bon état » et « mauvais état » lisent la liste des articles (ProductRepository) ; ceux-ci
  * agrègent les mouvements et les réservations. Chaque requête agrégée est une table dérivée « r », paginée comme une liste.
- * Les dates et identifiants insérés dans le SQL sont validés ici (date AAAA-MM-JJ, entier).
+ * Les dates et identifiants insérés dans le SQL sont validés ici (date AAAA-MM-JJ, entier). Tous se limitent aux dépôts
+ * affichés (site choisi, ou sites autorisés : App\Security\SiteScope).
  */
 final class ReportRepository extends Repository
 {
+    public function __construct(Database $db, private readonly SiteScope $scope)
+    {
+        parent::__construct($db);
+    }
+
     public const SUPPLY_SORTABLE = [
         'supplier_name' => 'r.supplier_name',
         'product_name' => 'r.product_name',
@@ -64,7 +72,7 @@ final class ReportRepository extends Repository
                     COALESCE(SUM(COALESCE(s.reserved_quantity, 0) > 0), 0) AS reserved_items,
                     COALESCE(SUM(COALESCE(s.quantity, 0) - COALESCE(s.reserved_quantity, 0) > 0), 0) AS free_items,
                     COALESCE(SUM(COALESCE(s.bad_quantity, 0) > 0), 0) AS bad_items, COALESCE(SUM(COALESCE(s.bad_quantity, 0) * p.cost), 0) AS bad_value
-               FROM products p LEFT JOIN ' . ProductRepository::quantities(self::id($filters, 'warehouse_id')) . ' ON s.product_id = p.id
+               FROM products p LEFT JOIN ' . ProductRepository::quantities(self::id($filters, 'warehouse_id'), $this->scope->sql('warehouse_id')) . ' ON s.product_id = p.id
               WHERE ' . implode(' AND ', $where ?: ['1=1']),
             $params
         ) ?? [];
@@ -80,7 +88,7 @@ final class ReportRepository extends Repository
     /** Mouvements ayant touché le mauvais état sur la période : nombre de déclassements et valeur déclassée. */
     public function downgradeTotals(array $filters): array
     {
-        [$where, $params] = self::movementConditions($filters);
+        [$where, $params] = $this->movementConditions($filters);
         $row = $this->db->fetchOne(
             "SELECT COALESCE(SUM(m.type = 'downgrade'), 0) AS n, COALESCE(SUM(IF(m.type = 'downgrade', m.quantity * COALESCE(m.unit_cost, 0), 0)), 0) AS value
                FROM stock_movements m JOIN products p ON p.id = m.product_id WHERE " . implode(' AND ', $where ?: ['1=1']),
@@ -95,7 +103,7 @@ final class ReportRepository extends Repository
     /** Entrées d'achat de la période, regroupées par fournisseur et par article. Filtres : from, to, supplier_id, warehouse_id, category_id. */
     public function supply(DataTableRequest $dt, array $filters): array
     {
-        [$where, $params] = self::supplyConditions($filters);
+        [$where, $params] = $this->supplyConditions($filters);
         $sub = "(SELECT CONCAT(COALESCE(m.supplier_id, 0), '-', m.product_id) AS id, m.supplier_id, COALESCE(s.name, '') AS supplier_name,
                         m.product_id, p.sku, p.name AS product_name, p.unit, COUNT(*) AS entries, SUM(m.quantity) AS quantity,
                         SUM(IF(m.state = 'bad', m.quantity, 0)) AS bad_quantity, SUM(m.quantity * COALESCE(m.unit_cost, 0)) AS amount, MAX(m.moved_on) AS last_entry
@@ -108,7 +116,7 @@ final class ReportRepository extends Repository
     /** @return array{entries: int, amount: float, suppliers: int, products: int} */
     public function supplyTotals(array $filters): array
     {
-        [$where, $params] = self::supplyConditions($filters);
+        [$where, $params] = $this->supplyConditions($filters);
         $row = $this->db->fetchOne(
             'SELECT COUNT(*) AS entries, COALESCE(SUM(m.quantity * COALESCE(m.unit_cost, 0)), 0) AS amount,
                     COUNT(DISTINCT m.supplier_id) AS suppliers, COUNT(DISTINCT m.product_id) AS products
@@ -119,9 +127,9 @@ final class ReportRepository extends Repository
         return ['entries' => (int) ($row['entries'] ?? 0), 'amount' => (float) ($row['amount'] ?? 0), 'suppliers' => (int) ($row['suppliers'] ?? 0), 'products' => (int) ($row['products'] ?? 0)];
     }
 
-    private static function supplyConditions(array $filters): array
+    private function supplyConditions(array $filters): array
     {
-        [$where, $params] = self::movementConditions($filters);
+        [$where, $params] = $this->movementConditions($filters);
         array_unshift($where, "m.type = 'in'", "m.reason = 'purchase'");
         if (($supplier = self::id($filters, 'supplier_id')) !== null) {
             $where[] = 'm.supplier_id = ' . $supplier;
@@ -139,19 +147,23 @@ final class ReportRepository extends Repository
      */
     public function movements(DataTableRequest $dt, array $filters): array
     {
-        [$from, $to] = self::period($filters);
+        [$start, $to] = self::period($filters);
         $warehouse = self::id($filters, 'warehouse_id');
-        // Effet d'un mouvement sur le stock physique du périmètre (tous dépôts, ou le dépôt choisi).
-        $transfer = $warehouse !== null ? "IF(m.to_warehouse_id = $warehouse, m.quantity, -m.quantity)" : '0';
+        // Effet d'un mouvement sur le stock physique du périmètre (le dépôt choisi, sinon les dépôts affichés) : un transfert
+        // compte en entrée s'il arrive dans le périmètre, en sortie s'il en part, pour rien s'il y reste.
+        $inside = static fn (string $column): string => $warehouse !== null ? "$column = $warehouse" : '';
+        $from = $warehouse !== null ? $inside('m.warehouse_id') : $this->scope->sql('m.warehouse_id');
+        $dest = $warehouse !== null ? $inside('m.to_warehouse_id') : $this->scope->sql('m.to_warehouse_id');
+        $transfer = "(IF(COALESCE($dest, 0), m.quantity, 0) - IF($from, m.quantity, 0))";
         $delta = "CASE m.type WHEN 'in' THEN m.quantity WHEN 'out' THEN -m.quantity WHEN 'adjust' THEN m.quantity WHEN 'transfer' THEN $transfer ELSE 0 END";
-        $in = "m.moved_on BETWEEN '$from' AND '$to'";
-        $join = 'm.product_id = p.id' . ($warehouse !== null ? " AND (m.warehouse_id = $warehouse OR m.to_warehouse_id = $warehouse)" : '');
+        $in = "m.moved_on BETWEEN '$start' AND '$to'";
+        $join = "m.product_id = p.id AND ($from OR COALESCE($dest, 0))";
         [$where, $params] = self::category($filters, 'p');
         $sub = "(SELECT p.id, p.sku, p.name, p.unit, c.name AS category_name,
-                        COALESCE(SUM(IF(m.moved_on < '$from', $delta, 0)), 0) AS opening,
-                        COALESCE(SUM(IF($in AND m.type = 'in', m.quantity, 0)), 0) AS qty_in,
-                        COALESCE(SUM(IF($in AND m.type = 'out', m.quantity, 0)), 0) AS qty_out,
-                        COALESCE(SUM(IF($in AND m.type = 'transfer', $transfer, 0)), 0) AS transfers,
+                        COALESCE(SUM(IF(m.moved_on < '$start', $delta, 0)), 0) AS opening,
+                        COALESCE(SUM(IF($in AND m.type = 'in' AND m.reason <> 'transit', m.quantity, 0)), 0) AS qty_in,
+                        COALESCE(SUM(IF($in AND m.type = 'out' AND m.reason <> 'transit', m.quantity, 0)), 0) AS qty_out,
+                        COALESCE(SUM(IF($in, CASE WHEN m.type = 'transfer' THEN $transfer WHEN m.reason = 'transit' THEN IF(m.type = 'in', m.quantity, -m.quantity) ELSE 0 END, 0)), 0) AS transfers,
                         COALESCE(SUM(IF($in AND m.type = 'adjust', m.quantity, 0)), 0) AS adjusted,
                         COALESCE(SUM(IF($in, CASE m.type WHEN 'downgrade' THEN m.quantity WHEN 'restore' THEN -m.quantity ELSE 0 END, 0)), 0) AS downgraded,
                         COALESCE(SUM(IF(m.moved_on <= '$to', $delta, 0)), 0) AS closing,
@@ -165,11 +177,11 @@ final class ReportRepository extends Repository
     /** @return array{moves: int, entries: int, exits: int, products: int, value_in: float, value_out: float} */
     public function movementTotals(array $filters): array
     {
-        [$where, $params] = self::movementConditions($filters);
+        [$where, $params] = $this->movementConditions($filters);
         $row = $this->db->fetchOne(
-            "SELECT COUNT(*) AS moves, COALESCE(SUM(m.type = 'in'), 0) AS entries, COALESCE(SUM(m.type = 'out'), 0) AS exits, COUNT(DISTINCT m.product_id) AS products,
-                    COALESCE(SUM(IF(m.type = 'in', m.quantity * COALESCE(m.unit_cost, 0), 0)), 0) AS value_in,
-                    COALESCE(SUM(IF(m.type = 'out', m.quantity * COALESCE(m.unit_cost, 0), 0)), 0) AS value_out
+            "SELECT COUNT(*) AS moves, COALESCE(SUM(m.type = 'in' AND m.reason <> 'transit'), 0) AS entries, COALESCE(SUM(m.type = 'out' AND m.reason <> 'transit'), 0) AS exits, COUNT(DISTINCT m.product_id) AS products,
+                    COALESCE(SUM(IF(m.type = 'in' AND m.reason <> 'transit', m.quantity * COALESCE(m.unit_cost, 0), 0)), 0) AS value_in,
+                    COALESCE(SUM(IF(m.type = 'out' AND m.reason <> 'transit', m.quantity * COALESCE(m.unit_cost, 0), 0)), 0) AS value_out
                FROM stock_movements m JOIN products p ON p.id = m.product_id WHERE " . implode(' AND ', $where ?: ['1=1']),
             $params
         ) ?? [];
@@ -195,12 +207,12 @@ final class ReportRepository extends Repository
                         COALESCE(o.unpaid, 0) AS reserved_unpaid, COALESCE(o.paid, 0) AS reserved_paid,
                         COALESCE(s.quantity, 0) - COALESCE(o.unpaid, 0) - COALESCE(o.paid, 0) AS available, COALESCE(o.amount, 0) AS reserved_amount
                    FROM products p LEFT JOIN categories c ON c.id = p.category_id
-                   LEFT JOIN " . ProductRepository::quantities($warehouse) . " ON s.product_id = p.id
+                   LEFT JOIN " . ProductRepository::quantities($warehouse, $this->scope->sql('warehouse_id')) . " ON s.product_id = p.id
                    LEFT JOIN (SELECT l.product_id, SUM(IF(r.paid_on IS NULL, l.quantity - l.delivered_quantity, 0)) AS unpaid,
                                      SUM(IF(r.paid_on IS NOT NULL, l.quantity - l.delivered_quantity, 0)) AS paid,
                                      SUM(ROUND(ROUND((l.quantity - l.delivered_quantity) * l.unit_price * (1 - l.discount / 100), 2) * (1 + l.tax_rate / 100), 2)) AS amount
                                 FROM reservation_lines l JOIN reservations r ON r.id = l.reservation_id
-                               WHERE r.status = 'open' AND l.quantity > l.delivered_quantity" . ($warehouse !== null ? " AND r.warehouse_id = $warehouse" : '') . " GROUP BY l.product_id) o ON o.product_id = p.id
+                               WHERE r.status = 'open' AND l.quantity > l.delivered_quantity AND " . $this->scope->sql('r.warehouse_id') . ($warehouse !== null ? " AND r.warehouse_id = $warehouse" : '') . " GROUP BY l.product_id) o ON o.product_id = p.id
                   WHERE " . implode(' AND ', $where) . ') r';
         $view = [
             'reserved' => 'r.reserved_unpaid + r.reserved_paid > 0', 'unpaid' => 'r.reserved_unpaid > 0', 'paid' => 'r.reserved_paid > 0', 'free' => 'r.available > 0',
@@ -212,11 +224,12 @@ final class ReportRepository extends Repository
     // ------------------------------------------------------------------ Filtres communs
 
     /** Conditions sur les mouvements (alias m, articles p) : période, dépôt (origine ou destination), catégorie, état. */
-    private static function movementConditions(array $filters): array
+    private function movementConditions(array $filters): array
     {
         [$from, $to] = self::period($filters);
         [$where, $params] = self::category($filters, 'p');
         $where[] = "m.moved_on BETWEEN '$from' AND '$to'";
+        $where[] = $this->scope->sql('m.warehouse_id', 'm.to_warehouse_id');
         if (($warehouse = self::id($filters, 'warehouse_id')) !== null) {
             $where[] = "(m.warehouse_id = $warehouse OR m.to_warehouse_id = $warehouse)";
         }

@@ -12,13 +12,16 @@ use App\Domain\Treasury;
 use App\Repositories\StockRepository;
 use App\Repositories\TreasuryRepository;
 use App\Security\Auth;
+use App\Security\SiteScope;
 
 /**
  * Trésorerie. Règles :
  * - un compte ne passe jamais sous zéro (on ne sort pas plus que ce qu'il contient) ;
  * - un mouvement ne se modifie pas ; une erreur se corrige par un mouvement inverse ;
  * - une journée de caisse clôturée est verrouillée : plus aucun mouvement daté de ce jour ou d'avant sur ce compte ;
- * - pas de date future.
+ * - pas de date future ;
+ * - chaque compte appartient à un site : on ne sort de l'argent que d'un compte de ses sites, mais un virement peut aller
+ *   vers le compte d'un autre site (le site qui reçoit voit l'entrée dans son journal).
  */
 final class TreasuryService
 {
@@ -33,6 +36,8 @@ final class TreasuryService
         private readonly StockRepository $locks,
         private readonly ActivityLogger $logger,
         private readonly Auth $auth,
+        private readonly SiteScope $scope,
+        private readonly \App\Core\Numbering $numbering,
     ) {
     }
 
@@ -45,9 +50,10 @@ final class TreasuryService
      * Encaissement automatique d'un paiement client (appelé par ReservationService, dans sa transaction),
      * sur le compte qui correspond au mode de paiement. Sans compte actif, rien n'est enregistré.
      */
-    public function recordCustomerPayment(int $paymentId, int $reservationId, string $reservationRef, ?string $customer, string $method, float $amount, string $paidOn, ?string $paymentRef): void
+    public function recordCustomerPayment(int $paymentId, int $reservationId, string $reservationRef, ?string $customer, string $method, float $amount, string $paidOn, ?string $paymentRef, ?int $accountId = null): void
     {
-        $account = $this->treasury->defaultAccount(Treasury::kindForMethod($method));
+        // Facture confiée à un compte pour encaissement : l'argent entre dans ce compte.
+        $account = $accountId !== null ? $this->treasury->lockAccount($accountId) : $this->treasury->defaultAccount(Treasury::kindForMethod($method), $this->treasury->reservationSite($reservationId));
         if ($account === null) {
             return;
         }
@@ -76,12 +82,25 @@ final class TreasuryService
             'supplier_id' => 'int',
             'document' => 'string|max:60',
         ]);
+        $this->own((int) $data['account_id']);
         $day = $this->day($input);
 
         return $this->write((int) $data['account_id'], $type, $data['category'], (float) $data['amount'], $day, [
             'label' => $data['label'], 'counterpart' => $data['counterpart'], 'document' => $data['document'],
             'supplier_id' => $type === Treasury::OUT && $data['supplier_id'] ? $data['supplier_id'] : null,
         ]);
+    }
+
+    /**
+     * Paiement d'une commande fournisseur (appelé par PurchaseService, dans sa transaction) : dépense « Achat fournisseur »
+     * sur un compte de mes sites, reliée à la commande et au fournisseur. Champs de $extra : label, counterpart, document,
+     * supplier_id, purchase_order_id.
+     */
+    public function recordSupplierPayment(int $accountId, float $amount, string $day, array $extra): int
+    {
+        $this->own($accountId);
+
+        return $this->write($accountId, Treasury::OUT, 'supplier_purchase', $amount, $day, $extra, false);
     }
 
     /** Virement interne (versement en banque, retrait, approvisionnement de caisse). Champs : account_id, to_account_id, amount, moved_on, label. */
@@ -97,8 +116,14 @@ final class TreasuryService
         if ((int) $data['account_id'] === (int) $data['to_account_id']) {
             throw ValidationException::withMessage('to_account_id', t('treasury.error_same_account'));
         }
+        $from = $this->own((int) $data['account_id']);
+        $to = $this->treasury->lockAccount((int) $data['to_account_id']) ?? throw ValidationException::withMessage('to_account_id', t('treasury.error_account'));
         $day = $this->day($input);
         $label = $data['label'] ?: t('treasury_category.transfer');
+        if ((int) $from['site_id'] !== (int) $to['site_id']) {
+            // Virement vers un autre site : le libellé dit d'où vient l'argent et où il va.
+            $label .= ' · ' . $from['site_name'] . ' → ' . ($this->siteName((int) $to['site_id']));
+        }
 
         return $this->locked(fn (): int => $this->db->transaction(function () use ($data, $day, $label): int {
             // Verrouillage dans l'ordre des identifiants : deux virements croisés ne se bloquent pas.
@@ -136,6 +161,8 @@ final class TreasuryService
             throw ValidationException::withMessage('closed_on', t('stock.error_future'));
         }
 
+        $this->own((int) $data['account_id']);
+
         return $this->locked(fn (): int => $this->db->transaction(function () use ($data, $day, $denominations): int {
             $account = $this->treasury->lockAccount((int) $data['account_id']) ?? throw ValidationException::withMessage('account_id', t('treasury.error_account'));
             if ($account['kind'] !== 'cash') {
@@ -151,7 +178,7 @@ final class TreasuryService
             $expected = $this->treasury->balanceAt((int) $account['id'], $day);
             $counted = round((float) $data['counted'], 2);
             $difference = Treasury::difference($expected, $counted);
-            $reference = $this->treasury->nextReference('CL', 'cash_closings', $day);
+            $reference = $this->numbering->next('cash_closings', 'CL', $day, (int) $account['site_id']);
             $id = $this->treasury->insertClosing([
                 'reference' => $reference, 'account_id' => (int) $account['id'], 'closed_on' => $day, 'expected' => $expected,
                 'counted' => $counted, 'denominations' => $denominations !== [] ? json_encode($denominations) : null,
@@ -189,10 +216,15 @@ final class TreasuryService
             'account_id' => 'int',
             'recurrence' => 'string|in:' . implode(',', Treasury::RECURRENCES),
         ]);
-        if ($data['account_id'] && $this->treasury->account((int) $data['account_id']) === null) {
-            throw ValidationException::withMessage('account_id', t('treasury.error_account'));
+        if ($data['account_id']) {
+            $siteId = (int) $this->own((int) $data['account_id'])['site_id'];
+        } else {
+            $siteId = (int) ($input['site_id'] ?? 0) ?: $this->scope->defaultSiteId();
+            if ($siteId === null || !$this->scope->allowsSite($siteId) || !$this->treasury->activeSiteExists($siteId)) {
+                throw ValidationException::withMessage('site_id', t('treasury.error_site'));
+            }
         }
-        $row = ['direction' => $direction, 'category' => $data['category'], 'label' => $data['label'], 'counterpart' => $data['counterpart'],
+        $row = ['site_id' => $siteId, 'direction' => $direction, 'category' => $data['category'], 'label' => $data['label'], 'counterpart' => $data['counterpart'],
             'amount' => round((float) $data['amount'], 2), 'due_on' => $data['due_on'], 'account_id' => $data['account_id'] ?: null,
             'recurrence' => $data['recurrence'] ?: 'none', 'created_by' => $this->auth->user()?->id];
         $id = $this->treasury->insertPlanned($row);
@@ -216,6 +248,7 @@ final class TreasuryService
             'amount' => 'required|numeric|min:0.01|max:999999999',
             'document' => 'string|max:60',
         ]);
+        $this->own((int) $data['account_id']);
         $day = $this->day($input);
 
         return $this->locked(fn (): int => $this->db->transaction(function () use ($plan, $data, $day, $id): int {
@@ -224,7 +257,7 @@ final class TreasuryService
             ], false);
             $this->treasury->settlePlanned($id, $movement, $day);
             if ($plan['recurrence'] === 'monthly') {
-                $this->treasury->insertPlanned(['direction' => $plan['direction'], 'category' => $plan['category'], 'label' => $plan['label'],
+                $this->treasury->insertPlanned(['site_id' => $plan['site_id'], 'direction' => $plan['direction'], 'category' => $plan['category'], 'label' => $plan['label'],
                     'counterpart' => $plan['counterpart'], 'amount' => $plan['amount'], 'due_on' => Treasury::nextMonth((string) $plan['due_on']),
                     'account_id' => $plan['account_id'], 'recurrence' => 'monthly', 'created_by' => $this->auth->user()?->id]);
             }
@@ -284,7 +317,11 @@ final class TreasuryService
                 if (!isset($data['kind'])) {
                     throw Validator::fail('kind', 'required');
                 }
-                $row = ['code' => $data['code'], 'name' => $data['name'], 'kind' => $data['kind'], 'number' => $data['number'],
+                $siteId = (int) ($input['site_id'] ?? 0) ?: $this->scope->defaultSiteId();
+                if ($siteId === null || !$this->scope->allowsSite($siteId) || !$this->treasury->activeSiteExists($siteId)) {
+                    throw ValidationException::withMessage('site_id', t('treasury.error_site'));
+                }
+                $row = ['site_id' => $siteId, 'code' => $data['code'], 'name' => $data['name'], 'kind' => $data['kind'], 'number' => $data['number'],
                     'opening_balance' => round((float) ($data['opening_balance'] ?? 0), 2),
                     'opened_on' => Validator::validate($input, ['opened_on' => 'date'])['opened_on'] ?? date('Y-m-d'), 'is_active' => $data['is_active']];
                 $id = $this->treasury->createAccount($row);
@@ -330,7 +367,7 @@ final class TreasuryService
             if ($value < 0 && $balance < 0) {
                 throw ValidationException::withMessage('amount', t('treasury.error_balance', ['balance' => format_money((float) $account['balance'])]));
             }
-            $reference = $this->treasury->nextReference('TR', 'treasury_movements', $day);
+            $reference = $this->numbering->next('treasury_movements', 'TR', $day, (int) $account['site_id']);
             $id = $this->treasury->insertMovement($extra + [
                 'reference' => $reference, 'account_id' => $accountId, 'type' => $type, 'category' => $category,
                 'amount' => $value, 'balance_after' => $balance, 'moved_on' => $day, 'created_by' => $this->auth->user()?->id,
@@ -343,6 +380,17 @@ final class TreasuryService
         };
 
         return $standalone ? $this->locked(fn (): int => $this->db->transaction($work)) : $this->locked($work);
+    }
+
+    /** Compte d'un site autorisé, dont on peut sortir de l'argent ou qu'on peut clôturer. */
+    private function own(int $accountId): array
+    {
+        return $this->treasury->account($accountId) ?? throw ValidationException::withMessage('account_id', t('treasury.error_account'));
+    }
+
+    private function siteName(int $siteId): string
+    {
+        return (string) $this->db->fetchValue('SELECT name FROM sites WHERE id = :id', ['id' => $siteId]);
     }
 
     /** Numérotation tenue jusqu'à la fin de la transaction (verrou nommé réentrant). */

@@ -4,12 +4,20 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Core\Database;
+use App\Security\SiteScope;
+
 /**
  * Demande des articles : quantités livrées aux clients (sorties « vente ») moins les retours clients (entrées « retour »),
  * lues dans le journal des mouvements. Le classement lui-même est fait par App\Domain\Demand.
  */
 final class DemandRepository extends Repository
 {
+    public function __construct(Database $db, private readonly SiteScope $scope)
+    {
+        parent::__construct($db);
+    }
+
     /**
      * Colonnes du classement que l'on peut trier. Le tri se fait en PHP sur les lignes calculées (ProductController::demand) :
      * la valeur est la clé de ligne utilisée ; la classe se trie comme le rang.
@@ -46,10 +54,12 @@ final class DemandRepository extends Repository
             'f2' => $period['prev_from'], 't2' => $period['prev_to'],
             'f3' => $period['prev_from'], 't3' => $period['to'],
         ];
-        $mWarehouse = $lWarehouse = '';
+        // Dépôts affichés (App\Security\SiteScope), puis le dépôt choisi dans le filtre.
+        $mWarehouse = ' AND ' . $this->scope->sql('m.warehouse_id');
+        $lWarehouse = ' WHERE ' . $this->scope->sql('warehouse_id');
         if (!empty($filters['warehouse_id'])) {
-            $mWarehouse = ' AND m.warehouse_id = :w1';
-            $lWarehouse = ' WHERE warehouse_id = :w2';
+            $mWarehouse .= ' AND m.warehouse_id = :w1';
+            $lWarehouse .= ' AND warehouse_id = :w2';
             $params['w1'] = $params['w2'] = (int) $filters['warehouse_id'];
         }
         if (!empty($filters['category_id'])) {
@@ -87,9 +97,9 @@ final class DemandRepository extends Repository
     public function monthly(string $from, string $to, array $filters): array
     {
         $params = ['f' => $from, 't' => $to];
-        $warehouse = '';
+        $warehouse = ' AND ' . $this->scope->sql('m.warehouse_id');
         if (!empty($filters['warehouse_id'])) {
-            $warehouse = ' AND m.warehouse_id = :w';
+            $warehouse .= ' AND m.warehouse_id = :w';
             $params['w'] = (int) $filters['warehouse_id'];
         }
         $rows = $this->db->fetchAll(

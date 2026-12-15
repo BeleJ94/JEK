@@ -27,7 +27,13 @@ $common = 'id="' . e($fieldId) . '" name="' . e($name) . '" class="input"' . ($r
     <?php elseif ($type === 'select'): ?>
         <select <?= $common ?>>
             <?php foreach ($options as $optValue => $optLabel): ?>
+                <?php if (is_array($optLabel)): /* groupe : libellé => [valeur => libellé] */ ?>
+                <optgroup label="<?= e($optValue) ?>">
+                    <?php foreach ($optLabel as $v => $l): ?><option value="<?= e($v) ?>"<?= (string) $v === (string) $value ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?>
+                </optgroup>
+                <?php else: ?>
                 <option value="<?= e($optValue) ?>"<?= (string) $optValue === (string) $value ? ' selected' : '' ?>><?= e($optLabel) ?></option>
+                <?php endif; ?>
             <?php endforeach; ?>
         </select>
     <?php else: ?>

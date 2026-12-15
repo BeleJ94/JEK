@@ -119,6 +119,79 @@ final class SalesDocuments
     }
 
     /**
+     * Bon de transfert entre sites (PDF) : il accompagne la marchandise ; le site d'arrivée y note les quantités reçues.
+     *
+     * @param list<array> $lines lignes du bon (envoyé, reçu)
+     */
+    public static function transfer(array $t, array $lines): array
+    {
+        $word = t('transfers.document');
+        $rows = [];
+        $total = 0.0;
+        foreach ($lines as $i => $line) {
+            $total += (float) $line['quantity'];
+            $rows[] = ['no' => (string) ($i + 1), 'label' => $line['product_name'], 'sub' => $line['sku'],
+                'visits' => format_qty($line['quantity']) . ' ' . $line['unit'],
+                'amount' => $line['received_quantity'] !== null ? format_qty($line['received_quantity']) . ' ' . $line['unit'] : '……………'];
+        }
+
+        return [
+            'doc' => 'invoice', 'site' => '', 'word' => $word, 'number' => (string) $t['reference'], 'stamp' => t('transfer_state.' . $t['status']), 'state' => 'due',
+            'customer' => ['title' => t('vouchers.route'), 'lines' => [$t['from_site'] . ' · ' . $t['from_name'], '→ ' . $t['to_site'] . ' · ' . $t['to_name']]],
+            'payments' => ['title' => '', 'rows' => []],
+            'file' => strtolower((string) $t['reference']) . '.pdf',
+            'title' => $word . ' ' . $t['reference'],
+            'meta' => array_values(array_filter([
+                [t('transfers.shipped_on'), format_date($t['shipped_on']), true],
+                $t['received_on'] ? [t('transfers.received_on'), format_date($t['received_on']), false] : null,
+                [t('vouchers.goods_state'), t('stock_state.' . $t['state']), false],
+                $t['carrier'] ? [t('transfers.carrier'), $t['carrier'], false] : null,
+            ])),
+            'head' => ['#', t('fields.product_id'), t('transfers.sent'), t('transfers.received')],
+            'lines' => $rows,
+            'notes' => array_values(array_filter([$t['notes'], $t['receipt_notes'], t('transfers.sign_note')])),
+            'totals' => [[t('vouchers.items'), (string) count($rows)]],
+            'due' => [t('deliveries.total_qty'), format_qty($total)],
+            'footer' => $t['reference'] . ' · ' . format_date($t['shipped_on']),
+        ] + self::signatures([
+            [t('sign.sent_by'), $t['from_site'] . ' · ' . $t['from_name']], [t('transfers.carrier'), $t['carrier'] ?: null], [t('sign.received_by'), $t['to_site'] . ' · ' . $t['to_name']],
+        ]);
+    }
+
+    /** Bon de commande fournisseur : articles, quantités, coûts (si $amounts), total ; reçu à date. */
+    public static function purchaseOrder(array $o, array $lines, bool $amounts): array
+    {
+        $word = t('purchases.document');
+        $rows = [];
+        foreach ($lines as $i => $line) {
+            $rows[] = ['no' => (string) ($i + 1), 'label' => $line['product_name'],
+                'sub' => $line['sku'] . ($amounts ? ' · ' . format_money((float) $line['unit_cost']) . ' / ' . $line['unit'] : ''),
+                'visits' => format_qty($line['quantity']) . ' ' . $line['unit'],
+                'amount' => $amounts ? format_money((float) $line['amount']) : format_qty($line['received_quantity']) . ' ' . $line['unit']];
+        }
+
+        return [
+            'doc' => 'invoice', 'site' => '', 'word' => $word, 'number' => (string) $o['reference'], 'stamp' => t('purchase_state.' . $o['status']), 'state' => 'due',
+            'customer' => ['title' => t('purchases.supplier'), 'lines' => array_values(array_filter([$o['supplier_name'], $o['supplier_phone']]))],
+            'payments' => ['title' => '', 'rows' => []],
+            'file' => strtolower((string) $o['reference']) . '.pdf',
+            'title' => $word . ' ' . $o['reference'],
+            'meta' => array_values(array_filter([
+                [t('purchases.ordered_on'), format_date($o['ordered_on']), true],
+                $o['expected_on'] ? [t('purchases.expected_on'), format_date($o['expected_on']), false] : null,
+                [t('purchases.deliver_to'), $o['site_name'] . ' · ' . $o['warehouse_name'], false],
+                $o['supplier_ref'] ? [t('purchases.supplier_ref'), $o['supplier_ref'], false] : null,
+            ])),
+            'head' => ['#', t('fields.product_id'), t('fields.quantity'), $amounts ? t('vouchers.amount') : t('purchases.received')],
+            'lines' => $rows,
+            'notes' => array_values(array_filter([$o['notes']])),
+            'totals' => [[t('vouchers.items'), (string) count($rows)]],
+            'due' => $amounts ? [t('purchases.total'), format_money((float) $o['total'])] : [t('vouchers.items'), (string) count($rows)],
+            'footer' => $o['reference'] . ' · ' . format_date($o['ordered_on']),
+        ] + self::signatures([[t('sign.issued_by'), null], [t('purchases.supplier'), $o['supplier_name']]]);
+    }
+
+    /**
      * Cadres de signature d'un document : chaque signataire a son cadre (nom, date, signature et cachet).
      *
      * @param list<array{0: string, 1: ?string}> $signers [rôle, précision (entreprise, dépôt, client…)]

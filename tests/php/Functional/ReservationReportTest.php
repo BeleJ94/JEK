@@ -195,7 +195,7 @@ final class ReservationReportTest extends DatabaseTestCase
         } catch (ValidationException $e) {
             self::assertStringContainsString('4 bidon', $e->errors['quantity']);
         }
-        $second = $this->db->insert("INSERT INTO warehouses (code, name) VALUES ('MG', 'Magasin')");
+        $second = $this->db->insert("INSERT INTO warehouses (site_id, code, name) VALUES (1, 'MG', 'Magasin')");
         foreach ([
             ['type' => 'out', 'quantity' => '5', 'reason' => 'consumption'],
             ['type' => 'transfer', 'quantity' => '5', 'to_warehouse_id' => $second],
@@ -554,6 +554,21 @@ final class ReservationReportTest extends DatabaseTestCase
             self::assertSame('Savon 1 L', $list['data'][0]['articles']);
 
             $clerk = $this->sessionFor($this->createUser('clerk'));
+            // Fiche réservation : chaque bon non signé a son bouton « Faire signer » et sa fenêtre (imprimer, puis déposer).
+            $page = $this->http($clerk, 'GET', "/reservations/$id")->body;
+            self::assertStringContainsString('data-dialog-open="dlg-sign-' . $first . '"', $page);
+            self::assertStringContainsString('id="dlg-sign-' . $second . '"', $page);
+            self::assertStringContainsString("/deliveries/$first/sign", $page);
+            self::assertStringNotContainsString("/deliveries/$first/signed", $page);
+            // Fiche facture : même parcours et mêmes bons ; le Financier voit les bons, sans « Faire signer ».
+            $invoice = (int) $this->value('SELECT id FROM invoices WHERE reservation_id = :id', ['id' => $id]);
+            $adminPage = $this->http($this->sessionFor($this->createUser('admin')), 'GET', "/invoices/$invoice")->body;
+            self::assertStringContainsString('rs-steps', $adminPage);
+            self::assertStringContainsString('id="dlg-sign-' . $first . '"', $adminPage);
+            $financePage = $this->http($this->sessionFor($this->createUser('finance')), 'GET', "/invoices/$invoice")->body;
+            self::assertStringContainsString('data-doc-pdf="delivery-' . $first . '"', $financePage);
+            self::assertStringNotContainsString('dlg-sign-', $financePage);
+            $clerk = $this->sessionFor($this->createUser('clerk'));
             $sheet = $this->http($clerk, 'GET', "/deliveries/$first")->body;
             self::assertStringContainsString("/deliveries/$first/sign", $sheet);
             self::assertStringContainsString("/deliveries/$second", $sheet, 'Autre bon de la réservation rappelé');
@@ -592,6 +607,11 @@ final class ReservationReportTest extends DatabaseTestCase
             self::assertSame([200, $pdf, 'application/pdf'], [$served->status, $served->body, $served->headers['Content-Type']]);
             self::assertStringContainsString('inline', $served->headers['Content-Disposition']);
             self::assertSame(1, (int) $this->value("SELECT COUNT(*) FROM activity_log WHERE entity_type = 'delivery' AND entity_id = :id", ['id' => $first]));
+            // Une fois signé : plus de « Faire signer » pour ce bon, mais l'aperçu du bon signé.
+            $page = $this->http($clerk, 'GET', "/reservations/$id")->body;
+            self::assertStringNotContainsString('dlg-sign-' . $first . '"', $page);
+            self::assertStringContainsString("/deliveries/$first/signed", $page);
+            self::assertStringContainsString('data-file-preview', $page);
 
             // Un nouveau dépôt remplace l'ancien fichier ; l'autre bon reste à signer.
             self::assertSame(302, $this->http($clerk, 'POST', "/deliveries/$first/sign", ['received_by' => 'Paul Ilunga'], [], $upload('photo.png', $png))->status);
@@ -626,7 +646,7 @@ final class ReservationReportTest extends DatabaseTestCase
         try {
             $soap = $this->product(['sku' => 'SAV-1', 'name' => 'Savon 1 L']);
             $sponge = $this->product(['sku' => 'EPO-1', 'name' => 'Éponge']);
-            $this->db->execute("INSERT INTO warehouses (id, code, name) VALUES (2, 'MG', 'Magasin')");
+            $this->db->execute("INSERT INTO warehouses (id, site_id, code, name) VALUES (2, 1, 'MG', 'Magasin')");
             $admin = $this->sessionFor($this->admin);
             $today = date('Y-m-d');
             $year = date('Y');

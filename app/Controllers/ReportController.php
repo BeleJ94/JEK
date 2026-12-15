@@ -82,7 +82,7 @@ final class ReportController extends Controller
             'report' => $report,
             'filters' => $filters,
             'categories' => $this->reference->categories(),
-            'warehouses' => $this->reference->warehouses(),
+            'warehouses' => $this->reference->scopedWarehouses(),
             'suppliers' => $this->suppliers->options(),
         ]);
     }

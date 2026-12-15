@@ -28,6 +28,8 @@ final class ProductController extends Controller
         private readonly \App\Domain\StockSettings $settings,
         private readonly \App\Repositories\ReservationRepository $reservations,
         private readonly \App\Repositories\DemandRepository $demand,
+        private readonly \App\Repositories\TransferRepository $transfers,
+        private readonly \App\Repositories\PurchaseRepository $purchases,
     ) {
         parent::__construct($ctx);
     }
@@ -115,7 +117,7 @@ final class ProductController extends Controller
             'title' => t('nav.products'),
             'counts' => $this->products->counts(),
             'categories' => $this->reference->categories(),
-            'warehouses' => $this->reference->warehouses(),
+            'warehouses' => $this->reference->scopedWarehouses(),
             'filters' => $this->filters($request),
             'canCosts' => $this->user()->can('costs.view'),
             'canManage' => $this->user()->can('products.manage'),
@@ -150,6 +152,8 @@ final class ProductController extends Controller
             'levels' => $this->products->levels((int) $product['id']),
             'movements' => $this->stock->forProduct((int) $product['id'], 12),
             'reservations' => $this->reservations->openForProduct((int) $product['id']),
+            'transit' => $this->transfers->inTransitForProduct((int) $product['id']),
+            'purchases' => $user->can('purchases.view') ? $this->purchases->openForProduct((int) $product['id']) : [],
             'deletable' => !$this->products->hasMovements((int) $product['id']),
             'canCosts' => $user->can('costs.view'),
             'canManage' => $user->can('products.manage'),
@@ -239,7 +243,7 @@ final class ProductController extends Controller
             'item' => $product,
             'id' => $id,
             'categories' => $this->reference->categories(true),
-            'warehouses' => $this->reference->warehouses(true),
+            'warehouses' => $this->reference->scopedWarehouses(true),
             'canCosts' => $this->user()->can('costs.view'),
         ]);
     }

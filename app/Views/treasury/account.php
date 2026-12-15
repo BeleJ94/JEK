@@ -35,7 +35,7 @@ $canWrite = $canManage && $a['is_active'];
         <div>
             <h1><?= e($a['name']) ?></h1>
             <div class="page-title__meta">
-                <span><?= e($a['code'] . ' · ' . t('treasury_kind.' . $a['kind'])) ?><?= $a['number'] ? ' · ' . e($a['number']) : '' ?> · <?= e(t('treasury.opened_since', ['day' => format_date($a['opened_on']), 'amount' => format_money((float) $a['opening_balance'])])) ?></span>
+                <span><?= e($a['code'] . ' · ' . t('treasury_kind.' . $a['kind']) . ' · ' . $a['site_name']) ?><?= $a['number'] ? ' · ' . e($a['number']) : '' ?> · <?= e(t('treasury.opened_since', ['day' => format_date($a['opened_on']), 'amount' => format_money((float) $a['opening_balance'])])) ?></span>
                 <span class="fx-pill fx-pill--<?= $a['is_active'] ? 'good' : 'neutral' ?>"><?= e($a['is_active'] ? t('treasury.status_active') : t('treasury.status_inactive')) ?></span>
                 <?php if ($cash !== null && $cash['open_days'] !== null): ?>
                     <span class="fx-pill fx-pill--<?= $cash['open_days'] === 0 ? 'good' : ($cash['open_days'] > 3 ? 'bad' : 'warn') ?>"><?= e($cash['open_days'] === 0 ? t('treasury.status_closed', ['day' => format_date((string) $cash['last_closing'])]) : t('treasury.status_unclosed', ['n' => $cash['open_days']])) ?></span>

@@ -25,6 +25,7 @@ return static function (Router $r): void {
     $r->post('/login', [AuthController::class, 'login'], ['auth' => false]);
     $r->post('/logout', [AuthController::class, 'logout']);
     $r->post('/locale', [AuthController::class, 'switchLocale'], ['auth' => false]);
+    $r->post('/site', [AuthController::class, 'switchSite']);
 
     $r->get('/', [DashboardController::class, 'index'], ['permission' => 'dashboard.view']);
     $r->get('/notifications', [DashboardController::class, 'notifications'], ['permission' => 'dashboard.view']);
@@ -50,6 +51,22 @@ return static function (Router $r): void {
     $r->get('/movements/data', [MovementController::class, 'data'], $view);
     $r->get('/movements/create', [MovementController::class, 'create'], ['permission' => 'stock.move']);
     $r->post('/movements', [MovementController::class, 'store'], ['permission' => 'stock.move']);
+    // Transferts entre sites : créés par le formulaire de mouvement ; réception ou annulation sur la fiche du bon
+    $r->get('/transfers', [\App\Controllers\TransferController::class, 'index'], $view);
+    $r->get('/transfers/data', [\App\Controllers\TransferController::class, 'data'], $view);
+    $r->get('/transfers/{id}', [\App\Controllers\TransferController::class, 'show'], $view);
+    $r->post('/transfers/{id}/receive', [\App\Controllers\TransferController::class, 'receive'], ['permission' => 'stock.move']);
+    $r->post('/transfers/{id}/cancel', [\App\Controllers\TransferController::class, 'cancel'], ['permission' => 'stock.move']);
+    $purchases = ['permission' => 'purchases.view'];
+    $r->get('/purchases', [\App\Controllers\PurchaseController::class, 'index'], $purchases);
+    $r->get('/purchases/data', [\App\Controllers\PurchaseController::class, 'data'], $purchases);
+    $r->get('/purchases/create', [\App\Controllers\PurchaseController::class, 'create'], ['permission' => 'purchases.manage']);
+    $r->post('/purchases', [\App\Controllers\PurchaseController::class, 'store'], ['permission' => 'purchases.manage']);
+    $r->get('/purchases/{id}', [\App\Controllers\PurchaseController::class, 'show'], $purchases);
+    $r->post('/purchases/{id}/receive', [\App\Controllers\PurchaseController::class, 'receive'], ['permission' => 'stock.move']);
+    $r->post('/purchases/{id}/pay', [\App\Controllers\PurchaseController::class, 'pay'], ['permission' => 'treasury.manage']);
+    $r->post('/purchases/{id}/close', [\App\Controllers\PurchaseController::class, 'close'], ['permission' => 'purchases.manage']);
+
     // Bons de stock : créés avec les mouvements saisis ; justificatif déposé ensuite
     $r->get('/vouchers', [\App\Controllers\VoucherController::class, 'index'], $view);
     $r->get('/vouchers/data', [\App\Controllers\VoucherController::class, 'data'], $view);
@@ -94,6 +111,8 @@ return static function (Router $r): void {
     $r->get('/invoices/data', [\App\Controllers\InvoiceController::class, 'data'], ['permission' => 'invoices.view']);
     $r->get('/invoices/{id}', [\App\Controllers\InvoiceController::class, 'show'], ['permission' => 'invoices.view']);
     $r->post('/invoices/{id}', [\App\Controllers\InvoiceController::class, 'update'], ['permission' => 'invoices.manage']);
+    $r->post('/invoices/{id}/collect', [\App\Controllers\InvoiceController::class, 'collect'], ['permission' => 'invoices.manage']);
+    $r->post('/invoices/{id}/collect-pay', [\App\Controllers\InvoiceController::class, 'collectPay'], ['permission' => 'payments.manage']);
 
     // Livraisons : bons de livraison (créés en livrant une réservation) et bon signé par le client
     $r->get('/deliveries', [\App\Controllers\DeliveryController::class, 'index'], ['permission' => 'reservations.view']);
@@ -109,8 +128,15 @@ return static function (Router $r): void {
     // Paramètres : catégories et dépôts
     $settings = ['permission' => 'settings.manage'];
     $r->get('/settings', [SettingsController::class, 'index'], $settings);
+    $r->get('/settings/sites', [SettingsController::class, 'sites'], $settings);
+    $r->get('/settings/warehouses', [SettingsController::class, 'warehouses'], $settings);
+    $r->get('/settings/categories', [SettingsController::class, 'categories'], $settings);
+    $r->get('/settings/accounts', [SettingsController::class, 'accounts'], ['permission' => 'treasury.accounts']);
     $r->post('/settings/categories', [SettingsController::class, 'categorySave'], $settings);
     $r->post('/settings/categories/{id}', [SettingsController::class, 'categorySave'], $settings);
+    $r->post('/settings/sites', [SettingsController::class, 'siteSave'], $settings);
+    $r->post('/settings/sites/{id}', [SettingsController::class, 'siteSave'], $settings);
+    $r->post('/settings/numbering', [SettingsController::class, 'numberingSave'], $settings);
     $r->post('/settings/warehouses', [SettingsController::class, 'warehouseSave'], $settings);
     $r->post('/settings/warehouses/{id}', [SettingsController::class, 'warehouseSave'], $settings);
 
@@ -127,6 +153,7 @@ return static function (Router $r): void {
     $r->get('/treasury', [\App\Controllers\TreasuryController::class, 'index'], $tview);
     $r->get('/treasury/journal', [\App\Controllers\TreasuryController::class, 'journal'], $tview);
     $r->get('/treasury/position', [\App\Controllers\TreasuryController::class, 'position'], $tview);
+    $r->get('/treasury/sites', [\App\Controllers\TreasuryController::class, 'sites'], $tview);
     $r->get('/treasury/planned', [\App\Controllers\TreasuryController::class, 'planned'], $tview);
     $r->post('/treasury/planned', [\App\Controllers\TreasuryController::class, 'plan'], $tmanage);
     $r->post('/treasury/planned/{id}/settle', [\App\Controllers\TreasuryController::class, 'settle'], $tmanage);

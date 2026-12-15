@@ -13,6 +13,7 @@ use App\Repositories\ReferenceRepository;
 use App\Repositories\StockRepository;
 use App\Repositories\SupplierRepository;
 use App\Services\StockService;
+use App\Services\TransferService;
 
 /** Mouvements de stock : journal filtrable et saisie d'un mouvement. */
 final class MovementController extends Controller
@@ -24,6 +25,7 @@ final class MovementController extends Controller
         private readonly ReferenceRepository $reference,
         private readonly SupplierRepository $suppliers,
         private readonly StockService $service,
+        private readonly TransferService $transfers,
     ) {
         parent::__construct($ctx);
     }
@@ -37,7 +39,7 @@ final class MovementController extends Controller
             'filters' => $this->filters($request),
             'product' => ($id = $request->int('product_id')) !== null ? $this->products->find($id) : null,
             'categories' => $this->reference->categories(),
-            'warehouses' => $this->reference->warehouses(),
+            'warehouses' => $this->reference->scopedWarehouses(),
             'suppliers' => $this->suppliers->options(),
             'today' => $this->stock->dayCounts(date('Y-m-d')),
             'types' => $this->types(),
@@ -76,7 +78,9 @@ final class MovementController extends Controller
             'warehouseId' => old('warehouse_id', $request->int('warehouse_id')),
             'back' => $back,
             'products' => $this->products->options(),
-            'warehouses' => $this->reference->warehouses(true),
+            // Origine : dépôts du site choisi (ou des sites de l'utilisateur) ; destination d'un transfert : tout dépôt actif.
+            'warehouses' => $this->reference->scopedWarehouses(true),
+            'destinations' => $this->reference->warehouses(true),
             'suppliers' => $this->suppliers->options(),
             'canCosts' => $this->user()->can('costs.view'),
         ]);
@@ -86,6 +90,13 @@ final class MovementController extends Controller
     {
         // Saisie par lot (tableau des articles du formulaire) ou mouvement d'un seul article.
         $lines = $request->body['lines'] ?? null;
+        // Transfert vers un dépôt d'un autre site : la marchandise voyage, on crée une expédition (bon TS) à réceptionner.
+        if (($request->body['type'] ?? null) === Movement::TRANSFER && $this->transfers->crossesSites($request->body['warehouse_id'] ?? null, $request->body['to_warehouse_id'] ?? null)) {
+            $single = isset($request->body['product_id']) ? [(int) $request->body['product_id'] => ['quantity' => $request->body['quantity'] ?? '']] : [];
+            $id = $this->transfers->ship($request->body, is_array($lines) ? $lines : $single);
+
+            return $this->saved($request, '/transfers/' . $id, t('transfers.shipped'));
+        }
         $ids = is_array($lines) ? $this->service->recordBatch($request->body, $lines) : [$this->service->record($request->body)];
         $movement = $this->stock->find($ids[0]) ?? [];
         $message = count($ids) > 1

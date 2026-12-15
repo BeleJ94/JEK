@@ -8,16 +8,21 @@
  *
  * @var list<string> $types types que l'utilisateur peut saisir  @var string $type  @var string $state état prérempli  @var int|string|null $productId
  * @var int|string|null $warehouseId  @var int|null $back article vers lequel revenir  @var list<array> $products  @var array $lines saisie à reprendre
- * @var list<array> $warehouses  @var list<array> $suppliers  @var bool $canCosts
+ * @var list<array> $warehouses dépôts d'origine  @var list<array> $destinations dépôts de destination (tous sites)
+ * @var list<array> $suppliers  @var bool $canCosts
  */
 $view->share('pageScripts', ['js/movement.js']);
-if (count($warehouses) < 2) {
+$destinationsBySite = [];
+foreach ($destinations as $w) {
+    $destinationsBySite[$w['site_name']][] = $w;
+}
+if (count($destinations) < 2 || $warehouses === []) {
     $types = array_values(array_diff($types, ['transfer']));
 }
 $type = in_array($type, $types, true) ? $type : ($types[0] ?? 'in');
 $warehouseId = $warehouseId ?: ($warehouses[0]['id'] ?? null);
 $reasons = [];
-foreach (\App\Domain\Movement::manualReasons() + ['out_bad' => \App\Domain\Movement::BAD_OUT_REASONS] as $key => $list) {
+foreach (\App\Domain\Movement::manualReasons() + ['out_bad' => array_values(array_diff(\App\Domain\Movement::BAD_OUT_REASONS, [\App\Domain\Movement::TRANSIT]))] as $key => $list) {
     $reasons[$key] = array_map(static fn (string $r): array => ['value' => $r, 'label' => t('movement_reason.' . $r)], $list);
 }
 $err = static fn (string $name): string => field_error($name) ? '<span class="error">' . e(field_error($name)) . '</span>' : '';
@@ -65,11 +70,16 @@ $linesError = field_error('lines') ?? field_error('quantity') ?? field_error('co
                 <label for="mv-to" class="required"><?= e(t('fields.to_warehouse_id')) ?></label>
                 <select id="mv-to" name="to_warehouse_id" class="input" required data-mv-to>
                     <option value=""></option>
-                    <?php foreach ($warehouses as $w): ?>
-                        <option value="<?= e($w['id']) ?>"<?= (string) old('to_warehouse_id') === (string) $w['id'] ? ' selected' : '' ?>><?= e($w['name']) ?></option>
+                    <?php foreach ($destinationsBySite as $site => $list): ?>
+                        <optgroup label="<?= e($site) ?>">
+                        <?php foreach ($list as $w): ?>
+                            <option value="<?= e($w['id']) ?>"<?= (string) old('to_warehouse_id') === (string) $w['id'] ? ' selected' : '' ?>><?= e($w['name']) ?></option>
+                        <?php endforeach; ?>
+                        </optgroup>
                     <?php endforeach; ?>
                 </select>
                 <?= $err('to_warehouse_id') ?>
+                <?php if (count($destinationsBySite) > 1): ?><span class="hint"><?= e(t('movements.transfer_site_hint')) ?></span><?php endif; ?>
             </div>
             <div class="field" data-mv-for="in out transfer adjust" title="<?= e(t('movements.state_hint')) ?>">
                 <span class="label"><?= e(t('fields.state_of_goods')) ?></span>
@@ -157,7 +167,7 @@ $linesError = field_error('lines') ?? field_error('quantity') ?? field_error('co
 <script type="application/json" id="movement-data"><?= json_for_html([
     'selected' => $productId !== null && $productId !== '' ? (int) $productId : null,
     'products' => array_values($products),
-    'warehouses' => array_column($warehouses, 'name', 'id'),
+    'warehouses' => array_column($destinations, 'name', 'id'),
     'reasons' => $reasons,
     'states' => ['good' => t('stock_state.good'), 'bad' => t('stock_state.bad')],
     'help' => $help,

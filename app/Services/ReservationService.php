@@ -18,6 +18,7 @@ use App\Repositories\ReferenceRepository;
 use App\Repositories\ReservationRepository;
 use App\Repositories\StockRepository;
 use App\Security\Auth;
+use App\Security\SiteScope;
 
 /**
  * Réservations des clients, sur le modèle d'un document commercial : un en-tête, plusieurs lignes d'articles, des
@@ -51,6 +52,9 @@ final class ReservationService
         private readonly Auth $auth,
         private readonly StockSettings $settings,
         private readonly TreasuryService $treasury,
+        private readonly SiteScope $sites,
+        private readonly \App\Core\Numbering $numbering,
+        private readonly \App\Repositories\TreasuryRepository $accounts,
     ) {
     }
 
@@ -107,7 +111,7 @@ final class ReservationService
             throw Validator::fail('customer_id', 'in');
         }
         $warehouse = $this->reference->warehouse($data['warehouse_id']);
-        if ($warehouse === null || (int) $warehouse['is_active'] !== 1) {
+        if ($warehouse === null || (int) $warehouse['is_active'] !== 1 || !$this->sites->allowsWarehouse((int) $warehouse['id'])) {
             throw Validator::fail('warehouse_id', 'in');
         }
 
@@ -147,7 +151,7 @@ final class ReservationService
                     $rows[] = ['product' => $product, 'quantity' => $quantity, 'price' => $price, 'discount' => $discount, 'tax' => $tax];
                 }
                 $total = round($total, 2);
-                $reference = $this->reservations->nextReference($data['reserved_on']);
+                $reference = $this->numbering->forWarehouse('reservations', 'RES', $data['reserved_on'], (int) $data['warehouse_id']);
                 $id = $this->reservations->insert([
                     'reference' => $reference, 'customer_id' => (int) $customer['id'], 'customer_ref' => $data['customer_ref'], 'warehouse_id' => $warehouseId,
                     'reserved_on' => $data['reserved_on'], 'due_on' => $data['due_on'], 'total' => $total,
@@ -193,26 +197,93 @@ final class ReservationService
             'reference' => 'string|max:60',
         ]);
         $this->db->transaction(function () use ($id, $paidOn, $data): void {
-            $r = $this->reservations->lock($id) ?? throw HttpException::notFound();
-            $balance = round((float) $r['total'] - (float) $r['paid_amount'], 2);
-            if ($r['status'] === Reservation::CANCELLED || $r['paid_on'] !== null || $balance <= 0) {
-                throw ValidationException::withMessage('amount', t('reservations.error_state'));
-            }
-            $amount = round((float) ($data['amount'] ?? $balance), 2);
-            if ($amount > $balance) {
-                throw ValidationException::withMessage('amount', t('reservations.error_amount', ['balance' => format_money($balance)]));
-            }
-            $this->addPayment($id, (string) $r['reference'], (float) $r['total'], (float) $r['paid_amount'], $amount, $paidOn, $data['method'] ?? 'cash', $data['reference']);
+            $this->payLocked($this->reservations->lock($id) ?? throw HttpException::notFound(), $data, $paidOn, null);
         });
     }
 
-    private function addPayment(int $id, string $reference, float $total, float $alreadyPaid, float $amount, string $paidOn, string $method, ?string $paymentRef): void
+    /**
+     * Confie une facture à un compte de trésorerie (souvent d'un autre site) pour encaissement, ou reprend ce transfert
+     * (account_id vide). Seul le site de la facture le fait, tant qu'elle n'est pas soldée. Champs : account_id, note.
+     */
+    public function transferCollection(int $invoiceId, array $input): void
+    {
+        $invoice = $this->invoices->find($invoiceId) ?? throw HttpException::notFound();
+        if (!$this->sites->allowsSite((int) $invoice['origin_site_id'])) {
+            throw ValidationException::withMessage('account_id', t('invoices.error_collect_origin'));
+        }
+        $data = Validator::validate($input, ['account_id' => 'int', 'note' => 'string|max:255']);
+        $accountId = $data['account_id'] ?: null;
+        $this->db->transaction(function () use ($invoice, $accountId, $data): void {
+            $r = $this->reservations->lock((int) $invoice['reservation_id']) ?? throw HttpException::notFound();
+            $this->invoices->lock((int) $invoice['id']);
+            if ($accountId === null) {
+                if ($invoice['collect_account_id'] === null) {
+                    throw ValidationException::withMessage('account_id', t('invoices.error_collect_account'));
+                }
+                $this->invoices->setCollect((int) $invoice['id'], null, null, null);
+                $this->logger->log('update', 'invoice', (int) $invoice['id'], ['collect' => $invoice['collect_account'] . ' · ' . $invoice['collect_site']], ['collect' => null], (string) $invoice['reference']);
+
+                return;
+            }
+            if ($r['status'] === Reservation::CANCELLED || $r['paid_on'] !== null || round((float) $r['total'] - (float) $r['paid_amount'], 2) <= 0) {
+                throw ValidationException::withMessage('account_id', t('reservations.error_state'));
+            }
+            $account = $this->accounts->lockAccount($accountId);
+            if ($account === null || !(int) $account['is_active']) {
+                throw ValidationException::withMessage('account_id', t('invoices.error_collect_account'));
+            }
+            $site = (string) $this->db->fetchValue('SELECT name FROM sites WHERE id = :id', ['id' => $account['site_id']]);
+            $this->invoices->setCollect((int) $invoice['id'], $accountId, $data['note'], $this->auth->user()?->id);
+            $this->logger->log('update', 'invoice', (int) $invoice['id'],
+                ['collect' => $invoice['collect_account_id'] !== null ? $invoice['collect_account'] . ' · ' . $invoice['collect_site'] : null],
+                ['collect' => $account['name'] . ' · ' . $site, 'note' => $data['note']], (string) $invoice['reference']);
+        });
+    }
+
+    /**
+     * Encaissement d'une facture confiée à un compte de mes sites : même règles qu'un paiement de réservation, l'argent
+     * entre dans le compte qui a reçu la facture. Champs : amount, paid_on, method, reference.
+     */
+    public function payCollected(int $invoiceId, array $input): void
+    {
+        $invoice = $this->invoices->find($invoiceId) ?? throw HttpException::notFound();
+        if ($invoice['collect_account_id'] === null || !$this->sites->allowsSite((int) $invoice['collect_site_id']) || !$this->sites->allowsAccount((int) $invoice['collect_account_id'])) {
+            throw HttpException::notFound();
+        }
+        $paidOn = $this->day($input, 'paid_on');
+        $data = Validator::validate($input, [
+            'amount' => 'numeric|min:0.01|max:999999999',
+            'method' => 'string|in:' . implode(',', Reservation::PAYMENT_METHODS),
+            'reference' => 'string|max:60',
+        ]);
+        $this->db->transaction(function () use ($invoice, $paidOn, $data): void {
+            $r = $this->reservations->lockForCollection((int) $invoice['reservation_id']) ?? throw HttpException::notFound();
+            $this->payLocked($r, $data, $paidOn, (int) $invoice['collect_account_id']);
+        });
+    }
+
+    /** Versement sur une réservation verrouillée ; $accountId : compte imposé (facture transférée), sinon selon le mode. */
+    private function payLocked(array $r, array $data, string $paidOn, ?int $accountId): void
+    {
+        $id = (int) $r['id'];
+        $balance = round((float) $r['total'] - (float) $r['paid_amount'], 2);
+        if ($r['status'] === Reservation::CANCELLED || $r['paid_on'] !== null || $balance <= 0) {
+            throw ValidationException::withMessage('amount', t('reservations.error_state'));
+        }
+        $amount = round((float) ($data['amount'] ?? $balance), 2);
+        if ($amount > $balance) {
+            throw ValidationException::withMessage('amount', t('reservations.error_amount', ['balance' => format_money($balance)]));
+        }
+        $this->addPayment($id, (string) $r['reference'], (float) $r['total'], (float) $r['paid_amount'], $amount, $paidOn, $data['method'] ?? 'cash', $data['reference'], $accountId);
+    }
+
+    private function addPayment(int $id, string $reference, float $total, float $alreadyPaid, float $amount, string $paidOn, string $method, ?string $paymentRef, ?int $accountId = null): void
     {
         $settled = round($alreadyPaid + $amount, 2) >= round($total, 2);
         $paymentId = $this->reservations->insertPayment($id, $paidOn, $amount, $method, $paymentRef, $this->auth->user()?->id, $settled ? $paidOn : null);
         // L'argent reçu entre en trésorerie, dans le compte qui correspond au mode de paiement.
         $customerId = (int) $this->db->fetchValue('SELECT customer_id FROM reservations WHERE id = :id', ['id' => $id]);
-        $this->treasury->recordCustomerPayment($paymentId, $id, $reference, $this->customers->find($customerId)['name'] ?? null, $method, $amount, $paidOn, $paymentRef);
+        $this->treasury->recordCustomerPayment($paymentId, $id, $reference, $this->customers->find($customerId)['name'] ?? null, $method, $amount, $paidOn, $paymentRef, $accountId);
         $this->logger->log('update', 'reservation', $id, ['paid_amount' => round($alreadyPaid, 2)], ['paid_amount' => round($alreadyPaid + $amount, 2), 'paid_on' => $settled ? $paidOn : null], $reference);
     }
 
@@ -265,7 +336,7 @@ final class ReservationService
                 throw ValidationException::withMessage('lines', t('reservations.error_nothing'));
             }
             // Chaque remise a son bon de livraison numéroté, à faire signer par le client.
-            $note = $this->reservations->nextNumber('deliveries', 'BL', $deliveredOn);
+            $note = $this->numbering->forWarehouse('deliveries', 'BL', $deliveredOn, (int) $r['warehouse_id']);
             $this->reservations->insertDelivery($note, $id, $deliveredOn, $this->auth->user()?->id, $delivered);
             // Filet de sécurité : une réservation sans facture (cas anormal) est facturée à sa première livraison.
             if (!$this->invoices->existsFor($id)) {
@@ -331,7 +402,7 @@ final class ReservationService
                 if ($r['status'] === Reservation::CANCELLED || $this->invoices->existsFor($id)) {
                     throw ValidationException::withMessage('invoiced_on', t('reservations.error_state'));
                 }
-                $reference = $this->invoices->nextReference($invoicedOn);
+                $reference = $this->numbering->forWarehouse('invoices', 'FAC', $invoicedOn, (int) $r['warehouse_id']);
                 $invoiceId = $this->invoices->insert($reference, $id, $invoicedOn, $dueOn, $this->auth->user()?->id);
                 $this->logger->log('create', 'invoice', $invoiceId, null, ['reservation' => $r['reference'], 'invoiced_on' => $invoicedOn, 'due_on' => $dueOn, 'total' => (float) $r['total']], $reference);
 
@@ -405,7 +476,7 @@ final class ReservationService
                 throw ValidationException::withMessage('reason', t('reservations.error_state'));
             }
             $customer = $this->customers->find((int) $r['customer_id']);
-            $reference = $this->reservations->nextNumber('credit_notes', 'AV', $returnedOn);
+            $reference = $this->numbering->forWarehouse('credit_notes', 'AV', $returnedOn, (int) $r['warehouse_id']);
             $ttc = static fn (float $quantity, array $line): float => round(round($quantity * (float) $line['unit_price'] * (1 - (float) $line['discount'] / 100), 2) * (1 + (float) $line['tax_rate'] / 100), 2);
             $rows = [];
             $done = [];

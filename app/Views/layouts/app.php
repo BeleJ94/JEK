@@ -14,9 +14,10 @@ $menu = [
     ['group', 'arrow-left-right', 'nav.movements', [
         ['/movements', 'list', 'nav.movements_journal', 'stock.view', null],
         ['/vouchers', 'file-stack', 'nav.vouchers', 'stock.view', null],
+        ['/transfers', 'truck', 'nav.transfers', 'stock.view', 'transfers_to_receive'],
     ]],
     ['/reservations', 'bookmark-check', 'nav.reservations', 'reservations.view', null],
-    ['/invoices', 'receipt-text', 'nav.invoices', 'invoices.view', null],
+    ['/invoices', 'receipt-text', 'nav.invoices', 'invoices.view', 'invoices_to_collect'],
     ['/deliveries', 'truck', 'nav.deliveries', 'reservations.view', null],
     ['group', 'chart-column', 'nav.section_reports', [
         ['/reports/good', 'package-check', 'report_title.good', 'stock_reports.view', null],
@@ -29,14 +30,19 @@ $menu = [
         ['/treasury', 'layout-dashboard', 'nav.treasury_overview', 'treasury.view', null],
         ['/treasury/accounts', 'landmark', 'nav.treasury_accounts', 'treasury.view', null],
         ['/treasury/journal', 'list', 'nav.treasury_journal', 'treasury.view', null],
+        ['/treasury/sites', 'scale', 'nav.treasury_sites', 'treasury.view', null],
     ]],
     ['/audit', 'shield-check', 'nav.audit', 'audit.view', null],
     ['group', 'users-round', 'nav.section_partners', [
         ['/customers', 'contact', 'nav.customers', 'customers.view', null],
+        ['/purchases', 'clipboard-list', 'nav.purchases', 'purchases.view', 'purchases_late'],
         ['/suppliers', 'truck', 'nav.suppliers', 'suppliers.manage', null],
     ]],
     ['group', 'settings', 'nav.section_admin', [
-        ['/settings', 'sliders-horizontal', 'nav.settings', 'settings.manage', null],
+        ['/settings/sites', 'map-pin', 'nav.settings_sites', 'settings.manage', null],
+        ['/settings/warehouses', 'warehouse', 'nav.settings_warehouses', 'settings.manage', null],
+        ['/settings/categories', 'tags', 'nav.settings_categories', 'settings.manage', null],
+        ['/settings/accounts', 'landmark', 'nav.settings_accounts', 'treasury.accounts', null],
         ['/users', 'users', 'nav.users', 'users.manage', 'users_locked'],
         ['/activity', 'history', 'nav.activity', 'activity.view', 'login_failed'],
     ]],
@@ -140,6 +146,21 @@ $navGroup = static function (array $g, array $links) use ($currentPath, $badge, 
                     <div class="notif__body" data-notif-list><p class="notif__empty"><?= e(t('js.dt.loading')) ?></p></div>
                 </div>
             </div>
+            <?php endif; ?>
+            <?php if (isset($siteScope) && count($siteChoices = $siteScope->choices()) > 1): ?>
+            <?php /* Sélecteur de site : restreint les listes, le stock et les rapports au site choisi (App\Security\SiteScope). */ ?>
+            <form method="post" action="<?= e(url('/site')) ?>" class="topsite" data-no-confirm>
+                <?= csrf_field() ?>
+                <input type="hidden" name="back" value="<?= e($currentPath) ?>">
+                <i data-lucide="map-pin" aria-hidden="true"></i>
+                <select name="site_id" class="topsite__select" data-autosubmit aria-label="<?= e(t('sites.switch')) ?>" title="<?= e(t('sites.switch')) ?>">
+                    <option value=""><?= e($siteScope->unrestricted() ? t('sites.all') : t('sites.all_mine')) ?></option>
+                    <?php foreach ($siteChoices as $s): ?>
+                        <option value="<?= e($s['id']) ?>"<?= $siteScope->selectedSiteId() === $s['id'] ? ' selected' : '' ?>><?= e($s['name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <noscript><button type="submit" class="btn btn--sm"><?= e(t('common.save')) ?></button></noscript>
+            </form>
             <?php endif; ?>
             <?= $view->partial('partials/lang_switch', ['currentPath' => $currentPath]) ?>
             <div class="topbar__user">

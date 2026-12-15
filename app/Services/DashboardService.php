@@ -46,7 +46,7 @@ final class DashboardService
                 'daily' => self::dailySeries($this->stock->dailyCounts($since), $now, self::DAYS, ['in', 'out', 'other']),
                 'restock' => $this->products->toRestock(),
                 'recent' => $this->stock->recent(),
-                'warehouses' => $this->reference->warehouses(true),
+                'warehouses' => $this->reference->scopedWarehouses(true),
             ];
             $stats['charts'] = $this->charts($user, $counts, $now, $since);
         }

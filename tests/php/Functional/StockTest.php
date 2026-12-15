@@ -21,7 +21,7 @@ final class StockTest extends DatabaseTestCase
     {
         parent::setUp();
         $this->admin = $this->createUser('admin', 'admin@test.local');
-        $this->second = $this->db->insert("INSERT INTO warehouses (code, name) VALUES ('MG', 'Magasin')");
+        $this->second = $this->db->insert("INSERT INTO warehouses (site_id, code, name) VALUES (1, 'MG', 'Magasin')");
     }
 
     private function product(array $fields = []): int
@@ -307,22 +307,200 @@ final class StockTest extends DatabaseTestCase
         self::assertSame(1, (int) $this->value('SELECT COUNT(*) FROM products'));
     }
 
+    /**
+     * Sites : un utilisateur affecté à un site ne voit que le stock, les mouvements et les dépôts de ce site, et ne saisit
+     * que là ; un transfert vers un autre site reste possible. La Direction voit tout et choisit le site affiché.
+     */
+    public function testStockIsReadAndMovedPerSite(): void
+    {
+        $session = $this->sessionFor($this->admin);
+        self::assertSame(302, $this->http($session, 'POST', '/settings/sites', ['code' => 'lsh', 'name' => 'Lubumbashi', 'city' => 'Lubumbashi', 'is_active' => '1'])->status);
+        $lubumbashi = (int) $this->value("SELECT id FROM sites WHERE code = 'LSH'");
+        // Le dépôt « Magasin » passe au site de Lubumbashi.
+        self::assertSame(302, $this->http($session, 'POST', "/settings/warehouses/{$this->second}", ['site_id' => (string) $lubumbashi, 'code' => 'MG', 'name' => 'Magasin', 'is_active' => '1'])->status);
+        self::assertSame($lubumbashi, (int) $this->value('SELECT site_id FROM warehouses WHERE id = :id', ['id' => $this->second]));
+
+        $product = $this->product(['name' => 'Ciment 50 kg']);
+        $this->move(['type' => 'in', 'product_id' => $product, 'quantity' => '10']);
+        $this->move(['type' => 'in', 'product_id' => $product, 'quantity' => '4', 'warehouse_id' => $this->second]);
+
+        // Magasinier de Lubumbashi.
+        $clerk = $this->createUser('manager', 'lsh@test.local');
+        $this->db->execute('INSERT INTO user_sites (user_id, site_id) VALUES (:u, :s)', ['u' => $clerk, 's' => $lubumbashi]);
+        $clerkSession = $this->sessionFor($clerk);
+        $data = json_decode($this->http($clerkSession, 'GET', '/products/data?draw=1&start=0&length=10')->body, true);
+        self::assertSame(4.0, (float) $data['data'][0]['quantity'], 'Stock du seul site de Lubumbashi');
+        $movements = json_decode($this->http($clerkSession, 'GET', '/movements/data?draw=1&start=0&length=10')->body, true);
+        self::assertSame(1, $movements['recordsTotal']);
+        // Origine : seulement ses dépôts ; destination d'un transfert : tous les sites.
+        $form = $this->http($clerkSession, 'GET', '/movements/create?type=out')->body;
+        $origin = substr($form, (int) strpos($form, 'id="mv-warehouse"'), 400);
+        self::assertStringNotContainsString('Dépôt principal', explode('</select>', $origin)[0]);
+        self::assertStringContainsString('<optgroup label="Siège">', $form);
+
+        // Saisie hors de ses sites : refusée ; transfert de son site vers le siège : accepté.
+        try {
+            $this->move(['type' => 'out', 'product_id' => $product, 'quantity' => '1', 'reason' => 'loss'], $clerk);
+            self::fail('Sortie hors site acceptée');
+        } catch (ValidationException $e) {
+            self::assertArrayHasKey('warehouse_id', $e->errors);
+        }
+        // Vers un autre site, pas de transfert immédiat : le service le refuse, le formulaire crée une expédition.
+        try {
+            $this->move(['type' => 'transfer', 'product_id' => $product, 'quantity' => '1', 'warehouse_id' => $this->second, 'to_warehouse_id' => 1], $clerk);
+            self::fail('Transfert immédiat entre sites accepté');
+        } catch (ValidationException $e) {
+            self::assertArrayHasKey('to_warehouse_id', $e->errors);
+        }
+        self::assertSame(302, $this->http($clerkSession, 'POST', '/movements', [
+            'type' => 'transfer', 'state' => 'good', 'warehouse_id' => (string) $this->second, 'to_warehouse_id' => '1', 'moved_on' => date('Y-m-d'),
+            'lines' => [$product => ['quantity' => '1']],
+        ])->status);
+        $transfer = (int) $this->value('SELECT id FROM site_transfers');
+        $this->http($session, 'POST', "/transfers/$transfer/receive", ['received_on' => date('Y-m-d'), 'lines' => []]);
+        self::assertSame(11.0, $this->level($product));
+        self::assertSame(3.0, $this->level($product, $this->second));
+
+        // Direction : tous les sites, puis un seul avec le sélecteur ; le choix d'un site non autorisé est ignoré.
+        $all = json_decode($this->http($session, 'GET', '/products/data?draw=1&start=0&length=10')->body, true);
+        self::assertSame(14.0, (float) $all['data'][0]['quantity']);
+        self::assertStringContainsString('name="site_id"', $this->http($session, 'GET', '/products')->body);
+        $this->http($session, 'POST', '/site', ['site_id' => (string) $lubumbashi, 'back' => '/products']);
+        $one = json_decode($this->http($session, 'GET', '/products/data?draw=1&start=0&length=10')->body, true);
+        self::assertSame(3.0, (float) $one['data'][0]['quantity']);
+        $this->http($clerkSession, 'POST', '/site', ['site_id' => '1']);
+        self::assertNull($clerkSession->get('site_id'));
+
+        // Fiche utilisateur : sites cochés enregistrés ; aucun pour la Direction.
+        self::assertSame(302, $this->http($session, 'POST', "/users/$clerk", [
+            'first_name' => 'Manager', 'last_name' => 'Test', 'email' => 'lsh@test.local', 'role' => 'manager', 'locale' => 'fr', 'is_active' => '1',
+            'sites' => [(string) $lubumbashi, '1'],
+        ])->status);
+        self::assertSame(2, (int) $this->value('SELECT COUNT(*) FROM user_sites WHERE user_id = :u', ['u' => $clerk]));
+
+        // Un site dont un dépôt est actif ne se désactive pas.
+        $off = $this->http($session, 'POST', "/settings/sites/$lubumbashi", ['code' => 'LSH', 'name' => 'Lubumbashi', 'is_active' => '0'], self::AJAX);
+        self::assertSame(422, $off->status);
+    }
+
+    /**
+     * Transfert entre sites en deux temps : l'expédition sort le stock (en transit), la réception l'entre au site
+     * d'arrivée ; un manque exige une note et reste un écart ; une expédition annulée revient au dépôt d'origine.
+     */
+    public function testTransferBetweenSitesIsShippedThenReceived(): void
+    {
+        $admin = $this->sessionFor($this->admin);
+        $this->http($admin, 'POST', '/settings/sites', ['code' => 'LSH', 'name' => 'Lubumbashi', 'is_active' => '1']);
+        $lsh = (int) $this->value("SELECT id FROM sites WHERE code = 'LSH'");
+        $this->db->execute('UPDATE warehouses SET site_id = :s WHERE id = :w', ['s' => $lsh, 'w' => $this->second]);
+        $cement = $this->product(['name' => 'Ciment 50 kg', 'cost' => 10]);
+        $nails = $this->product(['name' => 'Clous 70 mm', 'cost' => 2]);
+        $this->move(['type' => 'in', 'product_id' => $cement, 'quantity' => '20']);
+        $this->move(['type' => 'in', 'product_id' => $nails, 'quantity' => '5']);
+
+        // Magasinier de Kinshasa (siège) : il expédie ; celui de Lubumbashi réceptionne.
+        $kin = $this->createUser('clerk', 'kin@test.local');
+        $this->db->execute('INSERT INTO user_sites (user_id, site_id) VALUES (:u, 1)', ['u' => $kin]);
+        $lshClerk = $this->createUser('clerk', 'lshc@test.local');
+        $this->db->execute('INSERT INTO user_sites (user_id, site_id) VALUES (:u, :s)', ['u' => $lshClerk, 's' => $lsh]);
+        $kinSession = $this->sessionFor($kin);
+        $lshSession = $this->sessionFor($lshClerk);
+
+        // Plus que le stock : rien n'est expédié.
+        $refused = $this->http($kinSession, 'POST', '/movements', [
+            'type' => 'transfer', 'state' => 'good', 'warehouse_id' => '1', 'to_warehouse_id' => (string) $this->second, 'moved_on' => date('Y-m-d'),
+            'lines' => [$cement => ['quantity' => '8'], $nails => ['quantity' => '9']],
+        ], self::AJAX);
+        self::assertSame(422, $refused->status);
+        self::assertSame(0, (int) $this->value('SELECT COUNT(*) FROM site_transfers'));
+
+        $shipped = $this->http($kinSession, 'POST', '/movements', [
+            'type' => 'transfer', 'state' => 'good', 'warehouse_id' => '1', 'to_warehouse_id' => (string) $this->second, 'moved_on' => date('Y-m-d'),
+            'document' => 'Camion KN-123', 'lines' => [$cement => ['quantity' => '8'], $nails => ['quantity' => '5']],
+        ]);
+        $id = (int) $this->value('SELECT id FROM site_transfers');
+        self::assertSame(url('/transfers/' . $id), $shipped->headers['Location']);
+        self::assertSame('TS-' . date('Y') . '-0001', $this->value('SELECT reference FROM site_transfers'));
+        self::assertSame('transit', $this->value('SELECT status FROM site_transfers'));
+        self::assertSame(12.0, $this->level($cement));
+        self::assertSame(0.0, $this->level($cement, $this->second), 'En transit : pas encore au site d\'arrivée');
+        self::assertSame(2, (int) $this->value("SELECT COUNT(*) FROM stock_movements WHERE reason = 'transit' AND transfer_id = :t", ['t' => $id]));
+
+        // Le site d'arrivée voit le bon, la cloche l'annonce ; seul le site d'origine peut annuler, seul l'arrivée réceptionne.
+        $page = $this->http($lshSession, 'GET', "/transfers/$id")->body;
+        self::assertStringContainsString('/transfers/' . $id . '/receive', $page);
+        self::assertStringNotContainsString('/transfers/' . $id . '/cancel', $page);
+        $notes = json_decode($this->http($lshSession, 'GET', '/notifications')->body, true);
+        self::assertContains('transfers_to_receive', array_column($notes['items'] ?? $notes, 'key'));
+        self::assertSame(403, $this->http($kinSession, 'POST', "/transfers/$id/receive", ['received_on' => date('Y-m-d')], self::AJAX)->status);
+        self::assertSame(403, $this->http($lshSession, 'POST', "/transfers/$id/cancel", ['reason' => 'Erreur'], self::AJAX)->status);
+        $list = json_decode($this->http($lshSession, 'GET', '/transfers/data?draw=1&start=0&length=10&direction=in')->body, true);
+        self::assertSame(1, $list['recordsFiltered']);
+        self::assertSame('1', $list['totals']['to_receive']);
+
+        // Réception avec un sac manquant : note exigée, puis l'écart reste sur la ligne.
+        $lines = $this->db->fetchAll('SELECT id, product_id FROM site_transfer_lines WHERE transfer_id = :t', ['t' => $id]);
+        $byProduct = array_column($lines, 'id', 'product_id');
+        $receipt = ['received_on' => date('Y-m-d'), 'lines' => [$byProduct[$cement] => '7', $byProduct[$nails] => '']];
+        $noNote = $this->http($lshSession, 'POST', "/transfers/$id/receive", $receipt, self::AJAX);
+        self::assertSame(422, $noNote->status);
+        self::assertArrayHasKey('notes', json_decode($noNote->body, true)['errors']);
+        self::assertSame(422, $this->http($lshSession, 'POST', "/transfers/$id/receive", ['received_on' => date('Y-m-d'), 'lines' => [$byProduct[$cement] => '9']], self::AJAX)->status);
+        self::assertSame(302, $this->http($lshSession, 'POST', "/transfers/$id/receive", $receipt + ['notes' => 'Un sac déchiré'])->status);
+        self::assertSame('received', $this->value('SELECT status FROM site_transfers'));
+        self::assertSame(7.0, $this->level($cement, $this->second));
+        self::assertSame(5.0, $this->level($nails, $this->second));
+        self::assertSame(12.0, $this->level($cement));
+        self::assertSame('1', json_decode($this->http($admin, 'GET', '/transfers/data?draw=1&start=0&length=10')->body, true)['totals']['gaps']);
+        self::assertSame(422, $this->http($lshSession, 'POST', "/transfers/$id/receive", $receipt + ['notes' => 'x'], self::AJAX)->status, 'Déjà reçu');
+
+        // Annulation d'une expédition : le stock revient au départ.
+        $this->http($kinSession, 'POST', '/movements', [
+            'type' => 'transfer', 'state' => 'good', 'warehouse_id' => '1', 'to_warehouse_id' => (string) $this->second, 'moved_on' => date('Y-m-d'),
+            'lines' => [$cement => ['quantity' => '2']],
+        ]);
+        $second = (int) $this->value('SELECT MAX(id) FROM site_transfers');
+        self::assertSame(10.0, $this->level($cement));
+        self::assertSame(302, $this->http($kinSession, 'POST', "/transfers/$second/cancel", ['reason' => 'Camion en panne'])->status);
+        self::assertSame('cancelled', $this->value('SELECT status FROM site_transfers WHERE id = :id', ['id' => $second]));
+        self::assertSame(12.0, $this->level($cement));
+
+        // Le motif « transit » ne se saisit pas à la main.
+        try {
+            $this->move(['type' => 'out', 'product_id' => $cement, 'quantity' => '1', 'reason' => 'transit']);
+            self::fail('Sortie « transit » manuelle acceptée');
+        } catch (ValidationException $e) {
+            self::assertArrayHasKey('reason', $e->errors);
+        }
+        self::assertStringContainsString('TS-' . date('Y') . '-0001', $this->http($admin, 'GET', "/transfers/$id")->body);
+    }
+
     public function testSettingsAndSuppliers(): void
     {
         $session = $this->sessionFor($this->admin);
         self::assertSame(['ok' => true, 'message' => t('flash.created')], json_decode($this->http($session, 'POST', '/settings/categories', ['name' => 'Entretien', 'is_active' => '1'], self::AJAX)->body, true));
         self::assertSame(422, $this->http($session, 'POST', '/settings/categories', ['name' => 'Entretien', 'is_active' => '1'], self::AJAX)->status);
-        self::assertSame(302, $this->http($session, 'POST', '/settings/warehouses', ['code' => 'atl', 'name' => 'Atelier', 'city' => 'Kolwezi', 'is_active' => '1'])->status);
+        self::assertSame(302, $this->http($session, 'POST', '/settings/warehouses', ['site_id' => '1', 'code' => 'atl', 'name' => 'Atelier', 'city' => 'Kolwezi', 'is_active' => '1'])->status);
         self::assertSame('ATL', $this->value("SELECT code FROM warehouses WHERE name = 'Atelier'"));
 
         // Un dépôt qui contient du stock ne se désactive pas.
         $product = $this->product();
         $this->move(['type' => 'in', 'product_id' => $product, 'quantity' => '2']);
-        $kept = $this->http($session, 'POST', '/settings/warehouses/1', ['code' => 'DP', 'name' => 'Dépôt principal', 'is_active' => '0'], self::AJAX);
+        $kept = $this->http($session, 'POST', '/settings/warehouses/1', ['site_id' => '1', 'code' => 'DP', 'name' => 'Dépôt principal', 'is_active' => '0'], self::AJAX);
         self::assertSame(422, $kept->status);
         self::assertArrayHasKey('is_active', json_decode($kept->body, true)['errors']);
-        $page = $this->http($session, 'GET', '/settings')->body;
+        $page = $this->http($session, 'GET', '/settings/warehouses')->body;
         self::assertStringContainsString('Atelier', $page);
+        self::assertStringNotContainsString('st-list--cat', $page, 'Une page par répertoire');
+        self::assertStringContainsString('st-list--cat', $this->http($session, 'GET', '/settings/categories')->body);
+        self::assertSame(302, $this->http($session, 'GET', '/settings')->status);
+        // Administration › Comptes de trésorerie : création et modification sur place, retour sur la même page.
+        self::assertSame(302, $this->http($session, 'POST', '/treasury/accounts', ['_back' => 'settings', 'code' => 'bq2', 'name' => 'Banque 2', 'kind' => 'bank', 'site_id' => '1', 'is_active' => '1'])->status);
+        $acc = (int) $this->value("SELECT id FROM treasury_accounts WHERE code = 'BQ2'");
+        $back = $this->http($session, 'POST', "/treasury/accounts/$acc", ['_back' => 'settings', 'code' => 'BQ2', 'name' => 'Banque deux', 'is_active' => '1']);
+        self::assertSame(302, $back->status);
+        self::assertStringEndsWith('/settings/accounts', (string) ($back->headers['Location'] ?? ''));
+        self::assertStringContainsString('Banque deux', $this->http($session, 'GET', '/settings/accounts')->body);
         self::assertStringContainsString('data-live-page', $page);
 
         self::assertSame(302, $this->http($session, 'POST', '/suppliers', ['name' => 'Kat Distribution', 'phone' => '0970 000 001', 'is_active' => '1'])->status);

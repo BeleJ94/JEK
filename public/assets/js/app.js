@@ -53,9 +53,91 @@
     return loadedScripts[src];
   }
 
+  /*
+   * Moteur PDF (pdfmake + polices, ~2 Mo) : les deux fichiers se téléchargent EN PARALLÈLE (préchargement), puis
+   * s'exécutent dans l'ordre. Le préchargement part dès que la page est au repos s'il y a un bouton PDF, ou au survol
+   * d'un tel bouton : au clic, le moteur est le plus souvent déjà là. Le logo des en-têtes se charge en même temps.
+   */
+  var pdfWarm = false;
+  function warmPdf() {
+    if (pdfWarm) return;
+    pdfWarm = true;
+    [config.assets.pdfmake, config.assets.vfs].forEach(function (src) {
+      var link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'script';
+      link.href = src;
+      document.head.appendChild(link);
+    });
+    loadLogo();
+  }
   function loadPdfMake() {
+    warmPdf();
     return loadScript(config.assets.pdfmake).then(function () { return loadScript(config.assets.vfs); })
       .then(function () { return window.pdfMake; });
+  }
+  var PDF_TRIGGERS = '[data-invoice-pdf], [data-doc-pdf], [data-export="pdf"], [data-sheet-export="pdf"], [data-audit-report="pdf"], [data-treasury-report="pdf"], [data-daybook-print], [data-preview-frame]';
+  $(document).on('pointerenter focusin touchstart', PDF_TRIGGERS, warmPdf);
+  $(function () {
+    if (!document.querySelector(PDF_TRIGGERS + ', table[data-row-modal]')) return;
+    var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 1500); };
+    idle(warmPdf, { timeout: 4000 });
+  });
+
+  /*
+   * Fenêtre d'attente pendant la préparation d'un PDF : document animé et trois étapes (moteur, mise en page,
+   * ouverture). Elle s'ouvre au clic et cède la place à l'aperçu. pdfLoader() renvoie { step(n) }.
+   */
+  function pdfLoader(title, labels) {
+    var steps = labels || [t('js.pdf_step_engine'), t('js.pdf_step_layout'), t('js.pdf_step_open')];
+    Swal.fire({
+      html: '<div class="pdf-loader" role="status" aria-live="polite">'
+        + '<div class="pdf-loader__doc" aria-hidden="true"><span></span><span></span><span></span><span></span><i class="pdf-loader__scan"></i></div>'
+        + '<p class="pdf-loader__title">' + Core.escapeHtml(t('js.pdf_loading')) + '</p>'
+        + (title ? '<p class="pdf-loader__doc-name">' + Core.escapeHtml(title) + '</p>' : '')
+        + '<ol class="pdf-loader__steps">' + steps.map(function (s, i) {
+          return '<li data-step="' + i + '"' + (i === 0 ? ' class="is-active"' : '') + '><span class="pdf-loader__dot"></span>' + Core.escapeHtml(s) + '</li>';
+        }).join('') + '</ol>'
+        + '<div class="pdf-loader__bar"><span></span></div></div>',
+      width: 380,
+      showConfirmButton: false,
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      customClass: { popup: 'pdf-loader-modal' }
+    });
+    return {
+      step: function (n) {
+        var popup = Swal.getPopup();
+        if (!popup || !popup.querySelector('.pdf-loader')) return;
+        popup.querySelectorAll('[data-step]').forEach(function (li) {
+          var i = Number(li.dataset.step);
+          li.className = i < n ? 'is-done' : (i === n ? 'is-active' : '');
+        });
+        popup.querySelector('.pdf-loader__bar span').style.width = Math.round((n + 1) / popup.querySelectorAll('[data-step]').length * 100) + '%';
+      }
+    };
+  }
+  // Laisse le navigateur peindre l'étape avant un calcul bloquant (mise en page du PDF).
+  function nextFrame() {
+    return new Promise(function (resolve) { requestAnimationFrame(function () { setTimeout(resolve, 0); }); });
+  }
+
+  /*
+   * Aperçu PDF complet avec attente : build(logo) compose le document une fois le moteur prêt.
+   * Moteur et logo se chargent en parallèle ; en cas d'erreur la fenêtre d'attente se ferme sur un message.
+   */
+  function pdfPreview(title, build) {
+    var loader = pdfLoader(title);
+    return Promise.all([loadLogo(), loadPdfMake()])
+      .then(function (r) {
+        loader.step(1);
+        return nextFrame().then(function () { return Exporter.pdfBlob(r[1], build(r[0])); });
+      })
+      .then(function (blob) {
+        loader.step(2);
+        return nextFrame().then(function () { return previewBlob(title, blob); });
+      })
+      .catch(function (e) { Swal.close(); throw e; });
   }
 
   /** Logo de l'entreprise en data URL (en-tête des PDF), chargé une fois ; null s'il est indisponible. */
@@ -169,7 +251,7 @@
    * Exclus : navigation (connexion, déconnexion, langue), formulaires de recherche (GET),
    * et formulaires marqués data-no-confirm. Les actions de suppression / archivage ont un bouton rouge.
    */
-  var NO_CONFIRM = /\/(login|logout|locale)$/;
+  var NO_CONFIRM = /\/(login|logout|locale|site)$/;
   var DANGER = /\/(delete|archive|end)$/;
   var MAX_ROWS = 12;
 
@@ -392,7 +474,9 @@
         button.disabled = true;
         $.getJSON(source)
           .then(function (data) {
-            return loadLogo().then(function (logo) { data.logo = logo; return loadPdfMake(); }).then(function (pdfMake) {
+            return Promise.all([loadLogo(), loadPdfMake()]).then(function (r) {
+              data.logo = r[0];
+              var pdfMake = r[1];
               return Exporter.pdfBlob(pdfMake, data.doc === 'invoice' ? Exporter.invoiceDocDefinition(data, config.accent) : Exporter.contractDocDefinition(data, config.accent)).then(function (blob) { Exporter.saveBlob(blob, data.file); });
             });
           })
@@ -652,8 +736,7 @@
     var job = kind === 'excel'
       ? loadScript(config.assets.exceljs).then(function () { return Exporter.exportSheetExcel(window.ExcelJS, sheet, meta); })
       // L'aperçu PDF remplace la fenêtre de détail.
-      : loadLogo().then(function (logo) { meta.logo = logo; return loadPdfMake(); })
-        .then(function (pdfMake) { return previewPdf(pdfMake, sheet.title, Exporter.sheetDocDefinition(sheet, meta)); });
+      : pdfPreview(sheet.title, function (logo) { meta.logo = logo; return Exporter.sheetDocDefinition(sheet, meta); });
     Promise.resolve(job).catch(function () { alertError(); }).then(function () { button.disabled = false; });
   }
 
@@ -748,7 +831,10 @@
 
   /** Aperçu d'un PDF dans une fenêtre : le document s'affiche tel qu'il sera enregistré, puis se télécharge sur demande. */
   function previewPdf(pdfMake, title, doc) {
-    return Exporter.pdfBlob(pdfMake, doc).then(function (blob) {
+    return Exporter.pdfBlob(pdfMake, doc).then(function (blob) { return previewBlob(title, blob); });
+  }
+  function previewBlob(title, blob) {
+    {
       var url = URL.createObjectURL(blob);
       return Swal.fire({
         title: title,
@@ -764,7 +850,7 @@
         if (result.isConfirmed) Exporter.saveBlob(blob, Core.exportFileName(title, 'pdf'));
         setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
       });
-    });
+    }
   }
 
   // « Plus de filtres » : les filtres métiers supplémentaires se déplient ; le bouton dit combien sont actifs.
@@ -828,10 +914,7 @@
         if (kind === 'excel') {
           return loadScript(config.assets.exceljs).then(function () { return Exporter.exportExcel(window.ExcelJS, title, data, meta); });
         }
-        return loadLogo().then(function (logo) {
-          meta.logo = logo;
-          return loadPdfMake();
-        }).then(function (pdfMake) { return previewPdf(pdfMake, title, Exporter.listDocDefinition(title, data, meta)); });
+        return pdfPreview(title, function (logo) { meta.logo = logo; return Exporter.listDocDefinition(title, data, meta); });
       })
       .fail(ajaxError)
       .catch(function () { alertError(); })
@@ -929,6 +1012,70 @@
 
   window.JEK.drill = openDrill;
   window.JEK.previewPdf = previewPdf;
+  window.JEK.pdfPreview = pdfPreview;
+  window.JEK.pdfLoader = pdfLoader;
+
+  // Fenêtres de saisie <dialog> sur toutes les pages : [data-dialog-open="id"] ouvre, [data-dialog-close] ferme.
+  $(document).on('click', '[data-dialog-open]', function () {
+    var dlg = document.getElementById(this.dataset.dialogOpen);
+    if (!dlg || dlg.open) return;
+    dlg.showModal();
+    if (window.lucide) window.lucide.createIcons();
+  });
+  $(document).on('click', '[data-dialog-close]', function () {
+    var dlg = this.closest('dialog');
+    if (dlg && dlg.open) dlg.close();
+  });
+  // Un aperçu PDF demandé depuis une fenêtre <dialog> s'ouvre devant : la fenêtre se ferme d'abord.
+  document.addEventListener('click', function (e) {
+    var trigger = e.target.closest && e.target.closest('dialog [data-doc-pdf], dialog [data-invoice-pdf], dialog [data-file-preview]');
+    if (trigger) trigger.closest('dialog').close();
+  }, true);
+  // Zone de dépôt d'un fichier (label.rs-drop) : affiche le nom du fichier choisi.
+  $(document).on('change', '.rs-drop input[type=file]', function () {
+    var label = this.parentElement.querySelector('[data-drop-label]');
+    if (label && this.files[0]) { label.textContent = this.files[0].name; this.parentElement.classList.add('is-filled'); }
+  });
+
+  /*
+   * Aperçu d'un fichier déposé (bon signé : PDF ou photo) dans la fenêtre d'aperçu, au lieu d'un nouvel onglet :
+   * <a href="…/signed" data-file-preview data-file-name="bon.pdf" data-file-title="…">. Le fichier est lu une fois
+   * (blob), affiché en cadre (PDF) ou en image, et se télécharge sous son nom d'origine. Ctrl/Cmd-clic garde l'onglet.
+   */
+  $(document).on('click', 'a[data-file-preview]', function (e) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
+    e.preventDefault();
+    var link = this;
+    var title = link.dataset.fileTitle || link.textContent.trim();
+    var name = link.dataset.fileName || 'document';
+    var loader = pdfLoader(title, [t('js.file_step_fetch'), t('js.pdf_step_open')]);
+    fetch(link.href, { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.blob() : Promise.reject(new Error(String(r.status))); })
+      .then(function (blob) {
+        loader.step(1);
+        var url = URL.createObjectURL(blob);
+        var image = /^image\//.test(blob.type);
+        return nextFrame().then(function () {
+          return Swal.fire({
+            title: title,
+            html: image
+              ? '<div class="file-preview"><img src="' + url + '" alt="' + Core.escapeHtml(name) + '"></div>'
+              : '<iframe class="pdf-preview" src="' + url + '#view=FitH" title="' + Core.escapeHtml(title) + '"></iframe>',
+            width: 'min(1100px, 96vw)',
+            showCancelButton: true,
+            confirmButtonText: t('js.export_download'),
+            cancelButtonText: t('js.export_close'),
+            confirmButtonColor: Core.COLORS.accent,
+            reverseButtons: true,
+            customClass: { popup: 'pdf-modal', htmlContainer: 'pdf-modal__body' }
+          }).then(function (result) {
+            if (result.isConfirmed) Exporter.saveBlob(blob, name);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+          });
+        });
+      })
+      .catch(function () { Swal.close(); alertError(); });
+  });
   $(document).on('click', '[data-drill]', function (e) {
     e.preventDefault();
     var spec;

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\DataTableRequest;
+use App\Core\Database;
+use App\Security\SiteScope;
 
 /**
  * Bons de livraison. Un bon est créé à chaque remise de marchandise d'une réservation (ReservationService::deliver) ;
@@ -12,6 +14,11 @@ use App\Core\DataTableRequest;
  */
 final class DeliveryRepository extends Repository
 {
+    public function __construct(Database $db, private readonly SiteScope $scope)
+    {
+        parent::__construct($db);
+    }
+
     public const SORTABLE = [
         'reference' => 'd.reference',
         'delivered_on' => 'd.delivered_on',
@@ -38,7 +45,7 @@ final class DeliveryRepository extends Repository
     /** Filtres : signed (yes | no), customer_id, reservation_id, from, to. */
     public function datatable(DataTableRequest $dt, array $filters): array
     {
-        [$where, $params] = self::conditions($filters);
+        [$where, $params] = $this->conditions($filters);
 
         return $this->paginate($dt, self::SELECT . ', (SELECT COUNT(*) FROM delivery_lines x WHERE x.delivery_id = d.id) AS items, ' . self::ARTICLES . ' AS articles',
             self::FROM, [], [], $where, $params, ['d.reference', 'r.reference', 'c.name', 'd.received_by', self::ARTICLES]);
@@ -47,7 +54,7 @@ final class DeliveryRepository extends Repository
     /** @return array{count: int, signed: int, unsigned: int} */
     public function totals(array $filters): array
     {
-        [$where, $params] = self::conditions($filters);
+        [$where, $params] = $this->conditions($filters);
         $row = $this->db->fetchOne(
             'SELECT COUNT(*) AS n, COALESCE(SUM(d.signed_at IS NOT NULL), 0) AS signed FROM ' . self::FROM . ' WHERE ' . implode(' AND ', $where ?: ['1=1']),
             $params
@@ -57,9 +64,10 @@ final class DeliveryRepository extends Repository
     }
 
     /** @return array{0: list<string>, 1: array<string, mixed>} */
-    private static function conditions(array $filters): array
+    private function conditions(array $filters): array
     {
-        $where = [];
+        // Documents d'un dépôt affiché : App\Security\SiteScope.
+        $where = [$this->scope->sql('r.warehouse_id')];
         $params = [];
         foreach (['customer_id' => 'r.customer_id', 'reservation_id' => 'd.reservation_id'] as $key => $column) {
             if (!empty($filters[$key])) {
@@ -85,7 +93,7 @@ final class DeliveryRepository extends Repository
     /** Un bon, avec son fichier signé (signed_file : nom de rangement, jamais montré). */
     public function find(int $id): ?array
     {
-        return $this->db->fetchOne('SELECT ' . self::SELECT . ', d.signed_file FROM ' . self::FROM . ' WHERE d.id = :id', ['id' => $id]);
+        return $this->db->fetchOne('SELECT ' . self::SELECT . ', d.signed_file FROM ' . self::FROM . ' WHERE d.id = :id AND ' . $this->scope->allowedSql('r.warehouse_id'), ['id' => $id]);
     }
 
     /** Lignes d'un bon : commandé sur la réservation, livré par ce bon, déjà livré en tout. */

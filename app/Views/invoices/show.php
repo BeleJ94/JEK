@@ -5,6 +5,8 @@
  *
  * @var array $invoice  @var array $r réservation facturée  @var list<array> $lines  @var list<array> $payments  @var list<array> $deliveries
  * @var array $totals  @var string $state paid | partial | due | late  @var array $pdf contenu du PDF  @var bool $canManage modifier les prix  @var bool $canPay encaisser
+ * @var bool $canDeliver livrer et déposer les bons signés (site d'origine)
+ * @var ?string $payUrl  @var bool $isOrigin site de la facture  @var bool $isCollector site du compte qui l'a reçue  @var list<array> $collectTargets comptes proposés
  */
 $view->share('pageScripts', ['js/live-page.js', 'js/invoice.js']);
 $tone = ['paid' => 'success', 'partial' => 'warning', 'due' => 'info', 'late' => 'danger', 'cancelled' => 'muted'][$state];
@@ -13,6 +15,9 @@ $balance = max(0.0, $totals['balance']);
 $pdf['company'] = $company;
 $returned = array_sum(array_map(static fn (array $l): float => (float) $l['returned_quantity'], $lines));
 $docs = [];
+foreach ($deliveries as $d) {
+    $docs['delivery-' . $d['id']] = \App\Controllers\SalesDocuments::delivery($r, $d) + ['company' => $company];
+}
 foreach ($credits as $c) {
     $docs['credit-' . $c['id']] = \App\Controllers\SalesDocuments::credit($r, $c) + ['company' => $company];
 }
@@ -36,7 +41,11 @@ foreach ($credits as $c) {
     </div>
 </div>
 
+<?= $view->partial('partials/sale_journey', ['r' => $r, 'lines' => $lines, 'deliveries' => $deliveries, 'payments' => $payments, 'totals' => $totals, 'amounts' => true,
+    'canDeliver' => $canDeliver, 'canPay' => $canPay, 'invoiceRef' => $invoice['reference'], 'deliverHref' => url('/reservations/' . $r['id']) . '#sd-deliver']) ?>
+
 <div class="grid grid--main-side sd-show">
+    <div class="sd-show__main">
     <section class="card sd-paper">
         <header class="sd-paper__head">
             <div><img class="sd-paper__logo" src="<?= e(asset('img/logo.png')) ?>" alt="<?= e($company) ?>"><p class="muted"><?= e($r['warehouse_name']) ?></p></div>
@@ -101,6 +110,8 @@ foreach ($credits as $c) {
             </dl>
         </div>
     </section>
+    <?= $view->partial('partials/delivery_notes', ['r' => $r, 'deliveries' => $deliveries, 'canDeliver' => $canDeliver]) ?>
+    </div>
 
     <div class="sd-show__side">
         <?php if ($canManage && $state !== 'cancelled'): ?>
@@ -127,9 +138,41 @@ foreach ($credits as $c) {
             </form>
         </details>
         <?php endif; ?>
-        <section class="card sd-side">
+        <?php if ($invoice['collect_account_id'] !== null || ($collectTargets !== [] && $r['status'] !== 'cancelled' && $balance > 0)): ?>
+        <section class="card sd-side inv-collect">
+            <h2><i data-lucide="send"></i><?= e(t('invoices.collect')) ?></h2>
+            <?php if ($invoice['collect_account_id'] !== null): ?>
+                <p class="inv-collect__to"><strong><?= e($invoice['collect_account']) ?></strong> · <?= e($invoice['collect_site']) ?></p>
+                <p class="muted sd-side__hint"><?= e(t('invoices.collect_by', ['user' => $invoice['collect_user'] ?? '—', 'date' => format_date($invoice['collect_at'], true)])) ?><?= $invoice['collect_note'] ? ' · ' . e($invoice['collect_note']) : '' ?></p>
+                <?php if ($isCollector && !$isOrigin): ?><p class="sd-side__hint"><?= e(t('invoices.collect_from', ['site' => $invoice['origin_site']])) ?></p><?php endif; ?>
+            <?php else: ?>
+                <p class="muted sd-side__hint"><?= e(t('invoices.collect_hint')) ?></p>
+            <?php endif; ?>
+            <?php if ($collectTargets !== [] && $r['status'] !== 'cancelled' && $balance > 0): ?>
+                <?php
+                $options = ['' => t('treasury.choose_account')];
+                foreach ($collectTargets as $a) {
+                    $options[$a['site_name']][$a['id']] = $a['name'];
+                }
+                ?>
+                <form method="post" action="<?= e(url('/invoices/' . $invoice['id'] . '/collect')) ?>" class="sd-payform" data-confirm-title="<?= e(t('invoices.collect_send')) ?>" data-confirm="<?= e(t('invoices.collect_confirm')) ?>">
+                    <?= csrf_field() ?>
+                    <?= $view->partial('partials/field', ['name' => 'account_id', 'labelKey' => 'invoices.collect_account', 'type' => 'select', 'required' => true, 'options' => $options, 'value' => old('account_id', $invoice['collect_account_id'])]) ?>
+                    <?= $view->partial('partials/field', ['name' => 'note', 'labelKey' => 'invoices.collect_note', 'value' => old('note'), 'attrs' => ['maxlength' => 255]]) ?>
+                    <button type="submit" class="btn btn--primary sd-payform__go"><i data-lucide="send"></i><?= e(t($invoice['collect_account_id'] !== null ? 'invoices.collect_change' : 'invoices.collect_send')) ?></button>
+                </form>
+                <?php if ($invoice['collect_account_id'] !== null): ?>
+                <form method="post" action="<?= e(url('/invoices/' . $invoice['id'] . '/collect')) ?>" data-confirm-title="<?= e(t('invoices.collect_cancel')) ?>" data-confirm="<?= e(t('invoices.collect_cancel_confirm')) ?>">
+                    <?= csrf_field() ?><input type="hidden" name="account_id" value="">
+                    <button type="submit" class="btn btn--sm"><i data-lucide="undo-2"></i><?= e(t('invoices.collect_cancel')) ?></button>
+                </form>
+                <?php endif; ?>
+            <?php endif; ?>
+        </section>
+        <?php endif; ?>
+        <section class="card sd-side" id="sd-payments">
             <h2><i data-lucide="hand-coins"></i><?= e(t('invoices.payments')) ?> <span class="badge badge--muted"><?= e(count($payments)) ?></span></h2>
-            <?= $view->partial('reservations/payments', ['r' => $r, 'payments' => $payments, 'balance' => $balance, 'canPay' => $canPay && $r['status'] !== 'cancelled' && $balance > 0, 'invoiceId' => (int) $invoice['id']]) ?>
+            <?= $view->partial('reservations/payments', ['r' => $r, 'payments' => $payments, 'balance' => $balance, 'canPay' => $canPay && $r['status'] !== 'cancelled' && $balance > 0, 'invoiceId' => (int) $invoice['id'], 'payUrl' => $payUrl]) ?>
         </section>
         <?php if ($credits !== []): ?>
         <section class="card sd-side">
@@ -147,8 +190,8 @@ foreach ($credits as $c) {
         <section class="card sd-side">
             <h2><i data-lucide="info"></i><?= e(t('products.details')) ?></h2>
             <dl class="dl">
-                <dt><?= e(t('entity.reservation')) ?></dt><dd><a href="<?= e(url('/reservations/' . $r['id'])) ?>"><?= e($r['reference']) ?></a> · <?= e(t('reservation_status.' . $r['status'])) ?></dd>
-                <dt><?= e(t('fields.warehouse_id')) ?></dt><dd><?= e($r['warehouse_name']) ?></dd>
+                <dt><?= e(t('entity.reservation')) ?></dt><dd><?php if ($isOrigin): ?><a href="<?= e(url('/reservations/' . $r['id'])) ?>"><?= e($r['reference']) ?></a><?php else: ?><?= e($r['reference']) ?><?php endif; ?> · <?= e(t('reservation_status.' . $r['status'])) ?></dd>
+                <dt><?= e(t('fields.warehouse_id')) ?></dt><dd><?= e($r['warehouse_name']) ?> · <?= e($invoice['origin_site']) ?></dd>
                 <dt><?= e(t('js.user')) ?></dt><dd><?= e($invoice['user_name'] ?? '—') ?> · <?= e(format_date($invoice['created_at'], true)) ?></dd>
             </dl>
         </section>

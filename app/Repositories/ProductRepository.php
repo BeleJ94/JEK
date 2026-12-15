@@ -5,15 +5,23 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\DataTableRequest;
+use App\Core\Database;
+use App\Security\SiteScope;
 
 /**
  * Articles et leur stock. La quantité d'un article est la somme de ses niveaux par dépôt (stock_levels),
- * ou son niveau dans un seul dépôt quand la liste est filtrée sur ce dépôt.
+ * ou son niveau dans un seul dépôt quand la liste est filtrée sur ce dépôt. Seuls comptent les dépôts du site choisi
+ * (ou des sites autorisés) : App\Security\SiteScope.
  * « quantity » est le stock en bon état (celui qui compte pour les alertes et la valeur du stock), dont « reserved_quantity »
  * est retenu pour des clients (« available » = non réservé) ; « bad_quantity » est le stock en mauvais état, valorisé à part.
  */
 final class ProductRepository extends Repository
 {
+    public function __construct(Database $db, private readonly SiteScope $scope)
+    {
+        parent::__construct($db);
+    }
+
     public const SORTABLE = [
         'sku' => 'p.sku',
         'name' => 'p.name',
@@ -37,11 +45,20 @@ final class ProductRepository extends Repository
         'ok' => 'COALESCE(s.quantity, 0) > p.alert_threshold AND COALESCE(s.quantity, 0) > 0',
     ];
 
-    /** Sous-requête des quantités par article, tous dépôts ou un seul. */
-    public static function quantities(?int $warehouseId): string
+    /**
+     * Sous-requête des quantités par article : dépôts retenus par $scope (condition sur warehouse_id, cf. SiteScope::sql),
+     * restreints à un seul dépôt avec $warehouseId.
+     */
+    public static function quantities(?int $warehouseId, string $scope = '1=1'): string
     {
         return '(SELECT product_id, SUM(quantity) AS quantity, SUM(bad_quantity) AS bad_quantity, SUM(reserved_quantity) AS reserved_quantity FROM stock_levels'
-            . ($warehouseId !== null ? ' WHERE warehouse_id = ' . $warehouseId : '') . ' GROUP BY product_id) s';
+            . ' WHERE ' . $scope . ($warehouseId !== null ? ' AND warehouse_id = ' . $warehouseId : '') . ' GROUP BY product_id) s';
+    }
+
+    /** Quantités par article sur les dépôts affichés (site choisi). */
+    private function scoped(?int $warehouseId = null): string
+    {
+        return self::quantities($warehouseId, $this->scope->sql('warehouse_id'));
     }
 
     /** Filtres : category_id, warehouse_id, level (out | low | ok), state (active | inactive), condition (bad : articles ayant du mauvais état). */
@@ -70,7 +87,7 @@ final class ProductRepository extends Repository
              COALESCE(s.quantity, 0) AS quantity, COALESCE(s.quantity, 0) * p.cost AS value,
              COALESCE(s.reserved_quantity, 0) AS reserved_quantity, COALESCE(s.quantity, 0) - COALESCE(s.reserved_quantity, 0) AS available,
              COALESCE(s.bad_quantity, 0) AS bad_quantity, COALESCE(s.bad_quantity, 0) * p.cost AS bad_value',
-            'products p LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN ' . self::quantities($warehouse) . ' ON s.product_id = p.id',
+            'products p LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN ' . $this->scoped($warehouse) . ' ON s.product_id = p.id',
             [],
             [],
             $where,
@@ -85,7 +102,7 @@ final class ProductRepository extends Repository
             'SELECT p.id, p.sku, p.name, p.category_id, p.unit, p.barcode, p.cost, p.price, p.tax_enabled, p.tax_rate, p.alert_threshold, p.notes, p.is_active, p.created_at,
                     c.name AS category_name, COALESCE(s.quantity, 0) AS quantity, COALESCE(s.bad_quantity, 0) AS bad_quantity,
                     COALESCE(s.reserved_quantity, 0) AS reserved_quantity
-               FROM products p LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN ' . self::quantities(null) . ' ON s.product_id = p.id
+               FROM products p LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN ' . $this->scoped() . ' ON s.product_id = p.id
               WHERE p.id = :id',
             ['id' => $id]
         );
@@ -97,28 +114,30 @@ final class ProductRepository extends Repository
         return $this->db->fetchOne('SELECT id, sku, name, unit, cost, price, tax_enabled, tax_rate, is_active FROM products WHERE id = :id FOR UPDATE', ['id' => $id]);
     }
 
-    /** Niveaux de l'article dans chaque dépôt actif (0 là où il n'a jamais été stocké). */
+    /** Niveaux de l'article dans chaque dépôt actif des sites affichés (0 là où il n'a jamais été stocké), avec leur site. */
     public function levels(int $id): array
     {
         return $this->db->fetchAll(
-            'SELECT w.id AS warehouse_id, w.code, w.name AS warehouse_name, w.is_active, COALESCE(sl.quantity, 0) AS quantity, COALESCE(sl.bad_quantity, 0) AS bad_quantity,
+            'SELECT w.id AS warehouse_id, w.code, w.name AS warehouse_name, w.is_active, w.site_id, st.name AS site_name,
+                    COALESCE(sl.quantity, 0) AS quantity, COALESCE(sl.bad_quantity, 0) AS bad_quantity,
                     COALESCE(sl.reserved_quantity, 0) AS reserved_quantity
-               FROM warehouses w LEFT JOIN stock_levels sl ON sl.warehouse_id = w.id AND sl.product_id = :id
-              WHERE w.is_active = 1 OR COALESCE(sl.quantity, 0) <> 0 OR COALESCE(sl.bad_quantity, 0) <> 0
-              ORDER BY w.name',
+               FROM warehouses w JOIN sites st ON st.id = w.site_id
+               LEFT JOIN stock_levels sl ON sl.warehouse_id = w.id AND sl.product_id = :id
+              WHERE ' . $this->scope->sql('w.id') . ' AND (w.is_active = 1 OR COALESCE(sl.quantity, 0) <> 0 OR COALESCE(sl.bad_quantity, 0) <> 0)
+              ORDER BY st.name, w.name',
             ['id' => $id]
         );
     }
 
     /**
-     * Articles actifs proposés à la saisie d'un mouvement, avec leur stock par dépôt.
+     * Articles actifs proposés à la saisie d'un mouvement, avec leur stock par dépôt (dépôts des sites autorisés).
      *
      * @return list<array{id: int, sku: string, name: string, unit: string, cost: float, levels: array<int, array{good: float, bad: float, reserved: float}>}>
      */
     public function options(): array
     {
         $levels = [];
-        foreach ($this->db->fetchAll('SELECT product_id, warehouse_id, quantity, bad_quantity, reserved_quantity FROM stock_levels WHERE quantity <> 0 OR bad_quantity <> 0') as $row) {
+        foreach ($this->db->fetchAll('SELECT product_id, warehouse_id, quantity, bad_quantity, reserved_quantity FROM stock_levels WHERE (quantity <> 0 OR bad_quantity <> 0) AND ' . $this->scope->allowedSql('warehouse_id')) as $row) {
             $levels[(int) $row['product_id']][(int) $row['warehouse_id']] = ['good' => (float) $row['quantity'], 'bad' => (float) $row['bad_quantity'], 'reserved' => (float) $row['reserved_quantity']];
         }
 
@@ -138,7 +157,7 @@ final class ProductRepository extends Repository
 
         return $this->db->fetchAll(
             "SELECT p.id, p.sku, p.name, p.unit, p.alert_threshold, p.is_active, COALESCE(s.quantity, 0) AS quantity
-               FROM products p LEFT JOIN " . self::quantities(null) . " ON s.product_id = p.id
+               FROM products p LEFT JOIN " . $this->scoped() . " ON s.product_id = p.id
               WHERE $sql ORDER BY p.is_active DESC, p.name LIMIT " . max(1, min(20, $limit)),
             $params
         );
@@ -153,7 +172,7 @@ final class ProductRepository extends Repository
                     COALESCE(SUM(p.is_active = 1 AND (' . self::LEVELS['low'] . ')), 0) AS low,
                     COALESCE(SUM(COALESCE(s.quantity, 0) * p.cost), 0) AS value,
                     COALESCE(SUM(COALESCE(s.bad_quantity, 0) > 0), 0) AS bad, COALESCE(SUM(COALESCE(s.bad_quantity, 0) * p.cost), 0) AS bad_value
-               FROM products p LEFT JOIN ' . self::quantities(null) . ' ON s.product_id = p.id'
+               FROM products p LEFT JOIN ' . $this->scoped() . ' ON s.product_id = p.id'
         ) ?? [];
 
         return [
@@ -168,7 +187,7 @@ final class ProductRepository extends Repository
     {
         return $this->db->fetchAll(
             'SELECT p.id, p.sku, p.name, p.unit, p.alert_threshold, COALESCE(s.quantity, 0) AS quantity
-               FROM products p LEFT JOIN ' . self::quantities(null) . ' ON s.product_id = p.id
+               FROM products p LEFT JOIN ' . $this->scoped() . ' ON s.product_id = p.id
               WHERE p.is_active = 1 AND COALESCE(s.quantity, 0) <= p.alert_threshold
               ORDER BY (COALESCE(s.quantity, 0) <= 0) DESC, COALESCE(s.quantity, 0) / NULLIF(p.alert_threshold, 0), p.name
               LIMIT ' . max(1, min(50, $limit))

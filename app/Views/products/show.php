@@ -4,6 +4,8 @@
  * valeur et prix, puis derniers mouvements à gauche et, à droite, stock par dépôt, réservations en cours et repères.
  * La fiche se met à jour sur place après une activation ou une désactivation (js/live-page.js).
  *
+ * @var list<array> $purchases commandes fournisseurs restant à recevoir (PurchaseRepository::openForProduct)
+ * @var list<array> $transit expéditions en transit entre sites (TransferRepository::inTransitForProduct)
  * @var array $product  @var list<array> $levels  @var list<array> $movements  @var list<array> $reservations lignes réservées restant à livrer
  * @var bool $deletable  @var bool $canCosts  @var bool $canManage  @var bool $canMove  @var bool $canAdjust  @var bool $canReserve
  */
@@ -178,12 +180,31 @@ $canAct = $canMove && $isActive;
 
     <div class="pf-side">
         <section class="card pf-card">
-            <div class="card__title"><h2><i data-lucide="warehouse"></i><?= e(t('products.by_warehouse')) ?></h2></div>
+            <?php
+            // Répartition par site puis par dépôt : une ligne de total par site dès que l'article touche plusieurs sites.
+            $bySite = [];
+            foreach ($levels as $l) {
+                $bySite[(int) $l['site_id']][] = $l;
+            }
+            $multiSite = count($bySite) > 1;
+            ?>
+            <div class="card__title"><h2><i data-lucide="warehouse"></i><?= e(t($multiSite ? 'products.by_site' : 'products.by_warehouse')) ?></h2></div>
             <table class="table pf-table" data-no-dt>
                 <thead><tr><th><?= e(t('fields.warehouse_id')) ?></th><th class="num"><?= e(t('stock_state.good')) ?></th><th class="num"><?= e(t('js.reserved')) ?></th><th class="num"><?= e(t('stock_state.bad')) ?></th><?php if ($canAct): ?><th></th><?php endif; ?></tr></thead>
                 <tbody>
-                <?php foreach ($levels as $l): ?>
-                    <tr>
+                <?php foreach ($bySite as $siteLevels): ?>
+                    <?php if ($multiSite): ?>
+                        <?php $sum = static fn (string $k): float => array_sum(array_map(static fn (array $l): float => (float) $l[$k], $siteLevels)); ?>
+                        <tr class="pf-site">
+                            <th scope="rowgroup"><i data-lucide="map-pin"></i><?= e($siteLevels[0]['site_name']) ?></th>
+                            <td class="num nowrap"><?= e(format_qty($sum('quantity'))) ?></td>
+                            <td class="num nowrap"><?= $sum('reserved_quantity') > 0 ? e(format_qty($sum('reserved_quantity'))) : '—' ?></td>
+                            <td class="num nowrap"><?= $sum('bad_quantity') > 0 ? e(format_qty($sum('bad_quantity'))) : '—' ?></td>
+                            <?php if ($canAct): ?><td></td><?php endif; ?>
+                        </tr>
+                    <?php endif; ?>
+                <?php foreach ($siteLevels as $l): ?>
+                    <tr<?= $multiSite ? ' class="pf-site__wh"' : '' ?>>
                         <td><strong><?= e($l['warehouse_name']) ?></strong></td>
                         <td class="num nowrap"><strong class="qty qty--<?= (float) $l['quantity'] > 0 ? 'in' : 'none' ?>"><?= e(format_qty($l['quantity'])) ?></strong></td>
                         <td class="num nowrap"><?= (float) $l['reserved_quantity'] > 0 ? e(format_qty($l['reserved_quantity'])) : '<span class="muted">—</span>' ?></td>
@@ -196,6 +217,14 @@ $canAct = $canMove && $isActive;
                                 <?php endif; ?>
                             </td>
                         <?php endif; ?>
+                    </tr>
+                <?php endforeach; ?>
+                <?php endforeach; ?>
+                <?php foreach ($transit ?? [] as $tr): ?>
+                    <tr class="pf-transit">
+                        <td><a href="<?= e(url('/transfers/' . $tr['id'])) ?>"><i data-lucide="truck"></i><?= e(t('transfers.in_transit')) ?></a><span class="cell-id__sub"><?= e($tr['reference'] . ' · ' . $tr['from_name'] . ' → ' . $tr['to_site']) ?></span></td>
+                        <td class="num nowrap"><strong><?= e(format_qty($tr['quantity'])) ?></strong></td>
+                        <td></td><td></td><?php if ($canAct): ?><td></td><?php endif; ?>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -213,6 +242,24 @@ $canAct = $canMove && $isActive;
                     <li>
                         <a href="<?= e(url('/reservations/' . $r['id'])) ?>"><strong><?= e($r['customer_name']) ?></strong><small class="muted"><?= e($r['reference'] . ' · ' . format_date($r['reserved_on'])) ?></small></a>
                         <span class="nowrap"><strong><?= e(format_qty($r['remaining'])) ?></strong> <span class="muted"><?= e($unit) ?></span></span>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </section>
+        <?php endif; ?>
+
+        <?php if (($purchases ?? []) !== []): ?>
+        <section class="card pf-card">
+            <div class="card__title">
+                <h2><i data-lucide="clipboard-list"></i><?= e(t('products.open_purchases')) ?> <span class="badge badge--muted"><?= e(count($purchases)) ?></span></h2>
+                <a class="small" href="<?= e(url('/purchases', ['status' => 'to_receive'])) ?>"><?= e(t('common.all')) ?></a>
+            </div>
+            <ul class="pf-list">
+                <?php foreach (array_slice($purchases, 0, 6) as $po): ?>
+                    <?php $late = $po['expected_on'] !== null && $po['expected_on'] < date('Y-m-d'); ?>
+                    <li>
+                        <a href="<?= e(url('/purchases/' . $po['id'])) ?>"><strong><?= e($po['supplier_name']) ?></strong><small class="muted"><?= e($po['reference'] . ' · ' . $po['warehouse_name'] . ($po['expected_on'] !== null ? ' · ' . t('products.expected', ['date' => format_date($po['expected_on'])]) : '')) ?></small><?php if ($late): ?> <span class="badge badge--danger"><?= e(t('purchases.late')) ?></span><?php endif; ?></a>
+                        <span class="nowrap"><strong><?= e(format_qty($po['remaining'])) ?></strong> <span class="muted"><?= e($unit) ?></span></span>
                     </li>
                 <?php endforeach; ?>
             </ul>

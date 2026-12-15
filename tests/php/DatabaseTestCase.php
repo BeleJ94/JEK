@@ -37,8 +37,9 @@ abstract class DatabaseTestCase extends TestCase
             }
         }
         $this->db->pdo()->exec('SET FOREIGN_KEY_CHECKS = 1');
-        // Dépôt présent dans toute installation (créé par la migration).
-        $this->db->execute("INSERT INTO warehouses (id, code, name) VALUES (1, 'DP', 'Dépôt principal')");
+        // Site et dépôt présents dans toute installation (créés par les migrations).
+        $this->db->execute("INSERT INTO sites (id, code, name) VALUES (1, 'SIEGE', 'Siège')");
+        $this->db->execute("INSERT INTO warehouses (id, site_id, code, name) VALUES (1, 1, 'DP', 'Dépôt principal')");
         I18n::setCurrent(new I18n(dirname(__DIR__, 2) . '/lang'));
     }
 

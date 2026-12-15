@@ -4,9 +4,17 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-/** Référentiel : catégories d'articles et dépôts. */
+use App\Core\Database;
+use App\Security\SiteScope;
+
+/** Référentiel : catégories d'articles, sites et dépôts. */
 final class ReferenceRepository extends Repository
 {
+    public function __construct(Database $db, private readonly SiteScope $scope)
+    {
+        parent::__construct($db);
+    }
+
     // ------------------------------------------------------------------ Catégories
 
     /** Catégories avec leur nombre d'articles. */
@@ -38,24 +46,83 @@ final class ReferenceRepository extends Repository
         $this->db->execute('UPDATE categories SET name = :name, is_active = :is_active WHERE id = :id', $data + ['id' => $id]);
     }
 
-    // ------------------------------------------------------------------ Dépôts
+    // ------------------------------------------------------------------ Sites
 
-    /** Dépôts avec le nombre d'articles en stock et, pour qui peut la voir, la valeur du stock. */
-    public function warehouses(bool $activeOnly = false): array
+    /** Sites avec leur nombre de dépôts, d'utilisateurs affectés et la valeur du stock (bon état) de leurs dépôts. */
+    public function sites(bool $activeOnly = false): array
     {
         return $this->db->fetchAll(
-            'SELECT w.id, w.code, w.name, w.city, w.is_active,
+            'SELECT s.id, s.code, s.name, s.city, s.address, s.is_active,
+                    (SELECT COUNT(*) FROM warehouses w WHERE w.site_id = s.id) AS warehouses,
+                    (SELECT COALESCE(SUM(sl.quantity * p.cost), 0) FROM warehouses w JOIN stock_levels sl ON sl.warehouse_id = w.id
+                       JOIN products p ON p.id = sl.product_id WHERE w.site_id = s.id) AS value,
+                    (SELECT COUNT(*) FROM user_sites us WHERE us.site_id = s.id) AS users
+               FROM sites s' . ($activeOnly ? ' WHERE s.is_active = 1' : '') . ' ORDER BY s.name'
+        );
+    }
+
+    public function site(int $id): ?array
+    {
+        return $this->db->fetchOne('SELECT id, code, name, city, address, is_active FROM sites WHERE id = :id', ['id' => $id]);
+    }
+
+    public function siteExists(string $column, string $value, ?int $exceptId = null): bool
+    {
+        $column = $column === 'code' ? 'code' : 'name';
+
+        return (bool) $this->db->fetchValue("SELECT 1 FROM sites WHERE $column = :v AND id <> :id", ['v' => $value, 'id' => $exceptId ?? 0]);
+    }
+
+    /** Un site dont un dépôt est encore actif ne peut pas être désactivé. */
+    public function siteHasActiveWarehouse(int $id): bool
+    {
+        return (bool) $this->db->fetchValue('SELECT 1 FROM warehouses WHERE site_id = :id AND is_active = 1 LIMIT 1', ['id' => $id]);
+    }
+
+    public function createSite(array $data): int
+    {
+        return $this->db->insert('INSERT INTO sites (code, name, city, address, is_active) VALUES (:code, :name, :city, :address, :is_active)', $data);
+    }
+
+    public function updateSite(int $id, array $data): void
+    {
+        $this->db->execute('UPDATE sites SET code = :code, name = :name, city = :city, address = :address, is_active = :is_active WHERE id = :id', $data + ['id' => $id]);
+    }
+
+    // ------------------------------------------------------------------ Dépôts
+
+    /** Tous les dépôts (Paramètres, Audit), avec leur site, le nombre d'articles en stock et la valeur du stock. */
+    public function warehouses(bool $activeOnly = false): array
+    {
+        return $this->warehouseList($activeOnly, '1=1');
+    }
+
+    /** Dépôts affichés : ceux du site choisi, ou de tous les sites autorisés (filtres, formulaires de saisie, accueil). */
+    public function scopedWarehouses(bool $activeOnly = false): array
+    {
+        return $this->warehouseList($activeOnly, $this->scope->sql('w.id'));
+    }
+
+    private function warehouseList(bool $activeOnly, string $scope): array
+    {
+        return $this->db->fetchAll(
+            'SELECT w.id, w.site_id, w.code, w.name, w.city, w.is_active, st.name AS site_name, st.code AS site_code,
                     COALESCE(SUM(sl.quantity > 0), 0) AS products, COALESCE(SUM(sl.quantity * p.cost), 0) AS value
                FROM warehouses w
+               JOIN sites st ON st.id = w.site_id
                LEFT JOIN stock_levels sl ON sl.warehouse_id = w.id
-               LEFT JOIN products p ON p.id = sl.product_id'
-            . ($activeOnly ? ' WHERE w.is_active = 1' : '') . ' GROUP BY w.id ORDER BY w.name'
+               LEFT JOIN products p ON p.id = sl.product_id
+              WHERE ' . $scope . ($activeOnly ? ' AND w.is_active = 1' : '') . ' GROUP BY w.id ORDER BY st.name, w.name'
         );
     }
 
     public function warehouse(int $id): ?array
     {
-        return $this->db->fetchOne('SELECT id, code, name, city, is_active FROM warehouses WHERE id = :id', ['id' => $id]);
+        return $this->db->fetchOne(
+            'SELECT w.id, w.site_id, w.code, w.name, w.city, w.is_active, st.name AS site_name
+               FROM warehouses w JOIN sites st ON st.id = w.site_id WHERE w.id = :id',
+            ['id' => $id]
+        );
     }
 
     public function warehouseExists(string $column, string $value, ?int $exceptId = null): bool
@@ -73,11 +140,11 @@ final class ReferenceRepository extends Repository
 
     public function createWarehouse(array $data): int
     {
-        return $this->db->insert('INSERT INTO warehouses (code, name, city, is_active) VALUES (:code, :name, :city, :is_active)', $data);
+        return $this->db->insert('INSERT INTO warehouses (site_id, code, name, city, is_active) VALUES (:site_id, :code, :name, :city, :is_active)', $data);
     }
 
     public function updateWarehouse(int $id, array $data): void
     {
-        $this->db->execute('UPDATE warehouses SET code = :code, name = :name, city = :city, is_active = :is_active WHERE id = :id', $data + ['id' => $id]);
+        $this->db->execute('UPDATE warehouses SET site_id = :site_id, code = :code, name = :name, city = :city, is_active = :is_active WHERE id = :id', $data + ['id' => $id]);
     }
 }
