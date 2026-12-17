@@ -4634,3 +4634,39 @@ dialog.rs-sign { width: min(620px, 94vw); }
   .rs-step { flex: 0 0 calc(50% - var(--space-3)); }
   .rs-step::after { display: none; }
 }
+
+/* ---- Sélecteur d'articles de la réservation (.rp) ---- */
+.rp { position: relative; margin: 0 16px 12px; }
+.rp__box { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 8px 0 12px; border: 1px solid var(--border, #d9dee7); border-radius: 10px; background: var(--surface, #fff); transition: border-color .15s, box-shadow .15s; }
+.rp__box:focus-within { border-color: var(--primary, #2563eb); box-shadow: 0 0 0 3px rgba(37, 99, 235, .14); }
+.rp__icon { width: 18px; height: 18px; color: var(--muted, #6b7280); flex: none; }
+.rp__input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: .9375rem; color: inherit; }
+.rp__input::-webkit-search-cancel-button { cursor: pointer; }
+.rp__toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2, #f3f5f9); font-size: .78rem; font-weight: 600; white-space: nowrap; cursor: pointer; user-select: none; }
+.rp__toggle input { margin: 0; accent-color: var(--primary, #2563eb); }
+.rp__kbd { padding: 1px 7px; border: 1px solid var(--border, #d9dee7); border-bottom-width: 2px; border-radius: 5px; font: 600 .75rem/1.4 ui-monospace, monospace; color: var(--muted, #6b7280); }
+.rp__panel { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 6px); max-height: 380px; overflow: auto; border: 1px solid var(--border, #d9dee7); border-radius: 12px; background: var(--surface, #fff); box-shadow: 0 18px 40px -12px rgba(15, 23, 42, .28); }
+.rp__head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; gap: 12px; padding: 7px 14px; background: var(--surface-2, #f6f7fa); border-bottom: 1px solid var(--border, #e5e8ee); font-size: .74rem; color: var(--muted, #6b7280); }
+.rp__head span:first-child { font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.rp__empty { padding: 22px 14px; text-align: center; color: var(--muted, #6b7280); font-size: .85rem; }
+.rp__opt { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 110px; align-items: center; gap: 12px; padding: 8px 14px; cursor: pointer; border-bottom: 1px solid var(--border-soft, #f0f2f6); }
+.rp__opt.is-active { background: rgba(37, 99, 235, .07); box-shadow: inset 3px 0 0 var(--primary, #2563eb); }
+.rp__opt.is-added .rp__name { color: var(--muted, #6b7280); }
+.rp__main { display: flex; flex-direction: column; min-width: 0; }
+.rp__name { font-weight: 600; font-size: .875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp__name mark, .rp__meta mark { background: rgba(250, 204, 21, .45); color: inherit; border-radius: 2px; padding: 0 1px; }
+.rp__check { width: 14px; height: 14px; color: #16a34a; vertical-align: -2px; }
+.rp__meta { font-size: .74rem; color: var(--muted, #6b7280); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp__meta em { font-style: normal; color: #b45309; }
+.rp__stock { display: flex; flex-direction: column; align-items: flex-end; }
+.rp__price { text-align: right; font-weight: 600; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.rp__dot { width: 8px; height: 8px; border-radius: 50%; }
+.rp__dot--ok { background: #16a34a; } .rp__dot--low { background: #f59e0b; } .rp__dot--out { background: #dc2626; }
+.rp-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .76rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rp-badge--ok { background: #dcfce7; color: #166534; } .rp-badge--low { background: #fef3c7; color: #92400e; } .rp-badge--out { background: #fee2e2; color: #991b1b; }
+.rp-stock__sub { display: block; margin-top: 2px; font-size: .7rem; color: var(--muted, #6b7280); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.rp-stock { line-height: 1.2; }
+tr.rp-flash { animation: rp-flash 1.2s ease-out; }
+@keyframes rp-flash { from { background: rgba(37, 99, 235, .14); } to { background: transparent; } }
+@media (max-width: 640px) { .rp__opt { grid-template-columns: 10px minmax(0, 1fr) auto; } .rp__price, .rp__kbd, .rp__head .rp__hint { display: none; } }
+.rp .rp__input, .rp .rp__input:focus, .rp .rp__input:focus-visible { border: 0; outline: 0; box-shadow: none; padding: 0; min-height: 0; background: transparent; }

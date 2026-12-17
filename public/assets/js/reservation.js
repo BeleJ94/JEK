@@ -19,7 +19,6 @@
   var localNumber = function (n) { return String(n).replace('.', locale === 'en' ? '.' : ','); };
 
   var body = form.querySelector('[data-res-lines]');
-  var add = form.querySelector('[data-res-add]');
   var warehouse = form.querySelector('[data-res-warehouse]');
   var deposit = form.querySelector('[data-res-deposit]');
   var total = function (name) { return form.querySelector('[data-res-total="' + name + '"]'); };
@@ -30,6 +29,19 @@
   }
 
   function row(id) { return body.querySelector('tr[data-id="' + id + '"]'); }
+
+  // Stock de l'article dans le dépôt choisi : réel (bon état), réservé, disponible ; et le disponible des autres dépôts.
+  function stockOf(p) {
+    var level = (p.levels || {})[warehouse.value] || {};
+    var real = Number(level.good || 0);
+    var reserved = Number(level.reserved || 0);
+    var other = 0;
+    Object.keys(p.levels || {}).forEach(function (w) {
+      if (w !== String(warehouse.value)) other += Number(p.levels[w].good || 0) - Number(p.levels[w].reserved || 0);
+    });
+    return { real: real, reserved: reserved, free: real - reserved, other: Math.max(0, other) };
+  }
+  function tone(s) { return s.free <= 0 ? 'out' : (s.free < Math.max(1, s.real * 0.2) || s.free <= 3 ? 'low' : 'ok'); }
 
   function addLine(id, values) {
     var p = data.products[id];
@@ -42,7 +54,7 @@
     tr.dataset.id = id;
     tr.innerHTML = '<td class="sd-table__no"></td>'
       + '<td><strong>' + esc(p.name) + '</strong><span class="cell-id__sub">' + esc(p.sku) + '</span></td>'
-      + '<td class="num nowrap" data-cell="free"></td>'
+      + '<td class="num nowrap rp-stock" data-cell="free"></td>'
       + '<td class="num nowrap"><input class="input sd-in" inputmode="decimal" name="' + name('quantity') + '" value="' + esc(values.quantity || '') + '" data-in="quantity" aria-label="' + esc(p.name) + '"> <span class="sd-unit muted">' + esc(p.unit) + '</span></td>'
       + '<td class="num"><input class="input sd-in" inputmode="decimal" name="' + name('unit_price') + '" value="' + esc(values.unit_price || (p.price !== null && p.price !== undefined ? localNumber(p.price) : '')) + '" data-in="price"></td>'
       + '<td class="num"><input class="input sd-in sd-in--sm" inputmode="decimal" name="' + name('discount') + '" value="' + esc(values.discount || '') + '" data-in="discount" placeholder="0"></td>'
@@ -61,8 +73,8 @@
     var rows = body.querySelectorAll('tr');
     Array.prototype.forEach.call(rows, function (tr, index) {
       var p = data.products[tr.dataset.id];
-      var level = (p.levels || {})[warehouse.value] || {};
-      var free = Number(level.good || 0) - Number(level.reserved || 0);
+      var s = stockOf(p);
+      var free = s.free;
       var input = function (name) { return tr.querySelector('[data-in="' + name + '"]'); };
       var q = number(input('quantity'));
       var price = number(input('price'));
@@ -70,8 +82,9 @@
       var over = isFinite(q) && q > free;
       tr.querySelector('.sd-table__no').textContent = index + 1;
       var freeCell = tr.querySelector('[data-cell="free"]');
-      freeCell.textContent = qty(free) + ' ' + p.unit;
-      freeCell.className = 'num nowrap' + (over || free <= 0 ? ' sd-bad' : '');
+      freeCell.innerHTML = '<span class="rp-badge rp-badge--' + (over ? 'out' : tone(s)) + '">' + esc(qty(free)) + ' ' + esc(p.unit) + ' ' + esc(data.text.available) + '</span>'
+        + '<span class="rp-stock__sub">' + esc(data.text.real) + ' ' + esc(qty(s.real)) + ' · ' + esc(data.text.reserved) + ' ' + esc(qty(s.reserved)) + '</span>';
+      freeCell.className = 'num nowrap rp-stock';
       freeCell.title = over ? data.text.insufficient : '';
       input('quantity').classList.toggle('is-invalid', over || (isFinite(q) && q <= 0));
       input('discount').classList.toggle('is-invalid', isFinite(discount) && (discount < 0 || discount > 100));
@@ -99,13 +112,102 @@
     form.dataset.total = String(ttc);
   }
 
-  add.addEventListener('change', function () {
-    if (!add.value) return;
-    var tr = addLine(add.value);
-    add.value = '';
-    add.dispatchEvent(new Event('smart:refresh'));
+  // ---- Sélecteur d'articles : recherche tolérante (mots dans n'importe quel ordre, sans accents), stock du dépôt en direct.
+  var picker = form.querySelector('[data-rp]');
+  var search = picker.querySelector('[data-rp-input]');
+  var panel = picker.querySelector('[data-rp-panel]');
+  var inStock = picker.querySelector('[data-rp-instock]');
+  var active = 0;
+  var shown = [];
+  var fold = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+  var list = Object.keys(data.products).map(function (id) {
+    var p = data.products[id];
+    return { id: id, p: p, hay: fold([p.name, p.sku, p.barcode, p.category].join(' ')) };
+  });
+  function mark(text, words) {
+    var out = esc(text);
+    words.forEach(function (w) {
+      if (!w) return;
+      var f = fold(text);
+      var i = f.indexOf(w);
+      if (i < 0) return;
+      out = esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + w.length)) + '</mark>' + esc(text.slice(i + w.length));
+      words = [];
+    });
+    return out;
+  }
+  function score(item, q, words) {
+    var name = fold(item.p.name);
+    var code = fold(item.p.sku) + ' ' + fold(item.p.barcode);
+    var s = 0;
+    if (q && code.split(' ').indexOf(q) >= 0) s += 100;
+    if (q && name.indexOf(q) === 0) s += 40;
+    words.forEach(function (w) { if (name.indexOf(w) >= 0) s += 10; });
+    return s;
+  }
+  function render() {
+    var q = fold(search.value.trim());
+    var words = q.split(/\s+/).filter(Boolean);
+    var onlyStock = inStock.checked;
+    var matches = list.filter(function (item) { return words.every(function (w) { return item.hay.indexOf(w) >= 0; }); });
+    var exact = q && matches.length === 1;
+    shown = matches.filter(function (item) { return !onlyStock || exact || stockOf(item.p).free > 0 || row(item.id); })
+      .map(function (item) { return { item: item, s: score(item, q, words), st: stockOf(item.p) }; })
+      .sort(function (a, b) { return b.s - a.s || b.st.free - a.st.free || a.item.p.name.localeCompare(b.item.p.name); })
+      .slice(0, 40);
+    if (active >= shown.length) active = 0;
+    var wname = (data.warehouses || {})[warehouse.value] || '';
+    var head = '<div class="rp__head"><span>' + esc(data.text.count.replace(':n', matches.length).replace(':warehouse', wname)) + '</span><span class="rp__hint">' + esc(data.text.hint) + '</span></div>';
+    if (!shown.length) {
+      panel.innerHTML = head + '<div class="rp__empty">' + esc(onlyStock && matches.length ? data.text.none_instock : data.text.none) + '</div>';
+    } else {
+      panel.innerHTML = head + shown.map(function (r, i) {
+        var p = r.item.p;
+        var st = r.st;
+        var added = !!row(r.item.id);
+        var t = tone(st);
+        return '<div class="rp__opt' + (i === active ? ' is-active' : '') + (added ? ' is-added' : '') + '" role="option" id="rp-o' + i + '" aria-selected="' + (i === active) + '" data-i="' + i + '">'
+          + '<span class="rp__dot rp__dot--' + t + '"></span>'
+          + '<span class="rp__main"><span class="rp__name">' + mark(p.name, words) + (added ? ' <i data-lucide="check" class="rp__check" title="' + esc(data.text.added) + '"></i>' : '') + '</span>'
+          + '<span class="rp__meta">' + mark(p.sku || '', words) + (p.category ? ' · ' + esc(p.category) : '') + (st.free <= 0 && st.other > 0 ? ' · <em>' + esc(data.text.elsewhere.replace(':qty', qty(st.other) + ' ' + p.unit)) + '</em>' : '') + '</span></span>'
+          + '<span class="rp__stock"><span class="rp-badge rp-badge--' + t + '">' + (st.free <= 0 ? esc(data.text.out) : esc(qty(st.free)) + ' ' + esc(p.unit) + ' ' + esc(data.text.available)) + '</span>'
+          + '<span class="rp-stock__sub">' + esc(data.text.real) + ' ' + esc(qty(st.real)) + ' · ' + esc(data.text.reserved) + ' ' + esc(qty(st.reserved)) + '</span></span>'
+          + '<span class="rp__price">' + (p.price !== null && p.price !== undefined ? esc(money(Number(p.price))) : '<span class="muted">—</span>') + '</span>'
+          + '</div>';
+      }).join('');
+    }
+    if (window.lucide) window.lucide.createIcons();
+    var a = panel.querySelector('.is-active');
+    if (a) { search.setAttribute('aria-activedescendant', a.id); a.scrollIntoView({ block: 'nearest' }); }
+  }
+  function open() { panel.hidden = false; search.setAttribute('aria-expanded', 'true'); render(); }
+  function close() { panel.hidden = true; search.setAttribute('aria-expanded', 'false'); }
+  function pick(i) {
+    var r = shown[i];
+    if (!r) return;
+    var tr = addLine(r.item.id);
+    search.value = '';
+    close();
     refresh();
-    if (tr) { var input = tr.querySelector('[data-in="quantity"]'); input.focus(); input.select(); }
+    if (tr) { tr.classList.add('rp-flash'); var input = tr.querySelector('[data-in="quantity"]'); input.focus(); input.select(); }
+  }
+  search.addEventListener('focus', open);
+  search.addEventListener('input', function () { active = 0; open(); });
+  search.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (panel.hidden) open(); active = Math.min(active + 1, shown.length - 1); render(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, 0); render(); }
+    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (!panel.hidden) pick(active); }
+    else if (e.key === 'Escape') { close(); }
+  });
+  panel.addEventListener('mousedown', function (e) {
+    var o = e.target.closest('[data-i]');
+    if (o) { e.preventDefault(); pick(Number(o.dataset.i)); }
+  });
+  inStock.addEventListener('change', function (e) { e.stopPropagation(); search.focus(); render(); });
+  document.addEventListener('click', function (e) { if (!picker.contains(e.target)) close(); });
+  warehouse.addEventListener('change', function () { if (!panel.hidden) render(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); search.focus(); }
   });
 
   body.addEventListener('click', function (event) {
@@ -128,7 +230,7 @@
     refresh();
   });
 
-  form.addEventListener('input', refresh);
+  form.addEventListener('input', function (e) { if (e.target !== search) refresh(); });
   form.addEventListener('change', refresh);
   data.lines.forEach(function (line) { addLine(line.id, line); });
   refresh();

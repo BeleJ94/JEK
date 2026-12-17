@@ -9,9 +9,9 @@
  * @var array $lines lignes à réafficher [idArticle => [quantity, unit_price, discount]]
  */
 $view->share('pageScripts', ['js/smart-select.js', 'js/reservation.js']);
+// Le sélecteur d'articles (js/reservation.js) cherche par nom, référence ou code-barres et montre le stock du dépôt choisi.
 $warehouseId = $warehouseId ?: ($warehouses[0]['id'] ?? null);
 $err = static fn (string $name): string => field_error($name) ? '<span class="error">' . e(field_error($name)) . '</span>' : '';
-$free = static fn (array $p): float => array_sum(array_map(static fn (array $l): float => $l['good'] - $l['reserved'], $p['levels']));
 $today = date('Y-m-d');
 // Article proposé depuis sa fiche : première ligne, quantité à saisir.
 if ($lines === [] && $productId !== null) {
@@ -81,14 +81,16 @@ foreach ($lines as $id => $line) {
     <section class="card sd-lines">
         <div class="sd-lines__bar">
             <h2><i data-lucide="list"></i><?= e(t('reservations.lines')) ?> <span class="badge badge--muted" data-res-count>0</span></h2>
-            <div class="sd-lines__add">
-                <select id="res-add" class="input" data-smart data-smart-placeholder="<?= e(t('reservations.add_placeholder')) ?>" data-smart-empty="<?= e(t('js.no_result')) ?>" data-res-add aria-label="<?= e(t('reservations.add_placeholder')) ?>">
-                    <option value=""></option>
-                    <?php foreach ($products as $p): ?>
-                        <option value="<?= e($p['id']) ?>" data-hint="<?= e($p['sku'] . ' · ' . t('reservations.free_hint', ['quantity' => format_qty($free($p)), 'unit' => $p['unit']])) ?>"><?= e($p['name']) ?></option>
-                    <?php endforeach; ?>
-                </select>
+        </div>
+        <div class="rp" data-rp>
+            <div class="rp__box">
+                <i data-lucide="search" class="rp__icon"></i>
+                <input id="res-add-smart" class="rp__input" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="rp-list" aria-autocomplete="list"
+                       placeholder="<?= e(t('reservations.picker_placeholder')) ?>" aria-label="<?= e(t('reservations.picker_placeholder')) ?>" data-rp-input>
+                <label class="rp__toggle"><input type="checkbox" data-rp-instock checked><span><?= e(t('reservations.picker_instock')) ?></span></label>
+                <kbd class="rp__kbd" title="<?= e(t('reservations.picker_shortcut')) ?>">/</kbd>
             </div>
+            <div class="rp__panel" id="rp-list" role="listbox" hidden data-rp-panel></div>
         </div>
         <?= $err('lines') ?><?= $err('quantity') ?><?= $err('product_id') ?>
         <div class="table-wrap">
@@ -96,7 +98,7 @@ foreach ($lines as $id => $line) {
                 <thead><tr>
                     <th class="sd-table__no">#</th>
                     <th><?= e(t('fields.product_id')) ?></th>
-                    <th class="num"><?= e(t('js.available')) ?></th>
+                    <th class="num"><?= e(t('reservations.col_stock')) ?></th>
                     <th class="num"><?= e(t('fields.quantity')) ?></th>
                     <th class="num"><?= e(t('fields.unit_price')) ?></th>
                     <th class="num"><?= e(t('fields.discount')) ?></th>
@@ -159,6 +161,11 @@ foreach ($lines as $id => $line) {
 </form>
 <script type="application/json" id="reservation-data"><?= json_for_html([
     'products' => array_column($products, null, 'id'), 'lines' => $initial,
-    'text' => ['remove' => t('reservations.remove_line'), 'insufficient' => t('reservations.box_insufficient')],
+    'warehouses' => array_column($warehouses, 'name', 'id'),
+    'text' => ['remove' => t('reservations.remove_line'), 'insufficient' => t('reservations.box_insufficient'),
+        'available' => t('reservations.picker_available'), 'real' => t('reservations.picker_real'), 'reserved' => t('reservations.picker_reserved'),
+        'added' => t('reservations.picker_added'), 'count' => t('reservations.picker_count'), 'none' => t('reservations.picker_none'),
+        'none_instock' => t('reservations.picker_none_instock'), 'elsewhere' => t('reservations.picker_elsewhere'), 'out' => t('reservations.picker_out'),
+        'hint' => t('reservations.picker_hint')],
 ]) ?></script>
 <?php endif; ?>
