@@ -293,11 +293,12 @@
 <h1><span class="n">8</span>Réservations</h1>
 <p>La réservation est le point de départ de toute vente. Elle met le stock de côté pour le client et crée aussitôt sa facture. Seuls la Direction et le Gestionnaire de stock réservent.</p>
 <h2>Créer une réservation</h2>
-<figure><img src="img/reservation-new.png" alt=""><figcaption>Nouvelle réservation : client, dépôt, puis une ligne par article avec quantité, prix, remise et TVA.</figcaption></figure>
+<figure><img src="img/reservation-new.png" alt=""><figcaption>Nouvelle réservation : la recherche d'article montre, pour le dépôt choisi, le disponible, le stock réel et la quantité déjà réservée.</figcaption></figure>
 <ol class="steps">
   <li>Menu Réservations, nouvelle réservation (ou bouton Réserver depuis la fiche d'un article).</li>
   <li>Choisissez le client, le dépôt, la date, et au besoin la référence du bon de commande du client et la date de livraison prévue.</li>
-  <li>Ajoutez les articles : quantité, prix unitaire (le prix de vente est proposé), remise éventuelle. La TVA de chaque article s'applique seule.</li>
+  <li>Ajoutez les articles avec la barre de recherche (touche <b>/</b> pour y aller) : tapez une partie du nom, la référence ou le code-barres, dans n'importe quel ordre. Chaque résultat indique, <b>pour le dépôt choisi</b>, le disponible (pastille verte, orange si faible, rouge en rupture), le <b>stock réel</b> et la quantité déjà réservée, ainsi que le prix. ↑ ↓ pour choisir, Entrée pour ajouter. L'option <b>En stock</b> masque les articles sans disponible ; décochez-la pour tout voir. Un article en rupture signale ce qui reste dans les autres dépôts.</li>
+  <li>Chaque ligne rappelle le stock du dépôt (disponible, réel, réservé) ; il se recalcule si vous changez de dépôt, et passe en rouge si la quantité demandée dépasse le disponible. Saisissez la quantité, le prix unitaire (le prix de vente est proposé) et la remise éventuelle. La TVA de chaque article s'applique seule.</li>
   <li>Si le client verse un acompte, saisissez-le avec son mode de paiement.</li>
   <li>Enregistrez. La réservation reçoit son numéro (RES-AAAA-0001) et sa facture (FAC-AAAA-0001).</li>
 </ol>
