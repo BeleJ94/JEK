@@ -6,8 +6,8 @@ use App\Core\Env;
 
 return [
     // Nom du logiciel et de l'entreprise qui l'exploite (écran de connexion, en-tête des exports).
-    'name' => Env::get('APP_NAME', 'JEK'),
-    'company' => Env::get('APP_COMPANY', 'JEK'),
+    'name' => Env::get('APP_NAME', 'J-HESABU'),
+    'company' => Env::get('APP_COMPANY', 'J-HESABU'),
     'env' => Env::get('APP_ENV', 'production'),
     'debug' => Env::bool('APP_DEBUG'),
     'base_path' => Env::get('APP_BASE_PATH', ''),

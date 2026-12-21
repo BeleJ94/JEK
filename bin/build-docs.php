@@ -8,9 +8,9 @@ declare(strict_types=1);
 
 $root = dirname(__DIR__);
 $map = [
-    'guide-utilisateur' => 'JEK-Guide-utilisateur.pdf',
-    'presentation' => 'JEK-Presentation.pdf',
-    'cahier-de-tests' => 'JEK-Cahier-de-tests.pdf',
+    'guide-utilisateur' => 'J-HESABU-Guide-utilisateur.pdf',
+    'presentation' => 'J-HESABU-Presentation.pdf',
+    'cahier-de-tests' => 'J-HESABU-Cahier-de-tests.pdf',
 ];
 $filter = $argv[1] ?? '';
 

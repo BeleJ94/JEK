@@ -22,7 +22,7 @@ final class HttpTest extends DatabaseTestCase
 
         $page = $this->http($session, 'GET', '/login');
         self::assertSame(200, $page->status);
-        self::assertStringContainsString('JEK', $page->body);
+        self::assertStringContainsString('J-HESABU', $page->body);
         self::assertSame(App::CSP, $page->headers['Content-Security-Policy']);
         self::assertDoesNotMatchRegularExpression('/<script(?![^>]*(src=|type="application\/json"))/', $page->body, 'Aucun script inline (CSP)');
 

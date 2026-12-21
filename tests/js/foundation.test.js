@@ -203,10 +203,10 @@ test('export : valeurs natives Excel, classeur stylé, PDF paginé et sans espac
 
 test('export PDF : le logo, s\'il est fourni, remplace le nom de l\'entreprise dans l\'en-tête', () => {
   const data = { headers: ['A'], body: [['x']] };
-  const without = Exporter.listDocDefinition('Titre', data, { company: 'JEK' }).content[0].columns;
+  const without = Exporter.listDocDefinition('Titre', data, { company: 'J-HESABU' }).content[0].columns;
   assert.equal(without.length, 2);
-  assert.equal(without[0].stack[0].text, 'JEK');
-  const withLogo = Exporter.listDocDefinition('Titre', data, { company: 'JEK', logo: 'data:image/png;base64,AAAA' }).content[0].columns;
+  assert.equal(without[0].stack[0].text, 'J-HESABU');
+  const withLogo = Exporter.listDocDefinition('Titre', data, { company: 'J-HESABU', logo: 'data:image/png;base64,AAAA' }).content[0].columns;
   assert.equal(withLogo[0].image, 'data:image/png;base64,AAAA');
   assert.equal(withLogo[1].text, 'Titre');
 });
@@ -216,7 +216,7 @@ test('fiche exportée (fenêtre de détail) : sections de faits et petits tablea
     { title: 'Stock', facts: [['Bon état', '12 bidon'], ['Réservé', '2 bidon']] },
     { title: 'Stock par dépôt', headers: ['Dépôt', 'Bon état'], rows: [['Central', '12 bidon']] }
   ] };
-  const doc = Exporter.sheetDocDefinition(sheet, { company: 'JEK' });
+  const doc = Exporter.sheetDocDefinition(sheet, { company: 'J-HESABU' });
   const texts = JSON.stringify(doc.content);
   for (const expected of ['Fiche article — Savon', 'Stock par dépôt', 'Bon état', '12 bidon', 'Central']) assert.ok(texts.includes(expected), expected);
   assert.equal(doc.content.filter((n) => n.table).length, 2, 'Un tableau par section');

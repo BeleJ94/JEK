@@ -3515,7 +3515,7 @@ table[data-table="products"] .qty--out { color: var(--st-danger); }
 .row-edit .check { white-space: nowrap; margin: 0 var(--space-2); }
 
 /* ---------- Logo de l'entreprise (partials/logo) ---------- */
-.brand-logo { display: block; height: 38px; width: auto; }
+.brand-logo { display: block; height: 46px; width: auto; }
 .hbar__brand picture, .login__brand picture, .auth__brand picture { display: block; }
 /* Sur fond sombre (connexion) : le logo est posé sur une plaque blanche. */
 .brand-logo--plate { height: 44px; box-sizing: content-box; padding: 8px 14px; border-radius: 10px; background: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.25); }

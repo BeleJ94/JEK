@@ -83,7 +83,7 @@ final class SalesDocuments
             $sign = $type === 'adjust' ? ($q < 0 ? '− ' : '+ ') : '';
             $rows[] = ['no' => (string) ($i + 1), 'label' => $line['product_name'], 'sub' => $line['sku'],
                 'visits' => $sign . format_qty(abs($q)) . ' ' . $line['unit'],
-                'amount' => $costs ? format_money(abs($q) * (float) $line['unit_cost']) : format_qty($line['balance_after']) . ' ' . $line['unit']];
+                'amount' => $costs ? format_money(abs($q) * (float) $line['unit_cost']) : ''];
         }
         $reason = in_array($type, ['in', 'out', 'downgrade', 'restore'], true) ? t('movement_reason.' . $v['reason']) : null;
         $party = $type === 'transfer'
@@ -103,7 +103,7 @@ final class SalesDocuments
                 [t('vouchers.goods_state'), t('stock_state.' . $v['state']), false],
                 $v['document'] ? [t('fields.document'), $v['document'], false] : null,
             ])),
-            'head' => ['#', t('fields.product_id'), t($type === 'adjust' ? 'vouchers.gap' : 'fields.quantity'), $costs ? t('vouchers.amount') : t('js.balance_after')],
+            'head' => ['#', t('fields.product_id'), t($type === 'adjust' ? 'vouchers.gap' : 'fields.quantity'), $costs ? t('vouchers.amount') : ''],
             'lines' => $rows,
             'notes' => array_values(array_filter([$v['notes'], t('vouchers.sign_note')])),
             'totals' => $costs ? [[t('vouchers.items'), (string) count($rows)], [t('vouchers.value'), format_money($value)]] : [[t('vouchers.items'), (string) count($rows)]],

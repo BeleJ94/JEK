@@ -79,7 +79,6 @@ $reason = in_array($type, ['in', 'out', 'downgrade', 'restore'], true) ? t('move
                     <th><?= e(t('fields.product_id')) ?></th>
                     <th class="num"><?= e(t($type === 'adjust' ? 'vouchers.gap' : 'fields.quantity')) ?></th>
                     <?php if ($costs): ?><th class="num"><?= e(t('fields.unit_cost')) ?></th><th class="num"><?= e(t('vouchers.amount')) ?></th><?php endif; ?>
-                    <th class="num"><?= e(t('js.balance_after')) ?></th>
                     <th><?= e(t('vouchers.movement')) ?></th>
                 </tr></thead>
                 <tbody>
@@ -92,7 +91,6 @@ $reason = in_array($type, ['in', 'out', 'downgrade', 'restore'], true) ? t('move
                             <td class="num nowrap"><?= e(format_money($l['unit_cost'])) ?></td>
                             <td class="num nowrap"><?= e(format_money(abs((float) $l['quantity']) * (float) $l['unit_cost'])) ?></td>
                         <?php endif; ?>
-                        <td class="num nowrap"><?= e(format_qty($l['balance_after'])) ?></td>
                         <td class="nowrap muted small"><?= e($l['reference']) ?></td>
                     </tr>
                 <?php endforeach; ?>

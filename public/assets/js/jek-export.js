@@ -122,7 +122,7 @@
     var accent = 'FF' + accentOf(meta).slice(1);
     var columns = Math.max(1, data.headers.length);
     var wb = new ExcelJS.Workbook();
-    wb.creator = meta.company || 'JEK';
+    wb.creator = meta.company || 'J-HESABU';
     wb.created = meta.date ? meta.date : new Date();
     // Avec des indicateurs : le classeur s'ouvre sur le résumé, le détail est la seconde feuille.
     var summarized = !!(meta.summary && meta.summary.length);
@@ -227,7 +227,7 @@
       pageMargins: [28, 30, 28, 38],
       defaultStyle: { fontSize: 8 },
       styles: pdfStyles(accent),
-      info: { title: title, author: meta.company || 'JEK' },
+      info: { title: title, author: meta.company || 'J-HESABU' },
       footer: function (current, count) {
         return {
           margin: [28, 10, 28, 0], fontSize: 7, color: '#5B6573',
@@ -238,7 +238,7 @@
         {
           // Avec un logo (meta.logo, data URL), il remplace le nom de l'entreprise.
           columnGap: 12,
-          columns: (meta.logo ? [{ image: meta.logo, width: 82 }] : []).concat([
+          columns: (meta.logo ? [{ image: meta.logo, width: 118 }] : []).concat([
             meta.logo
               ? { text: title, style: 'title', fontSize: 14, margin: [0, 9, 0, 0] }
               : { stack: [{ text: meta.company || '', style: 'brand' }, { text: title, style: 'title' }] },
@@ -407,7 +407,7 @@
     var content = [
       { columns: [
         // Avec un logo (data.logo, data URL), il remplace le nom de l'entreprise.
-        { stack: [data.logo ? { image: data.logo, width: 104 } : { text: data.company, style: 'brand' }, data.site ? { text: data.site, style: 'small', margin: [0, data.logo ? 4 : 0, 0, 0] } : null].filter(Boolean) },
+        { stack: [data.logo ? { image: data.logo, width: 150 } : { text: data.company, style: 'brand' }, data.site ? { text: data.site, style: 'small', margin: [0, data.logo ? 4 : 0, 0, 0] } : null].filter(Boolean) },
         { width: 'auto', stack: [
           { text: data.word.toUpperCase(), fontSize: 20, characterSpacing: 3, alignment: 'right' },
           { text: data.number, fontSize: 11, bold: true, color: '#374151', alignment: 'right', margin: [0, 2, 0, 5] },
@@ -558,7 +558,7 @@
     meta = meta || {};
     var accent = 'FF' + accentOf(meta).slice(1);
     var wb = new ExcelJS.Workbook();
-    wb.creator = meta.company || 'JEK';
+    wb.creator = meta.company || 'J-HESABU';
     wb.created = meta.date ? meta.date : new Date();
     var ws = wb.addWorksheet(String(sheetDef.title).slice(0, 31) || 'Fiche');
     var width = Math.max.apply(null, [2].concat(sheetDef.sections.map(function (s) { return s.headers ? s.headers.length : 2; })));
@@ -603,7 +603,7 @@
       paddingTop: function () { return 4; }, paddingBottom: function () { return 4; } };
     var content = [{
       columnGap: 12,
-      columns: (meta.logo ? [{ image: meta.logo, width: 82 }] : []).concat([
+      columns: (meta.logo ? [{ image: meta.logo, width: 118 }] : []).concat([
         { stack: [meta.logo ? '' : { text: meta.company || '', style: 'brand' }, { text: sheetDef.title, style: 'title', fontSize: 14 },
           { text: sheetDef.subtitle || '', style: 'meta', margin: [0, 2, 0, 0] }] },
         { text: meta.subtitle || '', style: 'aside', width: 'auto', margin: [0, 6, 0, 0] }
@@ -623,7 +623,7 @@
     });
     return {
       pageSize: 'A4', pageMargins: [36, 36, 36, 40], defaultStyle: { fontSize: 9 }, styles: pdfStyles(accent),
-      info: { title: sheetDef.title, author: meta.company || 'JEK' },
+      info: { title: sheetDef.title, author: meta.company || 'J-HESABU' },
       footer: function (current, count) {
         return { margin: [36, 10, 36, 0], fontSize: 7, color: '#5B6573', columns: [{ text: meta.footer || meta.company || '' }, { text: current + ' / ' + count, alignment: 'right' }] };
       },

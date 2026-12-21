@@ -74,10 +74,10 @@
   /** Articles du bon ; coût et montant seulement sur un bon d'entrée, pour ceux qui voient les coûts. */
   function lines(json, voucher) {
     var costs = !!json.costs;
-    var headers = [t('fields.product_id'), t('fields.quantity'), t('js.balance_after')];
+    var headers = [t('fields.product_id'), t('fields.quantity')];
     if (costs) headers.push(t('fields.unit_cost'), t('js.voucher_amount'));
     var rows = json.lines.map(function (m) {
-      var r = [m.sku + ' — ' + m.product_name, Tables.signedQty({ type: voucher.type, quantity: m.quantity }, locale) + ' ' + m.unit, qty(m.balance_after, m.unit)];
+      var r = [m.sku + ' — ' + m.product_name, Tables.signedQty({ type: voucher.type, quantity: m.quantity }, locale) + ' ' + m.unit];
       if (costs) {
         r.push(m.unit_cost === null ? '—' : Core.formatMoney(m.unit_cost, locale),
           m.unit_cost === null ? '—' : Core.formatMoney(Number(m.unit_cost) * Number(m.quantity), locale));
