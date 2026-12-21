@@ -51,7 +51,9 @@ final class HttpTest extends DatabaseTestCase
 
         // Étape 1 : une carte par type de compte ; étape 2 : le type choisi et le formulaire.
         $step1 = $this->http($session, 'GET', '/login')->body;
-        self::assertSame(6, substr_count($step1, 'class="role-card"'));
+        self::assertSame(4, substr_count($step1, 'class="role-card"'));
+        self::assertStringNotContainsString('type=manager', $step1);
+        self::assertStringNotContainsString('type=viewer', $step1);
         self::assertStringNotContainsString('name="password"', $step1);
         $step2 = $this->http($session, 'GET', '/login?type=finance')->body;
         self::assertStringContainsString('name="type" value="finance"', $step2);

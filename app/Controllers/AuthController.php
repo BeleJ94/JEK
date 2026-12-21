@@ -35,7 +35,7 @@ final class AuthController extends Controller
 
     private function loginPage(?Role $type, string $login, ?string $error, int $status): Response
     {
-        return $this->render('auth/login', ['type' => $type, 'roles' => Role::cases(), 'login' => $login, 'error' => $error], $status, 'layouts/minimal');
+        return $this->render('auth/login', ['type' => $type, 'roles' => array_values(array_filter(Role::cases(), static fn (Role $r): bool => !in_array($r, [Role::Manager, Role::Viewer], true))), 'login' => $login, 'error' => $error], $status, 'layouts/minimal');
     }
 
     public function login(Request $request): Response
