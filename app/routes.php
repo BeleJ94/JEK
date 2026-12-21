@@ -132,6 +132,9 @@ return static function (Router $r): void {
     $r->get('/settings/warehouses', [SettingsController::class, 'warehouses'], $settings);
     $r->get('/settings/categories', [SettingsController::class, 'categories'], $settings);
     $r->get('/settings/accounts', [SettingsController::class, 'accounts'], ['permission' => 'treasury.accounts']);
+    $r->get('/settings/reset', [\App\Controllers\DataResetController::class, 'index'], ['permission' => 'data.reset']);
+    $r->post('/settings/reset', [\App\Controllers\DataResetController::class, 'run'], ['permission' => 'data.reset']);
+    $r->get('/settings/reset/backup/{name}', [\App\Controllers\DataResetController::class, 'backup'], ['permission' => 'data.reset']);
     $r->post('/settings/categories', [SettingsController::class, 'categorySave'], $settings);
     $r->post('/settings/categories/{id}', [SettingsController::class, 'categorySave'], $settings);
     $r->post('/settings/sites', [SettingsController::class, 'siteSave'], $settings);

@@ -15,7 +15,7 @@ final class Database
     private PDO $pdo;
     private int $transactionDepth = 0;
 
-    public function __construct(array $config)
+    public function __construct(private readonly array $config)
     {
         $dsn = sprintf(
             'mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
@@ -32,6 +32,12 @@ final class Database
         // Dates stockées en heure locale du site (fuseau PHP) : NOW() et PHP restent cohérents.
         $offset = (new \DateTimeImmutable())->format('P');
         $this->pdo->exec("SET time_zone = '$offset', sql_mode = 'STRICT_ALL_TABLES,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO'");
+    }
+
+    /** Paramètres de connexion (sauvegarde avant réinitialisation). */
+    public function config(): array
+    {
+        return $this->config;
     }
 
     public function pdo(): PDO

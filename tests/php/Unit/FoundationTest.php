@@ -28,7 +28,7 @@ final class FoundationTest extends TestCase
         // La Direction a tout, sauf la page Audit (réservée au compte Audit).
         self::assertSame(array_values(array_diff(Role::permissions(), ['audit.view'])), $granted(Role::Admin));
         // Le gestionnaire tient le stock et le catalogue, sans toucher aux dépôts ni aux comptes, et ne s'audite pas lui-même.
-        self::assertSame(array_values(array_diff(Role::permissions(), ['settings.manage', 'users.manage', 'treasury.manage', 'treasury.accounts', 'audit.view'])), $granted(Role::Manager));
+        self::assertSame(array_values(array_diff(Role::permissions(), ['settings.manage', 'users.manage', 'data.reset', 'treasury.manage', 'treasury.accounts', 'audit.view'])), $granted(Role::Manager));
         // Le magasinier saisit les mouvements courants et livre, sans inventaire ni aucun montant.
         self::assertSame(['dashboard.view', 'stock.view', 'stock.move', 'purchases.view', 'reservations.view', 'deliveries.manage'], $granted(Role::Clerk));
         self::assertSame(['dashboard.view', 'stock.view', 'purchases.view', 'amounts.view', 'reservations.view', 'invoices.view'], $granted(Role::Viewer));

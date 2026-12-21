@@ -45,6 +45,7 @@ $menu = [
         ['/settings/accounts', 'landmark', 'nav.settings_accounts', 'treasury.accounts', null],
         ['/users', 'users', 'nav.users', 'users.manage', 'users_locked'],
         ['/activity', 'history', 'nav.activity', 'activity.view', 'login_failed'],
+        ['/settings/reset', 'rotate-ccw', 'nav.settings_reset', 'data.reset', null],
     ]],
 ];
 // Sans accès au stock (Financier), l'accueil est le tableau de bord de la trésorerie : pas d'entrée « Tableau de bord » vide.
