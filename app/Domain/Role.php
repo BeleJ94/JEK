@@ -56,6 +56,7 @@ enum Role: string
         'treasury.accounts' => ['admin'],                               // créer et modifier les comptes de trésorerie
         'audit.view' => ['audit'],                               // audit des mouvements : le compte Audit seul (la Direction non plus, depuis le 2026-12-14)
         'users.manage' => ['admin'],
+        'data.import' => ['admin'],                               // importer les référentiels depuis le modèle Excel
         'data.reset' => ['admin'],                                // réinitialiser les données (Administration → Réinitialisation)
     ];
 

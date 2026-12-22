@@ -132,6 +132,10 @@ return static function (Router $r): void {
     $r->get('/settings/warehouses', [SettingsController::class, 'warehouses'], $settings);
     $r->get('/settings/categories', [SettingsController::class, 'categories'], $settings);
     $r->get('/settings/accounts', [SettingsController::class, 'accounts'], ['permission' => 'treasury.accounts']);
+    $r->get('/settings/import', [\App\Controllers\ImportController::class, 'index'], ['permission' => 'data.import']);
+    $r->get('/settings/import/template', [\App\Controllers\ImportController::class, 'download'], ['permission' => 'data.import']);
+    $r->post('/settings/import', [\App\Controllers\ImportController::class, 'check'], ['permission' => 'data.import']);
+    $r->post('/settings/import/run', [\App\Controllers\ImportController::class, 'run'], ['permission' => 'data.import']);
     $r->get('/settings/reset', [\App\Controllers\DataResetController::class, 'index'], ['permission' => 'data.reset']);
     $r->post('/settings/reset', [\App\Controllers\DataResetController::class, 'run'], ['permission' => 'data.reset']);
     $r->get('/settings/reset/backup/{name}', [\App\Controllers\DataResetController::class, 'backup'], ['permission' => 'data.reset']);

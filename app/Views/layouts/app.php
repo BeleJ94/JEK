@@ -45,6 +45,7 @@ $menu = [
         ['/settings/accounts', 'landmark', 'nav.settings_accounts', 'treasury.accounts', null],
         ['/users', 'users', 'nav.users', 'users.manage', 'users_locked'],
         ['/activity', 'history', 'nav.activity', 'activity.view', 'login_failed'],
+        ['/settings/import', 'file-up', 'nav.settings_import', 'data.import', null],
         ['/settings/reset', 'rotate-ccw', 'nav.settings_reset', 'data.reset', null],
     ]],
 ];

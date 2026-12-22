@@ -4707,3 +4707,24 @@ tr.rp-flash { animation: rp-flash 1.2s ease-out; }
 @media (max-width: 760px) { .dr-confirm { grid-template-columns: 1fr; } }
 .dr-actions .btn { border: 1px solid var(--border, #d9dee7); border-radius: 999px; }
 .dr-note { margin: 10px 0 0; }
+
+/* ---- Import des référentiels (.im) ---- */
+.im-order { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 6px 0 14px; padding-left: 20px; font-size: .88rem; }
+.im-upload { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 8px; }
+.im-drop { flex: 1 1 360px; display: flex; align-items: center; gap: 10px; }
+.im-drop input { flex: 1; min-width: 0; }
+.im-result { margin-top: 14px; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--border, #d9dee7); }
+.im-result.is-ok { border-color: #86efac; background: #f0fdf4; }
+.im-result.is-ko { border-color: #fca5a5; background: #fef2f2; }
+.im-result__title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
+.im-result.is-ok .im-result__title svg { color: #16a34a; } .im-result.is-ko .im-result__title svg { color: #dc2626; }
+.im-stats, .im-pass { max-width: 640px; margin-bottom: 10px; background: #fff; }
+.im-errors { margin: 8px 0 0; padding-left: 18px; max-height: 340px; overflow: auto; font-size: .85rem; color: #991b1b; }
+.im-errors li { margin: 2px 0; }
+.im-sub { display: flex; align-items: center; gap: 8px; margin: 14px 0 4px; font-size: .95rem; }
+.im-code { font: 600 .9rem ui-monospace, monospace; padding: 2px 8px; border-radius: 6px; background: #fef3c7; user-select: all; }
+.im-order { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; }
+.im-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; background: var(--surface-2, #f3f5f9); font-size: .82rem; font-weight: 600; }
+.im-chip b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--primary, #2563eb); color: #fff; font-size: .7rem; }
+.im-drop.is-chosen { border-color: var(--primary, #2563eb); color: var(--primary, #2563eb); border-style: solid; }
+.im-btn { margin-top: 4px; }
