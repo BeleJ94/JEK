@@ -119,7 +119,7 @@ $today = date('Y-m-d');
             <div class="mv-totals__count"><strong data-report-total="count">—</strong> <span><?= e(t('treasury.kpi_count_short')) ?></span></div>
         </div>
 
-        <table class="display" data-table="treasury" data-source="<?= e(url('/treasury/data')) ?>" data-row-link="<?= e(url('/treasury/movements/{id}')) ?>" data-row-modal></table>
+        <div class="table-wrap"><table class="display" data-table="treasury" data-source="<?= e(url('/treasury/data')) ?>" data-row-link="<?= e(url('/treasury/movements/{id}')) ?>" data-row-modal></table></div>
     </section>
 </div>
 

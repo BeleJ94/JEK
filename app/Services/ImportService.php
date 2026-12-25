@@ -53,6 +53,8 @@ final class ImportService
     private array $stats = [];
     /** @var list<array{login: string, name: string, password: string}> */
     private array $passwords = [];
+    /** @var array<string, array<int, array{status: string, messages: list<string>}>> état de chaque ligne (feuille => ligne) */
+    private array $status = [];
 
     public function __construct(
         private readonly Database $db,
@@ -73,7 +75,8 @@ final class ImportService
 
     /**
      * Vérifie ($commit = false : tout est annulé) ou importe le fichier.
-     * @return array{ok: bool, committed: bool, errors: list<string>, stats: array<string, array{created: int, updated: int, skipped: int}>, passwords: list<array{login: string, name: string, password: string}>}
+     * preview : feuille => {columns, rows: [{line, cells, status (create|update|skip|error), messages}]} pour l'aperçu.
+     * @return array{ok: bool, committed: bool, errors: list<string>, stats: array<string, array{created: int, updated: int, skipped: int}>, passwords: list<array{login: string, name: string, password: string}>, preview: array}
      */
     public function run(string $path, bool $commit): array
     {
@@ -88,6 +91,7 @@ final class ImportService
         }
         $this->errors = [];
         $this->passwords = [];
+        $this->status = [];
         $this->stats = array_fill_keys(self::sheets(), ['created' => 0, 'updated' => 0, 'skipped' => 0]);
         $committed = false;
         try {
@@ -114,7 +118,7 @@ final class ImportService
         }
 
         return ['ok' => $this->errors === [], 'committed' => $committed, 'errors' => $this->errors, 'stats' => $this->stats,
-            'passwords' => $committed ? $this->passwords : []];
+            'passwords' => $committed ? $this->passwords : [], 'preview' => $this->preview($sheets)];
     }
 
     // ------------------------------------------------------------------ Lecture
@@ -166,7 +170,7 @@ final class ImportService
     {
         foreach ($rows as $r) {
             $d = $r['data'];
-            $site = $this->link('Dépôts', $r['line'], 'sites', 'code', $d['site'] ?? '', t('import.col_site'));
+            $site = $this->link('Dépôts', $r['line'], 'sites', 'code', $d['site'] ?? '', 'site', true);
             if ($site === false) {
                 continue;
             }
@@ -189,7 +193,7 @@ final class ImportService
     {
         foreach ($rows as $r) {
             $d = $r['data'];
-            $site = $this->link('Caisses', $r['line'], 'sites', 'code', $d['site'] ?? '', t('import.col_site'));
+            $site = $this->link('Caisses', $r['line'], 'sites', 'code', $d['site'] ?? '', 'site', true);
             if ($site === false) {
                 continue;
             }
@@ -206,14 +210,14 @@ final class ImportService
         // Accès : identifiant => sites / caisses (les codes inconnus sont signalés sur leur feuille).
         $sites = [];
         foreach ($siteRows as $r) {
-            $site = $this->link('Accès sites', $r['line'], 'sites', 'code', $r['data']['site'] ?? '', t('import.col_site'));
+            $site = $this->link('Accès sites', $r['line'], 'sites', 'code', $r['data']['site'] ?? '', 'site', true);
             if ($site !== false && $site !== null) {
                 $sites[mb_strtolower($r['data']['user'] ?? '')][] = $site;
             }
         }
         $accounts = [];
         foreach ($accountRows as $r) {
-            $account = $this->link('Accès caisses', $r['line'], 'treasury_accounts', 'code', $r['data']['account'] ?? '', t('import.col_account'));
+            $account = $this->link('Accès caisses', $r['line'], 'treasury_accounts', 'code', $r['data']['account'] ?? '', 'account', true);
             if ($account !== false && $account !== null) {
                 $accounts[mb_strtolower($r['data']['user'] ?? '')][] = $account;
             }
@@ -245,7 +249,7 @@ final class ImportService
         foreach ([['Accès sites', $siteRows], ['Accès caisses', $accountRows]] as [$sheet, $list]) {
             foreach ($list as $r) {
                 if (!isset($known[mb_strtolower($r['data']['user'] ?? '')])) {
-                    $this->error($sheet, $r['line'], t('import.error_user', ['value' => $r['data']['user'] ?? '']));
+                    $this->error($sheet, $r['line'], t('import.why_user', ['value' => $r['data']['user'] ?? '']), 'user', t('import.fix_user'));
                 }
             }
         }
@@ -255,7 +259,7 @@ final class ImportService
     {
         foreach ($rows as $r) {
             $d = $r['data'];
-            $category = $this->link('Articles', $r['line'], 'categories', 'name', $d['category'] ?? '', t('import.col_category'));
+            $category = $this->link('Articles', $r['line'], 'categories', 'name', $d['category'] ?? '', 'category');
             if ($category === false) {
                 continue;
             }
@@ -276,14 +280,15 @@ final class ImportService
     {
         foreach ($rows as $r) {
             $d = $r['data'];
-            $product = $this->link('Stock initial', $r['line'], 'products', 'sku', mb_strtoupper($d['sku'] ?? ''), t('import.col_product'), true);
-            $warehouse = $this->link('Stock initial', $r['line'], 'warehouses', 'code', mb_strtoupper($d['warehouse'] ?? ''), t('import.col_warehouse'), true);
+            $product = $this->link('Stock initial', $r['line'], 'products', 'sku', mb_strtoupper($d['sku'] ?? ''), 'sku', true);
+            $warehouse = $this->link('Stock initial', $r['line'], 'warehouses', 'code', mb_strtoupper($d['warehouse'] ?? ''), 'warehouse', true);
             if (!is_int($product) || !is_int($warehouse)) {
                 continue;
             }
             // Un stock initial déjà saisi pour cet article dans ce dépôt n'est pas doublé (réimport du même fichier).
             if ((int) $this->db->fetchValue("SELECT COUNT(*) FROM stock_movements WHERE product_id = :p AND warehouse_id = :w AND reason = 'initial'", ['p' => $product, 'w' => $warehouse]) > 0) {
                 $this->stats['Stock initial']['skipped']++;
+                $this->mark('Stock initial', $r['line'], 'skip', t('import.skip_initial'));
                 continue;
             }
             $state = in_array(mb_strtolower($d['state'] ?? ''), ['mauvais', 'bad'], true) ? 'bad' : 'good';
@@ -307,17 +312,27 @@ final class ImportService
 
     // ------------------------------------------------------------------ Outils
 
-    /** Exécute l'enregistrement d'une ligne ; une erreur de saisie est notée avec sa feuille et sa ligne. */
+    /** Champ du service → colonne de la feuille (quand le nom diffère). */
+    private const FIELD_TO_COLUMN = ['site_id' => 'site', 'category_id' => 'category', 'warehouse_id' => 'warehouse', 'product_id' => 'sku'];
+
+    /** Liaison → feuille où la valeur doit exister. */
+    private const LINK_SHEET = ['site' => 'Sites', 'account' => 'Caisses', 'category' => 'Catégories', 'sku' => 'Articles', 'warehouse' => 'Dépôts', 'user' => 'Utilisateurs'];
+
+    /** Exécute l'enregistrement d'une ligne ; chaque erreur de saisie est rapportée à sa colonne, avec la valeur lue et un conseil. */
     private function save(string $sheet, int $line, ?int $id, callable $fn): bool
     {
         try {
             $fn();
             $this->stats[$sheet][$id === null ? 'created' : 'updated']++;
+            $this->mark($sheet, $line, $id === null ? 'create' : 'update');
 
             return true;
         } catch (ValidationException $e) {
-            foreach ($e->errors as $message) {
-                $this->error($sheet, $line, is_array($message) ? implode(' ', $message) : (string) $message);
+            foreach ($e->errors as $field => $message) {
+                $column = self::FIELD_TO_COLUMN[$field] ?? (string) $field;
+                $known = isset(array_flip(self::COLUMNS[$sheet])[$column]);
+                $message = is_array($message) ? implode(' ', $message) : (string) $message;
+                $this->error($sheet, $line, $known ? $this->relabel($sheet, (string) $field, $column, $message) : $message, $known ? $column : null, $this->hint($sheet, (string) $field, $column, $message));
             }
         } catch (HttpException $e) {
             $this->error($sheet, $line, t($e->getMessage()));
@@ -326,12 +341,54 @@ final class ImportService
         return false;
     }
 
-    /** Identifiant lié par code ou nom ; null si vide (et non obligatoire) ; false (erreur notée) si introuvable. */
-    private function link(string $sheet, int $line, string $table, string $column, string $value, string $label, bool $required = false): int|false|null
+    /** Le message du contrôle nomme le champ interne : on lui donne le nom de la colonne du modèle. */
+    private function relabel(string $sheet, string $field, string $column, string $message): string
     {
+        $i18n = \App\Core\I18n::current();
+        $header = $this->header($sheet, $column);
+        foreach (array_unique([$field, $i18n->has("fields.$field") ? $i18n->get("fields.$field") : $field]) as $name) {
+            $message = str_replace(['« ' . $name . ' »', '“' . $name . '”'], ['« ' . $header . ' »', '“' . $header . '”'], $message);
+        }
+
+        return $message;
+    }
+
+    /** Conseil de correction selon le type d'erreur (reconnu au message du contrôle). */
+    private function hint(string $sheet, string $field, string $column, string $message): ?string
+    {
+        $i18n = \App\Core\I18n::current();
+        $label = $i18n->has("fields.$field") ? $i18n->get("fields.$field") : $field;
+        $is = static fn (string $rule): bool => $message === $i18n->get("validation.$rule", ['field' => $label]);
+        $header = $this->header($sheet, $column);
+
+        return match (true) {
+            $is('unique') => t('import.fix_unique', ['column' => $header]),
+            $is('required') => t('import.fix_required', ['column' => $header]),
+            $is('numeric'), $is('int') => t('import.fix_number'),
+            $is('email') => t('import.fix_email'),
+            $is('date') => t('import.fix_date'),
+            $is('in') => $column === 'role' ? t('import.fix_role') : ($column === 'kind' ? t('import.fix_kind') : ($column === 'locale' ? t('import.fix_locale') : t('import.fix_list'))),
+            $field === 'username' => t('import.fix_username'),
+            $field === 'tax_rate' => t('import.fix_tax'),
+            default => null,
+        };
+    }
+
+    /** En-tête de colonne tel qu'il figure dans le modèle (« Code », « Site »…). */
+    private function header(string $sheet, string $column): string
+    {
+        $key = array_flip(self::COLUMNS[$sheet] ?? [])[$column] ?? $column;
+
+        return mb_strtoupper(mb_substr($key, 0, 1)) . mb_substr($key, 1);
+    }
+
+    /** Identifiant lié par code ou nom ; null si vide (et non obligatoire) ; false (erreur notée) si introuvable. */
+    private function link(string $sheet, int $line, string $table, string $column, string $value, string $field, bool $required = false): int|false|null
+    {
+        $target = self::LINK_SHEET[$field] ?? '';
         if ($value === '') {
             if ($required) {
-                $this->error($sheet, $line, t('import.error_required', ['column' => $label]));
+                $this->error($sheet, $line, t('import.why_empty', ['column' => $this->header($sheet, $field)]), $field, t('import.fix_pick', ['sheet' => $target]));
 
                 return false;
             }
@@ -340,14 +397,14 @@ final class ImportService
         }
         $id = $this->idBy($table, $column, $column === 'code' ? mb_strtoupper($value) : $value);
         if ($id === null) {
-            $this->error($sheet, $line, t('import.error_link', ['column' => $label, 'value' => $value]));
+            $this->error($sheet, $line, t('import.why_link', ['column' => $this->header($sheet, $field), 'value' => $value, 'sheet' => $target]), $field,
+                t('import.fix_link', ['sheet' => $target]));
 
             return false;
         }
 
         return $id;
     }
-
     private function idBy(string $table, string $column, string $value): ?int
     {
         if ($value === '') {
@@ -358,9 +415,47 @@ final class ImportService
         return $id !== null && $id !== false ? (int) $id : null;
     }
 
-    private function error(string $sheet, int $line, string $message): void
+    /** Erreur d'une ligne : texte, colonne fautive (champ de la feuille) et conseil. */
+    private function error(string $sheet, int $line, string $message, ?string $column = null, ?string $hint = null): void
     {
-        $this->errors[] = t('import.error_line', ['sheet' => $sheet, 'line' => (string) $line, 'message' => $message]);
+        $where = $column !== null ? t('import.error_line_col', ['sheet' => $sheet, 'line' => (string) $line, 'column' => $this->header($sheet, $column)])
+            : t('import.error_line_at', ['sheet' => $sheet, 'line' => (string) $line]);
+        $this->errors[] = $where . ' ' . $message . ($hint !== null ? ' ' . $hint : '');
+        $this->mark($sheet, $line, 'error', ['text' => $message, 'hint' => $hint, 'column' => $column]);
+    }
+
+    /** Statut d'une ligne : une erreur l'emporte sur tout ; les messages s'ajoutent. */
+    private function mark(string $sheet, int $line, string $status, string|array|null $message = null): void
+    {
+        $current = $this->status[$sheet][$line] ?? ['status' => $status, 'messages' => []];
+        if ($current['status'] !== 'error') {
+            $current['status'] = $status;
+        }
+        if ($message !== null) {
+            $current['messages'][] = is_array($message) ? $message : ['text' => $message, 'hint' => null, 'column' => null];
+        }
+        $this->status[$sheet][$line] = $current;
+    }
+    /** Aperçu : les valeurs lues (colonnes du modèle) et l'état de chaque ligne. */
+    private function preview(array $sheets): array
+    {
+        $out = [];
+        foreach ($sheets as $sheet => $rows) {
+            if ($rows === []) {
+                continue;
+            }
+            $columns = array_keys($rows[0]['data']);
+            $index = array_flip($columns);
+            $out[$sheet] = [
+                'columns' => array_map(fn (string $f): string => $this->header($sheet, $f), $columns),
+                'rows' => array_map(fn (array $r): array => ['line' => $r['line'], 'cells' => array_values($r['data']),
+                    'status' => $this->status[$sheet][$r['line']]['status'] ?? 'skip',
+                    'messages' => array_map(fn (array $m): array => $m + ['col' => $m['column'] !== null ? ($index[$m['column']] ?? null) : null, 'header' => $m['column'] !== null ? $this->header($sheet, $m['column']) : null],
+                        $this->status[$sheet][$r['line']]['messages'] ?? [])], $rows),
+            ];
+        }
+
+        return $out;
     }
 
     private function yes(string $value, bool $default): string

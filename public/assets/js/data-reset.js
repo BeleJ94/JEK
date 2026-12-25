@@ -69,7 +69,8 @@
       update();
     });
   });
-  form.addEventListener('input', update);
+  // Saisie du mot de passe ou du mot de confirmation seulement : une case cochée passe par son propre « change ».
+  form.addEventListener('input', function (e) { if (!e.target.matches('[data-dr-block]')) update(); });
   // Les cases verrouillées (disabled) ne partent pas : on les réactive à l'envoi. Le serveur recalcule de toute façon.
   form.addEventListener('submit', function () { boxes.forEach(function (b) { b.disabled = false; }); });
   update();

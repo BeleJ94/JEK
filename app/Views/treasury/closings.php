@@ -190,7 +190,7 @@ $money = static fn (float $v): string => format_money($v);
         <div class="field"><label for="clf-from"><?= e(t('common.from')) ?></label><input id="clf-from" type="date" name="from" class="input" max="<?= e($today) ?>" data-filter></div>
         <div class="field"><label for="clf-to"><?= e(t('common.to')) ?></label><input id="clf-to" type="date" name="to" class="input" max="<?= e($today) ?>" data-filter></div>
     </form>
-    <table class="display" data-table="cash_closings" data-source="<?= e(url('/treasury/closings/data')) ?>"></table>
+    <div class="table-wrap"><table class="display" data-table="cash_closings" data-source="<?= e(url('/treasury/closings/data')) ?>"></table></div>
 </details>
 
 <?php if ($canWrite): ?>

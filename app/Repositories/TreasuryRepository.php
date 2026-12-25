@@ -143,6 +143,11 @@ final class TreasuryRepository extends Repository
         return (bool) $this->db->fetchValue('SELECT COUNT(*) FROM sites WHERE id = :id AND is_active = 1', ['id' => $siteId]);
     }
 
+    public function siteExists(int $siteId): bool
+    {
+        return (bool) $this->db->fetchValue('SELECT COUNT(*) FROM sites WHERE id = :id', ['id' => $siteId]);
+    }
+
     public function codeExists(string $code, ?int $exceptId): bool
     {
         return (bool) $this->db->fetchValue('SELECT COUNT(*) FROM treasury_accounts WHERE code = :c AND id <> :id', ['c' => $code, 'id' => $exceptId ?? 0]);

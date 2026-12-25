@@ -60,7 +60,7 @@ $total = array_sum(array_map(static fn (array $a): float => (float) $a['balance'
         <div class="mv-totals__count"><strong data-report-total="count">—</strong> <span><?= e(t('treasury.accounts_count')) ?></span></div>
     </div>
 
-    <table class="display" data-table="treasury_accounts" data-source="<?= e(url('/treasury/accounts/data')) ?>" data-row-link="<?= e(url('/treasury/accounts/{id}')) ?>"></table>
+    <div class="table-wrap"><table class="display" data-table="treasury_accounts" data-source="<?= e(url('/treasury/accounts/data')) ?>" data-row-link="<?= e(url('/treasury/accounts/{id}')) ?>"></table></div>
 </section>
 
 <?php if ($canEdit): ?>

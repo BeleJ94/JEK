@@ -566,6 +566,8 @@
 
     // data-page-length : tableau court (tableau de bord), sans choix du nombre de lignes.
     var short = Number($table.data('page-length')) || 0;
+    // data-hide-columns="a,b" : colonnes inutiles sur cette page (ex. le client sur la fiche du client).
+    var hidden = String($table.data('hide-columns') || '').split(',').filter(Boolean);
 
     $table.addClass('compact');
     tables[name] = $table.DataTable({
@@ -589,6 +591,7 @@
           name: col.data,
           title: col.title,
           orderable: col.orderable !== false,
+          visible: hidden.indexOf(col.data) < 0,
           className: col.className || '',
           defaultContent: '',
           render: function (data, type, row) {

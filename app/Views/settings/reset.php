@@ -10,7 +10,7 @@ use App\Services\DataResetService as R;
 
 $view->share('pageScripts', ['js/data-reset.js']);
 $icons = ['stock' => 'boxes', 'sales' => 'shopping-cart', 'purchases' => 'clipboard-list', 'transfers' => 'arrow-left-right', 'treasury' => 'wallet',
-    'activity' => 'history', 'products' => 'package', 'categories' => 'tags', 'customers' => 'contact', 'suppliers' => 'truck', 'accounts' => 'landmark'];
+    'activity' => 'history', 'products' => 'package', 'categories' => 'tags', 'customers' => 'contact', 'suppliers' => 'truck', 'accounts' => 'landmark', 'sites' => 'map-pin', 'users' => 'users'];
 $err = static fn (string $f): string => isset($errors[$f]) ? '<span class="error">' . e(implode(' ', (array) $errors[$f])) . '</span>' : '';
 $card = static function (string $b) use ($counts, $selected, $icons): string {
     return '<label class="dr-card" data-dr-card="' . e($b) . '">'

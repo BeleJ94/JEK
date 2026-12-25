@@ -57,10 +57,10 @@ final class ImportController extends Controller
     {
         $file = $request->file('file');
         if ($file === null || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_file((string) $file['tmp_name'])) {
-            return $this->page(null, t('import.error_no_file'), null, 422);
+            return $this->fail($request, t('import.error_no_file'));
         }
         if (!str_ends_with(mb_strtolower((string) ($file['name'] ?? '')), '.xlsx') || (int) ($file['size'] ?? 0) > 10 * 1024 * 1024) {
-            return $this->page(null, t('import.error_file'), null, 422);
+            return $this->fail($request, t('import.error_file'));
         }
         $this->forget();
         if (!is_dir(self::directory())) {
@@ -73,12 +73,16 @@ final class ImportController extends Controller
         } catch (ValidationException $e) {
             @unlink(self::directory() . '/' . $token . '.xlsx');
 
-            return $this->page(null, implode(' ', array_map(static fn ($m): string => is_array($m) ? implode(' ', $m) : (string) $m, $e->errors)), null, 422);
+            return $this->fail($request, implode(' ', array_map(static fn ($m): string => is_array($m) ? implode(' ', $m) : (string) $m, $e->errors)));
         }
         if ($result['ok']) {
             $this->ctx->session->set(self::SESSION_KEY, ['token' => $token, 'name' => (string) ($file['name'] ?? '')]);
         } else {
             @unlink(self::directory() . '/' . $token . '.xlsx');
+        }
+
+        if ($request->wantsJson()) {
+            return $this->json($result + ['name' => (string) ($file['name'] ?? '')]);
         }
 
         return $this->page($result + ['name' => (string) ($file['name'] ?? '')], null, null, $result['ok'] ? 200 : 422);
@@ -91,12 +95,21 @@ final class ImportController extends Controller
         $path = is_array($pending) && preg_match('/^[a-f0-9]{32}$/', (string) ($pending['token'] ?? '')) === 1
             ? self::directory() . '/' . $pending['token'] . '.xlsx' : null;
         if ($path === null || !is_file($path)) {
-            return $this->page(null, t('import.error_expired'), null, 422);
+            return $this->fail($request, t('import.error_expired'));
         }
         $result = $this->service->run($path, true);
         $this->forget();
+        if ($request->wantsJson()) {
+            return $this->json($result + ['name' => (string) $pending['name'], 'error' => $result['ok'] ? null : t('import.error_changed')], $result['ok'] ? 200 : 422);
+        }
 
         return $this->page(null, $result['ok'] ? null : t('import.error_changed'), $result + ['name' => (string) $pending['name']], $result['ok'] ? 200 : 422);
+    }
+
+    /** Refus : message JSON pour l'appel AJAX, sinon la page avec l'alerte. */
+    private function fail(Request $request, string $message): Response
+    {
+        return $request->wantsJson() ? $this->json(['error' => $message], 422) : $this->page(null, $message, null, 422);
     }
 
     private function forget(): void

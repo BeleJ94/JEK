@@ -133,7 +133,7 @@ $canWrite = $canManage && $a['is_active'];
             <div class="mv-totals__key"><span><?= e(t('treasury.kpi_net')) ?></span><strong data-report-total="net">—</strong></div>
             <div class="mv-totals__count"><strong data-report-total="count">—</strong> <span><?= e(t('treasury.kpi_count_short')) ?></span></div>
         </div>
-        <table class="display" data-table="treasury" data-source="<?= e(url('/treasury/data')) ?>" data-row-link="<?= e(url('/treasury/movements/{id}')) ?>" data-row-modal></table>
+        <div class="table-wrap"><table class="display" data-table="treasury" data-source="<?= e(url('/treasury/data')) ?>" data-row-link="<?= e(url('/treasury/movements/{id}')) ?>" data-row-modal></table></div>
     </section>
     <?php if ($isCash): ?>
     <section class="card" id="tab-closings" role="tabpanel" hidden>
@@ -141,7 +141,7 @@ $canWrite = $canManage && $a['is_active'];
             <div class="field"><label for="ac-gap"><?= e(t('treasury.difference')) ?></label>
                 <select id="ac-gap" name="gap" class="input" data-filter><option value=""><?= e(t('common.all')) ?></option><option value="yes"><?= e(t('treasury.with_gap')) ?></option></select></div>
         </form>
-        <table class="display" data-table="cash_closings" data-source="<?= e(url('/treasury/closings/data')) ?>"></table>
+        <div class="table-wrap"><table class="display" data-table="cash_closings" data-source="<?= e(url('/treasury/closings/data')) ?>"></table></div>
     </section>
     <?php endif; ?>
 </div>

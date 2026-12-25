@@ -17,6 +17,8 @@ final class DataResetTest extends DatabaseTestCase
         self::assertSame(['stock', 'sales', 'purchases', 'transfers', 'products', 'categories'], DataResetService::closure(['categories']));
         self::assertSame(['sales', 'customers'], DataResetService::closure(['customers']));
         self::assertSame(['sales', 'treasury', 'accounts'], DataResetService::closure(['accounts']));
+        self::assertSame(['stock', 'sales', 'purchases', 'transfers', 'treasury', 'accounts', 'sites'], DataResetService::closure(['sites']));
+        self::assertSame(['users'], DataResetService::closure(['users']));
         self::assertSame(['activity'], DataResetService::closure(['activity', 'inconnu']));
     }
 
@@ -59,15 +61,26 @@ final class DataResetTest extends DatabaseTestCase
         self::assertSame(150.0, (float) $this->value('SELECT balance FROM treasury_accounts WHERE id = :a', ['a' => $account]));
         self::assertSame(1, (int) $this->value("SELECT COUNT(*) FROM activity_log WHERE action = 'delete' AND entity_type = 'settings'"));
 
-        // Tout : il ne reste que les utilisateurs, sites, dépôts et réglages ; la trace de l'opération est au journal.
-        $users = (int) $this->value('SELECT COUNT(*) FROM users');
+        // Tout : il ne reste que les comptes Direction et les réglages ; la trace de l'opération est au journal.
+        $clerk = $this->createUser('clerk');
+        $this->db->execute('INSERT INTO user_sites (user_id, site_id) VALUES (:u, 1)', ['u' => $clerk]);
+        $admins = (int) $this->value("SELECT COUNT(*) FROM users WHERE role = 'admin'");
         $this->http($session, 'POST', '/settings/reset', ['blocks' => [...DataResetService::TRANSACTIONS, ...DataResetService::REFERENCES], 'password' => self::PASSWORD, 'confirm' => t('reset.confirm_word')]);
         foreach (['products', 'customers', 'stock_movements', 'stock_levels', 'stock_vouchers', 'treasury_movements', 'treasury_accounts', 'categories', 'suppliers'] as $t) {
             self::assertSame(0, (int) $this->value("SELECT COUNT(*) FROM $t"), $t);
         }
-        self::assertSame($users, (int) $this->value('SELECT COUNT(*) FROM users'));
-        self::assertGreaterThan(0, (int) $this->value('SELECT COUNT(*) FROM warehouses'));
+        self::assertSame($admins, (int) $this->value('SELECT COUNT(*) FROM users'));
+        self::assertSame(0, (int) $this->value("SELECT COUNT(*) FROM users WHERE role <> 'admin'"));
+        foreach (['sites', 'warehouses', 'user_sites'] as $t) {
+            self::assertSame(0, (int) $this->value("SELECT COUNT(*) FROM $t"), $t);
+        }
         self::assertSame(1, (int) $this->value('SELECT COUNT(*) FROM activity_log'));
+        // Le logiciel reste utilisable sans site ni dépôt : on recrée depuis les paramètres ou l'import.
+        foreach (['/', '/settings/sites', '/settings/warehouses', '/settings/accounts', '/settings/import', '/products', '/products/create', '/movements/create', '/reservations/create', '/purchases/create', '/treasury', '/users', '/users/create'] as $path) {
+            self::assertLessThan(500, $this->http($session, 'GET', $path)->status, $path);
+        }
+        $this->http($session, 'POST', '/settings/sites', ['code' => 'NEW', 'name' => 'Nouveau site']);
+        self::assertSame(1, (int) $this->value("SELECT COUNT(*) FROM sites WHERE code = 'NEW'"));
     }
 
     public function testOnlyTheDirectionCanReset(): void

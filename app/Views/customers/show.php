@@ -55,13 +55,13 @@ $id = (int) $customer['id'];
         <section class="card">
             <div class="card__title"><h2><i data-lucide="receipt-text"></i><?= e(t('nav.invoices')) ?></h2></div>
             <div class="table-wrap">
-                <table class="display" data-table="invoices" data-source="<?= e(url('/invoices/data', ['customer_id' => $id])) ?>" data-row-link="<?= e(url('/invoices/{id}')) ?>" data-page-length="5"></table>
+                <table class="display" data-table="invoices" data-hide-columns="customer_name" data-source="<?= e(url('/invoices/data', ['customer_id' => $id])) ?>" data-row-link="<?= e(url('/invoices/{id}')) ?>" data-page-length="5"></table>
             </div>
         </section>
         <section class="card">
             <div class="card__title"><h2><i data-lucide="bookmark-check"></i><?= e(t('customers.reservations')) ?></h2></div>
             <div class="table-wrap">
-                <table class="display" data-table="reservations" data-source="<?= e(url('/reservations/data', ['customer_id' => $id])) ?>" data-row-link="<?= e(url('/reservations/{id}')) ?>" data-page-length="5"></table>
+                <table class="display" data-table="reservations" data-hide-columns="customer_name" data-source="<?= e(url('/reservations/data', ['customer_id' => $id])) ?>" data-row-link="<?= e(url('/reservations/{id}')) ?>" data-page-length="5"></table>
             </div>
         </section>
     </div>

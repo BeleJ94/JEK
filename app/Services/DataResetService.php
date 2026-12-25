@@ -12,15 +12,15 @@ use App\Core\ValidationException;
  * Réinitialisation sélective des données (Direction seulement), par blocs :
  *  - transactions : stock (mouvements, bons, niveaux), ventes, commandes fournisseurs, transferts, trésorerie, journal ;
  *  - référentiels : articles, catégories, clients, fournisseurs, comptes de trésorerie.
- * Un bloc entraîne ceux dont il dépend (REQUIRES) : jamais de donnée orpheline. Les utilisateurs, les sites, les dépôts et
- * les réglages ne sont jamais effacés. Sauvegarde complète avant, effacement en une seule transaction (tout ou rien),
+ * Un bloc entraîne ceux dont il dépend (REQUIRES) : jamais de donnée orpheline. Les comptes Direction et les réglages ne
+ * sont jamais effacés ; les autres utilisateurs (bloc users) et les sites avec leurs dépôts (bloc sites) peuvent l'être. Sauvegarde complète avant, effacement en une seule transaction (tout ou rien),
  * soldes de trésorerie recalculés, trace dans le journal. Les numéros de documents repartent d'eux-mêmes (dernier
  * numéro existant + 1).
  */
 final class DataResetService
 {
     public const TRANSACTIONS = ['stock', 'sales', 'purchases', 'transfers', 'treasury', 'activity'];
-    public const REFERENCES = ['products', 'categories', 'customers', 'suppliers', 'accounts'];
+    public const REFERENCES = ['products', 'categories', 'customers', 'suppliers', 'accounts', 'sites', 'users'];
 
     /** Blocs entraînés par chaque bloc (fermeture calculée par closure()). */
     public const REQUIRES = [
@@ -35,13 +35,16 @@ final class DataResetService
         'customers' => ['sales'],
         'suppliers' => ['stock', 'treasury'],
         'accounts' => ['treasury', 'sales'],
+        'sites' => ['stock', 'accounts'],                 // un site emporte ses dépôts (stock, ventes, achats, transferts) et ses caisses
+        'users' => [],                                    // les traces gardent le nom ; leurs liens passent à vide
     ];
 
     /** Tables de chaque bloc, comptées sur l'écran (la première est l'unité affichée). */
     private const COUNT = [
         'stock' => 'stock_movements', 'sales' => 'reservations', 'purchases' => 'purchase_orders', 'transfers' => 'site_transfers',
         'treasury' => 'treasury_movements', 'activity' => 'activity_log', 'products' => 'products', 'categories' => 'categories',
-        'customers' => 'customers', 'suppliers' => 'suppliers', 'accounts' => 'treasury_accounts',
+        'customers' => 'customers', 'suppliers' => 'suppliers', 'accounts' => 'treasury_accounts', 'sites' => 'sites',
+        'users' => "users WHERE role <> 'admin'",
     ];
 
     public function __construct(
@@ -148,6 +151,13 @@ final class DataResetService
                 $run('DELETE FROM user_accounts');
                 $run('DELETE FROM treasury_accounts');
             }
+            if ($has('sites')) {
+                $run('DELETE FROM warehouses');
+                $run('DELETE FROM sites');
+            }
+            if ($has('users')) {
+                $run("DELETE FROM users WHERE role <> 'admin'");
+            }
             // Soldes : solde d'ouverture + mouvements restants.
             $run('UPDATE treasury_accounts a SET balance = ROUND(a.opening_balance + COALESCE((SELECT SUM(m.amount) FROM treasury_movements m WHERE m.account_id = a.id), 0), 2)');
         });
@@ -170,7 +180,7 @@ final class DataResetService
             'stock' => t('reset.block_stock'), 'sales' => t('reset.block_sales'), 'purchases' => t('reset.block_purchases'),
             'transfers' => t('reset.block_transfers'), 'treasury' => t('reset.block_treasury'), 'activity' => t('reset.block_activity'),
             'products' => t('reset.block_products'), 'categories' => t('reset.block_categories'), 'customers' => t('reset.block_customers'),
-            'suppliers' => t('reset.block_suppliers'), 'accounts' => t('reset.block_accounts'),
+            'suppliers' => t('reset.block_suppliers'), 'accounts' => t('reset.block_accounts'), 'sites' => t('reset.block_sites'), 'users' => t('reset.block_users'),
         ][$block] ?? $block;
     }
 
@@ -181,7 +191,7 @@ final class DataResetService
             'stock' => t('reset.hint_stock'), 'sales' => t('reset.hint_sales'), 'purchases' => t('reset.hint_purchases'),
             'transfers' => t('reset.hint_transfers'), 'treasury' => t('reset.hint_treasury'), 'activity' => t('reset.hint_activity'),
             'products' => t('reset.hint_products'), 'categories' => t('reset.hint_categories'), 'customers' => t('reset.hint_customers'),
-            'suppliers' => t('reset.hint_suppliers'), 'accounts' => t('reset.hint_accounts'),
+            'suppliers' => t('reset.hint_suppliers'), 'accounts' => t('reset.hint_accounts'), 'sites' => t('reset.hint_sites'), 'users' => t('reset.hint_users'),
         ][$block] ?? '';
     }
 

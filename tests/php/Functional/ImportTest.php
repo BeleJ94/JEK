@@ -113,6 +113,37 @@ final class ImportTest extends DatabaseTestCase
         self::assertSame(422, $this->http($session, 'POST', '/settings/import/run')->status);
     }
 
+    public function testAjaxPreviewShowsEachRowThenImports(): void
+    {
+        $session = $this->sessionFor($this->createUser('admin'));
+        $this->db->execute("INSERT INTO categories (name) VALUES ('Boissons')");
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
+        $res = $this->upload($session, [
+            'Catégories' => [['Boissons', ''], ['Épicerie', '']],
+            'Articles' => [['EAU-1', 'Eau 1,5 L', 'Boissons', 'bouteille', '', '', '1', '', '', '', '', ''], ['X-1', 'Article perdu', 'Inconnue', 'pièce', '', '', '', '', '', '', '', '']],
+        ], $ajax);
+        self::assertSame(200, $res->status);
+        $json = json_decode($res->body, true);
+        self::assertFalse($json['ok']);
+        self::assertSame(['update', 'create'], array_column($json['preview']['Catégories']['rows'], 'status'));
+        self::assertSame(['create', 'error'], array_column($json['preview']['Articles']['rows'], 'status'));
+        $why = $json['preview']['Articles']['rows'][1]['messages'][0];
+        self::assertStringContainsString('Inconnue', $why['text']);
+        self::assertStringContainsString('Catégories', $why['text']);
+        self::assertSame(['category', 2, 'Catégorie'], [$why['column'], $why['col'], $why['header']]);
+        self::assertNotEmpty($why['hint']);
+        self::assertSame('Nom', $json['preview']['Catégories']['columns'][0]);
+        self::assertSame(422, $this->http($session, 'POST', '/settings/import/run', [], $ajax)->status, 'Fichier avec erreurs : rien en attente');
+
+        // Fichier corrigé : aperçu prêt, puis import en JSON.
+        $json = json_decode($this->upload($session, ['Catégories' => [['Épicerie', '']], 'Utilisateurs' => [['akabeya', '', 'Anne', 'Kabeya', 'Consultation', '', '']]], $ajax)->body, true);
+        self::assertTrue($json['ok']);
+        $done = json_decode($this->http($session, 'POST', '/settings/import/run', [], $ajax)->body, true);
+        self::assertTrue($done['committed']);
+        self::assertSame('akabeya', $done['passwords'][0]['login']);
+        self::assertTrue(password_verify($done['passwords'][0]['password'], (string) $this->value("SELECT password_hash FROM users WHERE username = 'akabeya'")));
+    }
+
     public function testOnlyTheDirectionImports(): void
     {
         foreach (['manager', 'finance', 'clerk'] as $role) {
@@ -128,13 +159,13 @@ final class ImportTest extends DatabaseTestCase
     }
 
     /** Dépose un classeur construit à la volée (en-têtes en ligne 3, données dès la ligne 4). */
-    private function upload(\App\Core\Session $session, array $rows): \App\Core\Response
+    private function upload(\App\Core\Session $session, array $rows, array $headers = []): \App\Core\Response
     {
         $path = (string) tempnam(sys_get_temp_dir(), 'imp');
         $this->files[] = $path;
         $this->writeXlsx($path, $rows);
 
-        return $this->http($session, 'POST', '/settings/import', [], [], ['file' => ['name' => 'import.xlsx', 'tmp_name' => $path, 'size' => filesize($path), 'error' => UPLOAD_ERR_OK, 'type' => '']]);
+        return $this->http($session, 'POST', '/settings/import', [], $headers, ['file' => ['name' => 'import.xlsx', 'tmp_name' => $path, 'size' => filesize($path), 'error' => UPLOAD_ERR_OK, 'type' => '']]);
     }
 
     private function writeXlsx(string $path, array $rows): void

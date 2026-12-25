@@ -318,8 +318,12 @@ final class TreasuryService
                     throw Validator::fail('kind', 'required');
                 }
                 $siteId = (int) ($input['site_id'] ?? 0) ?: $this->scope->defaultSiteId();
-                if ($siteId === null || !$this->scope->allowsSite($siteId) || !$this->treasury->activeSiteExists($siteId)) {
+                if ($siteId === null || !$this->scope->allowsSite($siteId) || !$this->treasury->siteExists($siteId)) {
                     throw ValidationException::withMessage('site_id', t('treasury.error_site'));
+                }
+                // Site désactivé : seule une caisse inactive peut y être rattachée.
+                if ($data['is_active'] && !$this->treasury->activeSiteExists($siteId)) {
+                    throw ValidationException::withMessage('site_id', t('treasury.error_site_inactive'));
                 }
                 $row = ['site_id' => $siteId, 'code' => $data['code'], 'name' => $data['name'], 'kind' => $data['kind'], 'number' => $data['number'],
                     'opening_balance' => round((float) ($data['opening_balance'] ?? 0), 2),
