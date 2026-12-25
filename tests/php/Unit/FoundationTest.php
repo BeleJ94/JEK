@@ -54,7 +54,7 @@ final class FoundationTest extends TestCase
     {
         $router = new Router();
         (require self::ROOT . '/app/routes.php')($router);
-        $open = ['/login', '/logout', '/locale', '/site'];
+        $open = ['/login', '/logout', '/locale', '/site', '/account/password'];
         $routes = (fn () => $this->routes)->call($router);
         self::assertNotEmpty($routes);
         foreach ($routes as $route) {

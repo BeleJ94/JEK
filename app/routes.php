@@ -26,6 +26,8 @@ return static function (Router $r): void {
     $r->post('/logout', [AuthController::class, 'logout']);
     $r->post('/locale', [AuthController::class, 'switchLocale'], ['auth' => false]);
     $r->post('/site', [AuthController::class, 'switchSite']);
+    $r->get('/account/password', [\App\Controllers\PasswordController::class, 'edit']);
+    $r->post('/account/password', [\App\Controllers\PasswordController::class, 'update']);
 
     $r->get('/', [DashboardController::class, 'index'], ['permission' => 'dashboard.view']);
     $r->get('/notifications', [DashboardController::class, 'notifications'], ['permission' => 'dashboard.view']);

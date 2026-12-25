@@ -168,6 +168,7 @@ $navGroup = static function (array $g, array $links) use ($currentPath, $badge, 
             <div class="topbar__user">
                 <span class="avatar" aria-hidden="true"><?= e($currentUser->initials()) ?></span>
                 <span class="name"><?= e($currentUser->name()) ?><br><small class="muted"><?= e(t($currentUser->role->labelKey())) ?></small></span>
+                <a href="<?= e(url('/account/password')) ?>" class="btn btn--ghost" title="<?= e(t('password.title')) ?>" aria-label="<?= e(t('password.title')) ?>"><i data-lucide="key-round"></i></a>
                 <form method="post" action="<?= e(url('/logout')) ?>">
                     <?= csrf_field() ?>
                     <button type="submit" class="btn btn--ghost" title="<?= e(t('auth.logout')) ?>" aria-label="<?= e(t('auth.logout')) ?>"><i data-lucide="log-out"></i></button>

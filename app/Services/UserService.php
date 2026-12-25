@@ -156,4 +156,24 @@ final class UserService
 
         return array_values($ids);
     }
+
+    /** L'utilisateur connecté change son propre mot de passe : l'actuel est exigé. */
+    public function changeOwnPassword(int $id, string $current, string $new, string $confirm): void
+    {
+        $hash = (string) $this->db->fetchValue('SELECT password_hash FROM users WHERE id = :id', ['id' => $id]);
+        if ($hash === '' || !password_verify($current, $hash)) {
+            throw ValidationException::withMessage('current_password', t('password.error_current'));
+        }
+        if (mb_strlen($new) < self::MIN_PASSWORD || mb_strlen($new) > 200) {
+            throw ValidationException::withMessage('password', t('password.error_length', ['n' => (string) self::MIN_PASSWORD]));
+        }
+        if ($new !== $confirm) {
+            throw ValidationException::withMessage('password_confirmation', t('password.error_confirm'));
+        }
+        if (password_verify($new, $hash)) {
+            throw ValidationException::withMessage('password', t('password.error_same'));
+        }
+        $this->users->updatePassword($id, password_hash($new, PASSWORD_DEFAULT));
+        $this->logger->log('update', 'user', $id, ['password' => null], ['password' => 'changed'], null);
+    }
 }

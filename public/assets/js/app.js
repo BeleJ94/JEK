@@ -1370,3 +1370,10 @@
 
   icons();
 })(window.jQuery, window.JEKCore, window.JEKTables, window.JEKExport);
+
+// Case « Afficher les mots de passe » : bascule les champs mot de passe du même formulaire.
+document.addEventListener('change', function (e) {
+  var box = e.target.closest && e.target.closest('[data-show-passwords]');
+  if (!box) return;
+  box.form.querySelectorAll('input[name*="password"]').forEach(function (i) { i.type = box.checked ? 'text' : 'password'; });
+});

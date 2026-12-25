@@ -4836,3 +4836,8 @@ tr.rp-flash { animation: rp-flash 1.2s ease-out; }
 .im-allerr button:hover { background: #fee2e2; }
 .im-allerr__where { flex: none; min-width: 230px; font-weight: 700; color: #7f1d1d; }
 tr.im-flash td { animation: rp-flash 1.6s ease-out; }
+
+/* Mon mot de passe */
+.pw-card { max-width: 520px; padding: 24px; display: grid; gap: 16px; }
+.pw-show { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted, #64748b); }
+.pw-actions { display: flex; justify-content: flex-end; }
