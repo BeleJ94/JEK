@@ -7,7 +7,7 @@ namespace App\Repositories;
 use App\Core\Database;
 use App\Security\SiteScope;
 
-/** Demandes de sortie hors vente (stock_requests) : le dépôt demande, la Direction décide. */
+/** Demandes d'entrée hors achat et de sortie hors vente (stock_requests) : le dépôt demande, la Direction décide. */
 final class ExitRequestRepository
 {
     public const PENDING = 'pending';
@@ -17,7 +17,7 @@ final class ExitRequestRepository
     }
 
     /**
-     * Demandes des dépôts affichés, avec leurs lignes ; stock : ce qui peut sortir aujourd'hui (bon état non réservé, ou mauvais état).
+     * Demandes des dépôts affichés, avec leurs lignes ; stock : ce qui peut sortir aujourd'hui (bon état non réservé, ou mauvais état) ; pour une entrée, le stock de l'état concerné.
      *
      * @return list<array>
      */
@@ -38,7 +38,7 @@ final class ExitRequestRepository
         $lines = [];
         foreach ($this->db->fetchAll(
             "SELECT l.request_id, l.product_id, l.quantity, p.sku, p.name AS product_name, p.unit,
-                    COALESCE(IF(q.state = 'bad', s.bad_quantity, s.quantity - s.reserved_quantity), 0) AS stock
+                    COALESCE(IF(q.state = 'bad', s.bad_quantity, s.quantity - IF(q.type = 'out', s.reserved_quantity, 0)), 0) AS stock
                FROM stock_request_lines l JOIN stock_requests q ON q.id = l.request_id JOIN products p ON p.id = l.product_id
                LEFT JOIN stock_levels s ON s.product_id = l.product_id AND s.warehouse_id = q.warehouse_id
               WHERE l.request_id IN (" . implode(',', array_map(static fn (array $r): int => (int) $r['id'], $rows)) . ') ORDER BY l.id'
@@ -70,7 +70,7 @@ final class ExitRequestRepository
     public function insert(array $q, array $lines): int
     {
         $id = $this->db->insert(
-            'INSERT INTO stock_requests (reference, state, reason, warehouse_id, document, notes, created_by) VALUES (:reference, :state, :reason, :warehouse_id, :document, :notes, :created_by)',
+            'INSERT INTO stock_requests (reference, type, state, reason, warehouse_id, document, notes, created_by) VALUES (:reference, :type, :state, :reason, :warehouse_id, :document, :notes, :created_by)',
             $q
         );
         foreach ($lines as $productId => $quantity) {

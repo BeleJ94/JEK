@@ -9,7 +9,7 @@ use App\Core\Response;
 use App\Repositories\ExitRequestRepository;
 use App\Services\ExitRequestService;
 
-/** Demandes de sortie hors vente : créées par le formulaire de mouvement, décidées ici par la Direction. */
+/** Demandes d'entrée hors achat et de sortie hors vente : créées par le formulaire de mouvement, décidées ici par la Direction. */
 final class ExitRequestController extends Controller
 {
     public function __construct(ControllerContext $ctx, private readonly ExitRequestRepository $requests, private readonly ExitRequestService $service)

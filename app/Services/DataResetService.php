@@ -110,7 +110,7 @@ final class DataResetService
                 // Mouvements de trésorerie nés des ventes (encaissements) : retirés avec elles, même si la trésorerie reste.
                 $run('DELETE FROM treasury_planned WHERE movement_id IN (SELECT id FROM treasury_movements WHERE payment_id IS NOT NULL OR reservation_id IS NOT NULL)');
                 $run('DELETE FROM treasury_movements WHERE payment_id IS NOT NULL OR reservation_id IS NOT NULL');
-                foreach (['credit_note_lines', 'credit_notes', 'delivery_lines', 'deliveries', 'reservation_payments', 'invoices', 'reservation_lines', 'reservations'] as $t) {
+                foreach (['return_request_lines', 'return_requests', 'credit_note_lines', 'credit_notes', 'delivery_lines', 'deliveries', 'reservation_payments', 'invoices', 'reservation_lines', 'reservations'] as $t) {
                     $run("DELETE FROM $t");
                 }
                 $run('UPDATE stock_levels SET reserved_quantity = 0');

@@ -125,15 +125,15 @@
 
   var salePanel = document.querySelector('[data-mv-sale]');
   function selling() { return !!salePanel && type() === 'out' && reason.value === 'sale'; }
-  /** Sortie hors vente sans être de la Direction : une demande, datée du jour de l'accord. */
-  function requesting() { return !!data.approval && type() === 'out' && !selling(); }
+  /** Entrée, ou sortie hors vente, sans être de la Direction : une demande, datée du jour de l'accord. */
+  function requesting() { return !!data.approval && (type() === 'in' || type() === 'out') && !selling(); }
   all('[data-mv-save]').forEach(function (label) { label.dataset.save = label.textContent; });
   function applySale() {
     var on = selling();
     var ask = requesting();
     all('[data-mv-save]').forEach(function (label) { label.textContent = ask ? label.dataset.request : label.dataset.save; });
     all('[data-mv-request]').forEach(function (note) { note.hidden = !ask; });
-    one('[name="notes"]').required = ask && reason.value === 'other';
+    one('[name="notes"]').required = ask && (reason.value === 'other' || reason.value === 'return');
     if (salePanel) salePanel.hidden = !on;
     all('[data-mv-nosale]').forEach(function (block) {
       var off = on || (ask && block.hasAttribute('data-mv-norequest'));

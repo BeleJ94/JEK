@@ -112,12 +112,13 @@ final class MovementController extends Controller
 
             return $this->saved($request, '/transfers/' . $id, t('transfers.shipped'));
         }
-        // Sortie hors vente sans être de la Direction : une demande, le stock ne bouge qu'après l'accord.
-        if (($request->body['type'] ?? null) === Movement::OUT && !$this->user()->can('exits.approve')) {
+        // Entrée, ou sortie hors vente, sans être de la Direction : une demande, le stock ne bouge qu'après l'accord.
+        $type = $request->body['type'] ?? null;
+        if (in_array($type, [Movement::IN, Movement::OUT], true) && !$this->user()->can('exits.approve')) {
             $single = isset($request->body['product_id']) ? [(int) $request->body['product_id'] => ['quantity' => $request->body['quantity'] ?? '']] : [];
             $reference = $this->exits->create($request->body, is_array($lines) ? $lines : $single);
 
-            return $this->saved($request, $request->string('then') === 'again' ? '/movements/create?type=out' : '/exits', t('exits.saved', ['reference' => $reference]));
+            return $this->saved($request, $request->string('then') === 'again' ? '/movements/create?type=' . $type : '/exits', t($type === Movement::IN ? 'exits.saved_in' : 'exits.saved', ['reference' => $reference]));
         }
         $ids = is_array($lines) ? $this->service->recordBatch($request->body, $lines) : [$this->service->record($request->body)];
         $movement = $this->stock->find($ids[0]) ?? [];

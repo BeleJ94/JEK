@@ -115,6 +115,12 @@ return static function (Router $r): void {
     $r->post('/reservations/{id}/invoice', [ReservationController::class, 'invoice'], ['permission' => 'invoices.manage']);
     $r->post('/reservations/{id}/return', [ReservationController::class, 'returnGoods'], ['permission' => 'deliveries.manage']);
 
+    // Retours clients constatés par le dépôt : accord de l'avoir par le Financier ou la Direction
+    $r->get('/returns', [\App\Controllers\ReturnRequestController::class, 'index'], ['permission' => 'returns.approve']);
+    $r->post('/returns/{id}/approve', [\App\Controllers\ReturnRequestController::class, 'approve'], ['permission' => 'returns.approve']);
+    $r->post('/returns/{id}/refuse', [\App\Controllers\ReturnRequestController::class, 'refuse'], ['permission' => 'returns.approve']);
+    $r->post('/returns/{id}/cancel', [\App\Controllers\ReturnRequestController::class, 'cancel'], ['permission' => 'deliveries.manage']);
+
     // Factures clients : créées depuis une réservation, encaissées par ses paiements
     $r->get('/invoices', [\App\Controllers\InvoiceController::class, 'index'], ['permission' => 'invoices.view']);
     $r->get('/invoices/data', [\App\Controllers\InvoiceController::class, 'data'], ['permission' => 'invoices.view']);

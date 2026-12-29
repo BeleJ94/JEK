@@ -61,6 +61,10 @@ final class ExitRequestTest extends DatabaseTestCase
 
         $find = fn (string $q): array => json_decode($this->http($clerk, 'GET', '/deliveries/pending?draw=1&start=0&length=10&search%5Bvalue%5D=' . $q)->body, true);
         self::assertSame("REC-$year-0001, REC-$year-0002", $find("REC-$year-0002")['data'][0]['receipts']);
+        $list = $this->http($clerk, 'GET', '/deliveries')->body;
+        foreach (['data-scope="all"', 'data-scope="to_deliver"', 'data-export-table="deliveries"', 'js/deliveries.js'] as $part) {
+            self::assertStringContainsString($part, $list);
+        }
         self::assertSame(0, $find('REC-1999-0001')['recordsFiltered']);
         self::assertStringContainsString("REC-$year-0002", $this->http($clerk, 'GET', '/movements/create?type=out')->body);
 
@@ -83,6 +87,100 @@ final class ExitRequestTest extends DatabaseTestCase
         self::assertStringContainsString($number, $this->http($this->sessionFor($this->createUser('clerk')), 'GET', "/reservations/$r")->body);
         $service->deliver($r, ['delivered_on' => date('Y-m-d')]);
         self::assertSame($number, $this->value('SELECT proof FROM deliveries WHERE reservation_id = :r', ['r' => $r]));
+    }
+
+    public function testEntryWithoutAnOrderWaitsForManagementAndAPurchaseNeedsItsOrder(): void
+    {
+        $clerkId = $this->createUser('clerk');
+        $clerk = $this->sessionFor($clerkId);
+        $admin = $this->sessionFor($this->admin);
+        $ask = fn (string $reason, array $more = []): \App\Core\Response => $this->http($clerk, 'POST', '/movements', $more + ['type' => 'in', 'state' => 'good', 'warehouse_id' => '1', 'reason' => $reason, 'lines' => [$this->product => ['quantity' => '30', 'unit_cost' => '99']]], self::AJAX);
+
+        // Le formulaire du dépôt ne propose plus l'achat et renvoie aux commandes ; envoyé quand même, il est refusé.
+        $form = $this->http($clerk, 'GET', '/movements/create?type=in')->body;
+        self::assertStringNotContainsString('"value":"purchase"', $form);
+        self::assertStringContainsString('/purchases?status=to_receive', $form);
+        self::assertStringContainsString('"value":"purchase"', $this->http($admin, 'GET', '/movements/create?type=in')->body);
+        $refused = $ask('purchase');
+        self::assertSame(422, $refused->status);
+        self::assertArrayHasKey('reason', json_decode($refused->body, true)['errors']);
+        self::assertSame([422, 422], [$ask('other')->status, $ask('return')->status], 'Sans explication');
+        try {
+            $this->service($clerkId, StockService::class)->record(['type' => 'in', 'product_id' => $this->product, 'quantity' => '1', 'reason' => 'production', 'warehouse_id' => 1, 'moved_on' => date('Y-m-d')]);
+            self::fail('Entrée directe acceptée');
+        } catch (HttpException $e) {
+            self::assertSame(403, $e->status);
+        }
+        self::assertSame(0, (int) $this->value('SELECT COUNT(*) FROM stock_requests'));
+
+        // Plus que le stock présent : normal pour une entrée. Rien n'entre avant l'accord.
+        self::assertSame(200, $ask('production')->status);
+        $q = $this->row('SELECT * FROM stock_requests');
+        self::assertSame(['DE-' . date('Y') . '-0001', 'in'], [$q['reference'], $q['type']]);
+        self::assertSame(20.0, $this->good());
+        self::assertStringContainsString(t('exits.approve_in'), html_entity_decode($this->http($admin, 'GET', '/exits')->body, ENT_QUOTES | ENT_HTML5));
+        self::assertSame(200, $this->http($admin, 'POST', "/exits/{$q['id']}/approve", [], self::AJAX)->status);
+        self::assertSame(50.0, $this->good());
+        self::assertSame(['in', 'production', '2.0000'], array_values($this->row('SELECT type, reason, unit_cost FROM stock_movements ORDER BY id DESC LIMIT 1')), 'Au coût actuel, pas à celui envoyé');
+        self::assertStringStartsWith('BE-', (string) $this->value('SELECT v.reference FROM stock_vouchers v JOIN stock_requests q ON q.voucher_id = v.id'));
+    }
+
+    public function testCustomerReturnWaitsForFinanceBeforeTheDebtDecreases(): void
+    {
+        $r = $this->reserve(['credit' => '1']);
+        $this->service($this->admin, ReservationService::class)->deliver($r, ['delivered_on' => date('Y-m-d')]);
+        self::assertSame(18.0, $this->good());
+        $line = (int) $this->value('SELECT id FROM reservation_lines WHERE reservation_id = :r', ['r' => $r]);
+        $clerkId = $this->createUser('clerk');
+        $clerk = $this->sessionFor($clerkId);
+        $finance = $this->sessionFor($this->createUser('finance'));
+        $send = fn (string $q, string $reason = 'Sac percé'): int => $this->http($clerk, 'POST', "/reservations/$r/return", ['reason' => $reason, 'state' => 'bad', 'returned_on' => date('Y-m-d'), 'lines' => [$line => $q]], self::AJAX)->status;
+        $total = fn (): float => (float) $this->value('SELECT total FROM reservations WHERE id = :r', ['r' => $r]);
+
+        self::assertSame([422, 422, 422, 200, 422], [$send('3'), $send('0'), $send('1', ''), $send('1'), $send('2')], 'Pas plus que le livré, moins ce qui attend déjà');
+        self::assertSame([155.54, 18.0, 0], [$total(), $this->good(), (int) $this->value('SELECT COUNT(*) FROM credit_notes')], 'Rien ne change avant l\'accord');
+        $id = (int) $this->value('SELECT id FROM return_requests');
+        self::assertSame('DR-' . date('Y') . '-0001', $this->value('SELECT reference FROM return_requests'));
+
+        // Le dépôt suit son retour sans montant et ne peut pas l'accorder ; le service direct lui est fermé.
+        $page = $this->http($clerk, 'GET', "/reservations/$r")->body;
+        self::assertStringContainsString("/returns/$id/cancel", $page);
+        self::assertStringNotContainsString("/returns/$id/approve", $page);
+        self::assertMatchesRegularExpression('#<td class="num nowrap">1 <span class="muted">sac</span></td>\s*<td class="num nowrap"><input#', $page, 'Reste à déclarer : 2 livrés moins 1 en attente');
+        self::assertDoesNotMatchRegularExpression('/77[.,]77|155[.,]54/', $page);
+        self::assertSame(403, $this->http($clerk, 'POST', "/returns/$id/approve", [], self::AJAX)->status);
+        self::assertSame(403, $this->http($clerk, 'GET', '/returns')->status);
+        try {
+            $this->service($clerkId, ReservationService::class)->returnGoods($r, ['reason' => 'x', 'lines' => [$line => '1']]);
+            self::fail('Retour direct accepté');
+        } catch (HttpException $e) {
+            self::assertSame(403, $e->status);
+        }
+
+        // Le Financier est prévenu, voit le montant de l'avoir, et accorde : stock et dette changent ensemble, une seule fois.
+        self::assertStringContainsString('returns_pending', $this->http($finance, 'GET', '/notifications')->body);
+        self::assertMatchesRegularExpression('/77[.,]77/', $this->http($finance, 'GET', '/returns')->body);
+        self::assertStringContainsString("/returns/$id/approve", $this->http($finance, 'GET', "/reservations/$r")->body);
+        self::assertSame(403, $this->http($finance, 'POST', "/reservations/$r/return", ['reason' => 'x', 'lines' => [$line => '1']], self::AJAX)->status, 'Le Financier ne constate pas');
+        self::assertSame(200, $this->http($finance, 'POST', "/returns/$id/approve", [], self::AJAX)->status);
+        self::assertSame(422, $this->http($finance, 'POST', "/returns/$id/approve", [], self::AJAX)->status);
+        self::assertSame([77.77, 18.0, 1.0], [$total(), $this->good(), (float) $this->value('SELECT bad_quantity FROM stock_levels WHERE product_id = :p', ['p' => $this->product])]);
+        self::assertSame(77.77, (float) $this->value('SELECT n.amount FROM credit_notes n JOIN return_requests q ON q.credit_note_id = n.id'));
+
+        // Refus motivé, visible du dépôt ; retrait par son auteur ; la Direction enregistre directement.
+        $send('1');
+        $id = (int) $this->value('SELECT MAX(id) FROM return_requests');
+        self::assertSame(422, $this->http($finance, 'POST', "/returns/$id/refuse", [], self::AJAX)->status);
+        self::assertSame(200, $this->http($finance, 'POST', "/returns/$id/refuse", ['decision_note' => 'Hors délai'], self::AJAX)->status);
+        self::assertStringContainsString('Hors délai', html_entity_decode($this->http($clerk, 'GET', "/reservations/$r")->body));
+        $send('1');
+        $id = (int) $this->value('SELECT MAX(id) FROM return_requests');
+        self::assertSame(403, $this->http($this->sessionFor($this->createUser('clerk')), 'POST', "/returns/$id/cancel", [], self::AJAX)->status);
+        self::assertSame(200, $this->http($clerk, 'POST', "/returns/$id/cancel", [], self::AJAX)->status);
+        self::assertSame(['approved', 'refused', 'cancelled'], array_column($this->db->fetchAll('SELECT status FROM return_requests ORDER BY id'), 'status'));
+        self::assertSame(77.77, $total());
+        self::assertSame(200, $this->http($this->sessionFor($this->admin), 'POST', "/reservations/$r/return", ['reason' => 'Erreur', 'lines' => [$line => '1']], self::AJAX)->status);
+        self::assertSame([0.0, 19.0], [$total(), $this->good()]);
     }
 
     public function testNonSaleExitWaitsForManagement(): void

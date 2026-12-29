@@ -650,6 +650,102 @@
     };
   }
 
+  /*
+   * Rapport de direction : chiffres clés en tête, puis plusieurs tableaux.
+   * report : { title, subtitle, kpis: [[libellé, valeur, ton]], sections (PDF), sheets (Excel, une feuille chacun) } ;
+   * tableau : { title, sheet, note, empty, columns: [{ title, width, right }], rows: [[cellule…]] } ;
+   * cellule : texte, ou { text, sub, lines: [textes], tone, value, fmt } (value, fmt : valeur native pour Excel).
+   */
+  var REPORT_TONES = { success: '#0E7A55', warning: '#9A5B06', danger: '#B42318', muted: '#6B7280' };
+
+  function reportWorkbook(ExcelJS, report, meta) {
+    meta = Object.assign({}, meta, { summary: report.kpis.map(function (k) { return [k[0], k[1]]; }) });
+    var accent = 'FF' + accentOf(meta).slice(1);
+    var wb = new ExcelJS.Workbook();
+    wb.creator = meta.company || 'J-HESABU';
+    wb.created = meta.date ? meta.date : new Date();
+    addSummarySheet(wb, report.title, meta, accent);
+    report.sheets.forEach(function (part) {
+      var count = part.columns.length;
+      var sheet = wb.addWorksheet(String(part.sheet || part.title).slice(0, 31), { views: [{ state: 'frozen', ySplit: HEADER_ROW }] });
+      [meta.company || '', report.title + ' — ' + part.title, meta.subtitle || '', part.note || filtersLine(meta), ''].forEach(function (text, i) {
+        var row = sheet.addRow([text]);
+        if (sheet.mergeCells && text !== '') sheet.mergeCells(i + 1, 1, i + 1, count);
+        row.font = [{ bold: true, size: 15, color: { argb: accent } }, { bold: true, size: 12 }, { size: 9, color: { argb: 'FF5B6573' } }, { size: 9, italic: true, color: { argb: 'FF5B6573' } }, {}][i];
+        if (i === 0) row.height = 24;
+      });
+      var header = sheet.addRow(part.columns.map(function (c) { return c.title; }));
+      header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: accent } };
+      header.alignment = { vertical: 'middle', wrapText: true };
+      header.height = 22;
+      if (!part.rows.length) sheet.addRow([part.empty || '—']).font = { italic: true, color: { argb: 'FF5B6573' } };
+      part.rows.forEach(function (cells, i) {
+        var row = sheet.addRow(cells.map(function (c) { return c && typeof c === 'object' ? (c.value !== undefined ? c.value : c.text) : c; }));
+        if (i % 2 === 1) row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF5F6F8' } };
+        cells.forEach(function (c, n) {
+          if (!c || typeof c !== 'object') return;
+          var cell = row.getCell(n + 1);
+          if (c.fmt) cell.numFmt = c.fmt;
+          if (c.tone) cell.font = { bold: true, color: { argb: 'FF' + REPORT_TONES[c.tone].slice(1) } };
+          if (part.columns[n].right) cell.alignment = { horizontal: 'right' };
+        });
+      });
+      if (part.rows.length) sheet.autoFilter = { from: { row: HEADER_ROW, column: 1 }, to: { row: HEADER_ROW, column: count } };
+      sheet.columns.forEach(function (col, n) {
+        var max = part.rows.reduce(function (m, r) { var c = r[n]; return Math.max(m, String((c && typeof c === 'object' ? c.text : c) || '').length); }, part.columns[n].title.length + 2);
+        col.width = Math.min(50, Math.max(11, max + 2));
+      });
+      sheet.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: HEADER_ROW + ':' + HEADER_ROW, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.2, footer: 0.3 } };
+      sheet.headerFooter = { oddFooter: '&L' + (meta.footer || meta.company || '') + '&R&P / &N' };
+    });
+    return wb;
+  }
+
+  function reportDocDefinition(report, meta) {
+    meta = meta || {};
+    // Même en-tête et mêmes tuiles que les listes ; le tableau unique laisse la place aux sections.
+    var doc = listDocDefinition(report.title, { headers: [''], body: [] }, Object.assign({}, meta, { summary: report.kpis }));
+    doc.content.pop();
+    var tiles = report.kpis.length ? doc.content[doc.content.length - 1].table.body[0] : [];
+    tiles.forEach(function (tile, i) { if (REPORT_TONES[report.kpis[i][2]]) tile.stack[1].color = REPORT_TONES[report.kpis[i][2]]; });
+    var cellOf = function (c, right) {
+      var cell = c && typeof c === 'object' ? c : { text: c };
+      var main = cell.lines ? { stack: cell.lines } : { text: String(cell.text === undefined || cell.text === null ? '' : cell.text), bold: !!(cell.tone || cell.sub), color: REPORT_TONES[cell.tone] };
+      if (cell.sub) main = { stack: [main, { text: cell.sub, fontSize: 7, color: REPORT_TONES[cell.subTone] || '#5B6573' }] };
+      if (right) main.alignment = 'right';
+      return main;
+    };
+    report.sections.forEach(function (part) {
+      var title = { text: part.title, style: 'h2', margin: [0, 10, 0, part.note ? 1 : 5] };
+      var note = part.note ? { text: part.note, fontSize: 7.5, color: '#5B6573', margin: [0, 0, 0, 5] } : null;
+      if (!part.rows.length) {
+        doc.content.push({ unbreakable: true, stack: [title, { text: part.empty || '—', italics: true, color: '#5B6573' }] });
+        return;
+      }
+      // Un titre ne reste jamais seul en bas de page (pageBreakBefore ci-dessous).
+      title.headlineLevel = 1;
+      doc.content.push(title);
+      if (note) doc.content.push(note);
+      doc.content.push({
+        table: { headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: true, widths: part.columns.map(function (c) { return c.width || '*'; }),
+          body: [part.columns.map(function (c) { return { text: c.title, style: 'th', alignment: c.right ? 'right' : 'left' }; })]
+            .concat(part.rows.map(function (r) { return r.map(function (c, n) { return cellOf(c, part.columns[n].right); }); })) },
+        layout: { hLineWidth: function () { return 0.5; }, hLineColor: function () { return '#DDE1E6'; }, vLineWidth: function () { return 0; },
+          paddingTop: function () { return 4; }, paddingBottom: function () { return 4; },
+          fillColor: function (row) { return row > 0 && row % 2 === 0 ? '#F5F6F8' : null; } }
+      });
+    });
+    doc.pageBreakBefore = function (node) { return node.headlineLevel === 1 && node.startPosition && node.startPosition.top > 480; };
+    return doc;
+  }
+
+  function exportReportExcel(ExcelJS, report, meta) {
+    return reportWorkbook(ExcelJS, report, meta).xlsx.writeBuffer().then(function (buffer) {
+      api.saveBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), Core.exportFileName(report.title, 'xlsx'));
+    });
+  }
+
   function exportSheetExcel(ExcelJS, sheetDef, meta) {
     return sheetWorkbook(ExcelJS, sheetDef, meta).xlsx.writeBuffer().then(function (buffer) {
       api.saveBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
@@ -680,6 +776,9 @@
     sheetWorkbook: sheetWorkbook,
     sheetDocDefinition: sheetDocDefinition,
     exportSheetExcel: exportSheetExcel,
+    reportWorkbook: reportWorkbook,
+    reportDocDefinition: reportDocDefinition,
+    exportReportExcel: exportReportExcel,
     contractDocDefinition: contractDocDefinition,
     invoiceDocDefinition: invoiceDocDefinition,
     exportExcel: exportExcel,

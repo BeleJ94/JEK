@@ -833,6 +833,20 @@
     return out;
   }
 
+  /** Rapport à plusieurs tableaux (JEKExport.reportDocDefinition) : PDF en aperçu, ou classeur Excel. filters : filtres en clair. */
+  window.JEK.alertError = alertError;
+  window.JEK.listFilters = function (name) { return tables[name] ? describeFilters(tables[name]) : []; };
+  window.JEK.exportReport = function (report, kind, filters) {
+    var meta = {
+      company: config.company, accent: config.accent, locale: locale, footer: config.company + ' · ' + config.app, filters: filters,
+      subtitle: t('js.export_date', { date: Core.formatDate(new Date().toISOString().slice(0, 10), locale) }) + (report.subtitle ? ' — ' + report.subtitle : ''),
+      labels: { filters: t('js.export_filters'), none: t('js.export_no_filter'), summary: t('js.export_summary'), indicator: t('js.export_indicator'), value: t('js.export_value') }
+    };
+    return kind === 'excel'
+      ? loadScript(config.assets.exceljs).then(function () { return Exporter.exportReportExcel(window.ExcelJS, report, meta); })
+      : pdfPreview(report.title, function (logo) { meta.logo = logo; return Exporter.reportDocDefinition(report, meta); });
+  };
+
   /** Aperçu d'un PDF dans une fenêtre : le document s'affiche tel qu'il sera enregistré, puis se télécharge sur demande. */
   function previewPdf(pdfMake, title, doc) {
     return Exporter.pdfBlob(pdfMake, doc).then(function (blob) { return previewBlob(title, blob); });

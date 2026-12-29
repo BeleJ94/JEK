@@ -161,10 +161,8 @@ final class StockTest extends DatabaseTestCase
             self::assertArrayHasKey('counted', $e->errors);
         }
 
-        // Le magasinier saisit entrées et sorties, pas les inventaires ; le coût qu'il enverrait est ignoré.
+        // Le magasinier ne saisit ni entrée directe (ExitRequestTest) ni inventaire.
         $clerk = $this->createUser('clerk');
-        $this->move(['type' => 'in', 'product_id' => $product, 'quantity' => '3', 'unit_cost' => '99'], $clerk);
-        self::assertSame('0.0000', $this->value('SELECT cost FROM products WHERE id = :id', ['id' => $product]));
         $this->expectException(HttpException::class);
         $this->move(['type' => 'adjust', 'product_id' => $product, 'counted' => '1'], $clerk);
     }

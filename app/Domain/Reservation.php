@@ -24,6 +24,17 @@ final class Reservation
     /** États affichés (reservation_state.*) : statut et paiement réunis. */
     public const STATES = ['unpaid', 'paid', 'delivered', 'delivered_unpaid', 'cancelled'];
 
+    /**
+     * Avoir d'une quantité reprise : différence du TTC de la ligne avant et après le retour (aucun écart d'arrondi avec le total).
+     * $line : billed (quantité facturée), unit_price, discount, tax_rate.
+     */
+    public static function creditAmount(array $line, float $quantity): float
+    {
+        $ttc = static fn (float $q): float => round(round($q * (float) $line['unit_price'] * (1 - (float) $line['discount'] / 100), 2) * (1 + (float) $line['tax_rate'] / 100), 2);
+
+        return round($ttc((float) $line['billed']) - $ttc((float) $line['billed'] - $quantity), 2);
+    }
+
     /** Livrable : entièrement payée, ou livraison à crédit autorisée par le Financier ou la Direction. $r : en-tête de la réservation. */
     public static function deliverable(array $r): bool
     {

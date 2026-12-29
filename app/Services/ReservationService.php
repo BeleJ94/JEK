@@ -36,6 +36,8 @@ final class ReservationService
     private const INVOICE_LOCK = 'jek_invoice_reference';
     private const DELIVERY_LOCK = 'jek_delivery_reference';
     private const CREDIT_LOCK = 'jek_credit_reference';
+    /** Verrou de numérotation des mouvements (StockService), pris avant la transaction d'un retour : les numéros lus sont à jour. */
+    private const MOVEMENT_LOCK = 'jek_movement_reference';
     private const RECEIPT_LOCK = 'jek_receipt_reference';
     private const AGREEMENT_LOCK = 'jek_agreement_reference';
 
@@ -573,25 +575,28 @@ final class ReservationService
      * Retour du client : de la marchandise livrée revient au dépôt, sous un avoir numéroté (AV-AAAA-0001). Chaque
      * article rentre en stock (motif retour, pièce = référence de l'avoir), en bon ou en mauvais état, et le total dû
      * diminue du montant TTC des quantités reprises. Champs : returned_on, reason (obligatoire), state (good | bad),
-     * lines : [idLigne => quantité]. Si le client avait déjà payé plus que le nouveau total, le trop-perçu est à lui rendre.
+     * lines : [idLigne => quantité]. Réservé au droit returns.approve : le dépôt passe par ReturnRequestService. Si le client avait déjà payé plus que le nouveau total, le trop-perçu est à lui rendre.
      *
      * @return int identifiant de l'avoir
      */
     public function returnGoods(int $id, array $input): int
     {
+        $user = $this->auth->user();
+        if ($user !== null && !$user->can('returns.approve')) {
+            throw HttpException::forbidden();
+        }
         $returnedOn = $this->day($input, 'returned_on');
         $data = Validator::validate($input, ['reason' => 'required|string|max:255', 'state' => 'string|in:' . implode(',', Movement::STATES)]);
         $state = $data['state'] ?? Movement::GOOD;
         $wanted = is_array($input['lines'] ?? null) ? $input['lines'] : [];
 
-        return $this->locked([self::CREDIT_LOCK], fn (): int => $this->db->transaction(function () use ($id, $returnedOn, $data, $state, $wanted): int {
+        return $this->withCreditLock(fn (): int => $this->db->transaction(function () use ($id, $returnedOn, $data, $state, $wanted): int {
             $r = $this->reservations->lock($id) ?? throw HttpException::notFound();
             if ($r['status'] === Reservation::CANCELLED) {
                 throw ValidationException::withMessage('reason', t('reservations.error_state'));
             }
             $customer = $this->customers->find((int) $r['customer_id']);
             $reference = $this->numbering->forWarehouse('credit_notes', 'AV', $returnedOn, (int) $r['warehouse_id']);
-            $ttc = static fn (float $quantity, array $line): float => round(round($quantity * (float) $line['unit_price'] * (1 - (float) $line['discount'] / 100), 2) * (1 + (float) $line['tax_rate'] / 100), 2);
             $rows = [];
             $done = [];
             $amount = 0.0;
@@ -613,10 +618,8 @@ final class ReservationService
                     'type' => Movement::IN, 'state' => $state, 'reason' => 'return', 'product_id' => $line['product_id'], 'warehouse_id' => $r['warehouse_id'],
                     'quantity' => $quantity, 'document' => $reference, 'moved_on' => $returnedOn,
                     'notes' => mb_substr(t('reservations.return_note', ['customer' => $customer['name'] ?? '', 'reference' => $r['reference']]), 0, 255),
-                ]);
-                // Montant de l'avoir : différence du TTC de la ligne avant et après le retour (aucun écart d'arrondi avec le total).
-                $billed = (float) $line['billed'];
-                $credit = round($ttc($billed, $line) - $ttc($billed - $quantity, $line), 2);
+                ], 0.0, true);
+                $credit = Reservation::creditAmount($line, $quantity);
                 $amount += $credit;
                 $rows[] = [(int) $line['id'], $quantity, $state, $credit];
                 $done[] = $line['sku'] . ' × ' . format_qty($quantity) . ' ' . $line['unit'];
@@ -631,6 +634,12 @@ final class ReservationService
 
             return $noteId;
         }));
+    }
+
+    /** Verrous des numéros d'avoir et de mouvement, à prendre avant la transaction qui accorde un retour (ReturnRequestService). */
+    public function withCreditLock(callable $work): mixed
+    {
+        return $this->locked([self::CREDIT_LOCK, self::MOVEMENT_LOCK], $work);
     }
 
     /** Exécute $work en tenant les verrous de numérotation nommés (réentrants), libérés ensuite dans l'ordre inverse. */

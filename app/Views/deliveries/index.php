@@ -3,7 +3,12 @@
  * Livraisons : répertoire des bons de livraison, avec ceux qui attendent encore le bon signé du client.
  * @var array $filters  @var list<array> $customers  @var array{ready: int, waiting: int} $pending réservations en cours, livrables ou en attente
  */
-$view->share('pageScripts', ['js/reports.js']);
+$view->share('pageScripts', ['js/reports.js', 'js/deliveries.js']);
+// Rapport des livraisons (js/deliveries.js) : complet, ou seulement ce qui reste à livrer.
+$exportLabels = ['excel' => t('js.export_excel'), 'pdf' => t('js.export_pdf')];
+$reportLabels = ['excel' => t('deliveries.report_excel'), 'pdf' => t('deliveries.report_pdf')];
+$reportButtons = static fn (string $scope, string $class): string => implode('', array_map(static fn (string $kind): string => '<button type="button" class="' . $class . '" data-delivery-report="' . $kind . '" data-scope="' . $scope . '"><i data-lucide="'
+    . ($kind === 'excel' ? 'file-spreadsheet' : 'file-text') . '"></i>' . e(($scope === 'all' ? $reportLabels : $exportLabels)[$kind]) . '</button>', ['excel', 'pdf']));
 $sel = static fn (mixed $current, mixed $value): string => $current !== null && (string) $current === (string) $value ? ' selected' : '';
 $today = date('Y-m-d');
 ?>
@@ -13,7 +18,7 @@ $today = date('Y-m-d');
         <div><h1><?= e(t('nav.deliveries')) ?></h1><div class="page-title__meta"><span><?= e(t('deliveries.intro')) ?></span></div></div>
     </div>
     <div class="page-header__actions">
-        <?= $view->partial('partials/export_buttons', ['table' => 'deliveries', 'exportTitle' => t('nav.deliveries')]) ?>
+        <?= $reportButtons('all', 'btn') ?>
     </div>
 </div>
 
@@ -40,7 +45,7 @@ $today = date('Y-m-d');
 
 <?php if ($pending['ready'] + $pending['waiting'] > 0): ?>
 <section class="card" id="to-deliver">
-    <h2><i data-lucide="package-check"></i> <?= e(t('deliveries.to_deliver')) ?></h2>
+    <div class="sd-lines__bar"><h2><i data-lucide="package-check"></i> <?= e(t('deliveries.to_deliver')) ?></h2><span class="btn-row"><?= $reportButtons('to_deliver', 'btn btn--sm') ?></span></div>
     <p class="muted"><?= e(t('deliveries.to_deliver_hint')) ?></p>
     <div class="table-wrap">
         <table class="display" data-table="to_deliver" data-source="<?= e(url('/deliveries/pending')) ?>" data-row-link="<?= e(url('/reservations/{id}')) ?>"></table>
@@ -49,7 +54,9 @@ $today = date('Y-m-d');
 <?php endif; ?>
 
 <section class="card">
-    <h2><i data-lucide="file-check-2"></i> <?= e(t('deliveries.title')) ?></h2>
+    <div class="sd-lines__bar"><h2><i data-lucide="file-check-2"></i> <?= e(t('deliveries.title')) ?></h2><span class="btn-row">
+        <?php foreach (['excel' => 'file-spreadsheet', 'pdf' => 'file-text'] as $kind => $icon): ?><button type="button" class="btn btn--sm" data-export="<?= e($kind) ?>" data-export-table="deliveries" data-export-title="<?= e(t('deliveries.title')) ?>"><i data-lucide="<?= e($icon) ?>"></i><?= e($exportLabels[$kind]) ?></button><?php endforeach; ?>
+    </span></div>
     <form class="filters" data-filters-for="deliveries">
         <?php if ($filters['reservation_id'] !== null): ?><input type="hidden" name="reservation_id" value="<?= e($filters['reservation_id']) ?>"><?php endif; ?>
         <div class="field">

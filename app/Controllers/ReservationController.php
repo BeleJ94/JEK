@@ -26,6 +26,8 @@ final class ReservationController extends Controller
         private readonly ReferenceRepository $reference,
         private readonly ReservationService $service,
         private readonly \App\Repositories\TreasuryRepository $treasury,
+        private readonly \App\Repositories\ReturnRequestRepository $returnRequests,
+        private readonly \App\Services\ReturnRequestService $returns,
     ) {
         parent::__construct($ctx);
     }
@@ -116,6 +118,9 @@ final class ReservationController extends Controller
             'state' => Reservation::state((string) $reservation['status'], $reservation['paid_on']),
             'canManage' => $this->user()->can('reservations.manage'),
             'canDeliver' => $this->user()->can('deliveries.manage'),
+            'returnRequests' => $this->returnRequests->forReservation((int) $reservation['id']),
+            'canReturn' => $this->user()->can('returns.approve'),
+            'userId' => $this->user()->id,
             'canPay' => $this->user()->can('payments.manage'),
             'currencies' => $this->treasury->paymentCurrencies($site = $this->treasury->reservationSite((int) $reservation['id'])),
             'currencyStates' => $this->treasury->currencyStates($site),
@@ -156,9 +161,14 @@ final class ReservationController extends Controller
         return $this->saved($request, '/reservations/' . $this->id($params), t('reservations.cancelled_saved'));
     }
 
-    /** Retour du client : la marchandise rentre en stock et un avoir diminue ce qu'il doit. */
+    /** Retour du client : la marchandise rentre en stock et un avoir diminue ce qu'il doit ; constaté par le dépôt, il attend d'abord un accord. */
     public function returnGoods(Request $request, array $params): Response
     {
+        if (!$this->user()->can('returns.approve')) {
+            $reference = $this->returns->create($this->id($params), $request->body);
+
+            return $this->saved($request, '/reservations/' . $this->id($params), t('returns.saved', ['reference' => $reference]));
+        }
         $this->service->returnGoods($this->id($params), $request->body);
 
         return $this->saved($request, '/reservations/' . $this->id($params), t('reservations.returned_saved'));

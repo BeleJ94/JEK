@@ -30,6 +30,7 @@ final class NotificationService
         private readonly PurchaseRepository $purchases,
         private readonly ReservationRepository $reservations,
         private readonly \App\Repositories\ExitRequestRepository $exits,
+        private readonly \App\Repositories\ReturnRequestRepository $returns,
     ) {
     }
 
@@ -68,12 +69,22 @@ final class NotificationService
             }
         }
         if ($user->can('exits.approve')) {
-            // Sorties hors vente demandées par un dépôt : elles attendent la Direction.
+            // Entrées et sorties demandées par un dépôt : elles attendent la Direction.
             $asked = $this->exits->pendingCount();
             if ($asked > 0) {
                 $items[] = [
                     'key' => 'exits_pending', 'count' => $asked, 'level' => 'warn', 'icon' => 'clipboard-check',
                     'label' => t('notify.exits_pending', ['count' => $asked]), 'link' => url('/exits'),
+                ];
+            }
+        }
+        if ($user->can('returns.approve')) {
+            // Retours clients constatés par un dépôt : l'avoir attend un accord.
+            $back = $this->returns->pendingCount();
+            if ($back > 0) {
+                $items[] = [
+                    'key' => 'returns_pending', 'count' => $back, 'level' => 'warn', 'icon' => 'undo-2',
+                    'label' => t('notify.returns_pending', ['count' => $back]), 'link' => url('/returns'),
                 ];
             }
         }

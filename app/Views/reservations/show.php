@@ -7,11 +7,28 @@
  * @var array $r en-tête  @var list<array> $lines  @var list<array> $payments  @var list<array> $deliveries bons de livraison  @var list<array> $credits avoirs
  * @var array $totals  @var string $state état affiché (reservation_state.*)
  * @var bool $canManage réserver, annuler  @var bool $canDeliver livrer, retour  @var bool $canPay  @var bool $canInvoice  @var bool $canCredit autoriser la livraison à crédit
+ * @var list<array> $returnRequests retours constatés par le dépôt  @var bool $canReturn accorder un retour (sinon le dépôt le constate, et il attend)  @var int $userId
  * @var bool $amounts sans ce droit (magasinier), la fiche ne montre que les quantités : ni prix, ni totaux, ni paiements, ni avoirs
  */
 $view->share('pageScripts', ['js/live-page.js', 'js/invoice.js', 'js/currency.js']);
 $returned = array_sum(array_map(static fn (array $l): float => (float) $l['returned_quantity'], $lines));
 $returnable = array_sum(array_map(static fn (array $l): float => max(0.0, (float) $l['returnable']), $lines));
+$waiting = array_values(array_filter($returnRequests, static fn (array $q): bool => $q['status'] === 'pending'));
+// Le dépôt ne peut pas redéclarer ce qui attend déjà un accord.
+if (!$canReturn) {
+    foreach ($waiting as $q) {
+        foreach ($q['lines'] as $x) {
+            foreach ($lines as $i => $l) {
+                if ((int) $l['id'] === (int) $x['line_id']) {
+                    $lines[$i]['returnable'] = round((float) $l['returnable'] - (float) $x['quantity'], 3);
+                }
+            }
+        }
+    }
+    $returnable = array_sum(array_map(static fn (array $l): float => max(0.0, (float) $l['returnable']), $lines));
+}
+// Refus : gardés sous les yeux du dépôt ; un retour accordé se lit dans ses avoirs (ou ici, pour qui ne voit pas les montants).
+$answered = array_values(array_filter($returnRequests, static fn (array $q): bool => $q['status'] === 'refused' || ($q['status'] === 'approved' && !$amounts)));
 $docs = [];
 foreach ($amounts ? $payments : [] as $p) {
     $docs['receipt-' . $p['id']] = \App\Controllers\SalesDocuments::receipt($r, $p) + ['company' => $company];
@@ -185,11 +202,23 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, '.', '
         </section>
         <?php endif; ?>
 
+        <?php if ($waiting !== [] || $answered !== []): ?>
+        <section class="card sd-lines" id="sd-returns">
+            <div class="sd-lines__bar"><h2><i data-lucide="hourglass"></i><?= e(t('returns.on_reservation')) ?></h2></div>
+            <?php foreach ($waiting as $q) { echo $view->partial('returns/_item', ['q' => $q, 'canDecide' => $canReturn, 'userId' => $userId, 'amounts' => $amounts, 'list' => false]); } ?>
+            <?php foreach ($answered as $q): ?>
+            <p class="ex-item__note"><?= badge($q['status'] === 'approved' ? 'success' : 'danger', t('exit_state.' . $q['status'])) ?> <strong><?= e($q['reference']) ?></strong>
+                <?= e(implode(', ', array_map(static fn (array $l): string => $l['product_name'] . ' × ' . format_qty($l['quantity']), $q['lines']))) ?>
+                <span class="muted"><?= e(implode(' · ', array_filter([$q['decision_note'], $q['decider'], format_date($q['decided_at'], true)]))) ?></span></p>
+            <?php endforeach; ?>
+        </section>
+        <?php endif; ?>
+
         <?php if ($canDeliver && !$cancelled && $returnable > 0): ?>
         <details class="card sd-lines sd-return">
-            <summary><i data-lucide="undo-2"></i><?= e(t('credits.new')) ?><span class="muted sd-lines__hint"><?= e(t('credits.new_hint')) ?></span></summary>
+            <summary><i data-lucide="undo-2"></i><?= e(t('credits.new')) ?><span class="muted sd-lines__hint"><?= e(t($canReturn ? 'credits.new_hint' : 'returns.new_hint')) ?></span></summary>
             <form method="post" action="<?= e(url("/reservations/$id/return")) ?>" data-live data-confirm-title="<?= e(t('credits.new')) ?>"
-                  data-confirm="<?= e(t('credits.confirm', ['customer' => $r['customer_name']])) ?>">
+                  data-confirm="<?= e(t($canReturn ? 'credits.confirm' : 'returns.confirm', ['customer' => $r['customer_name']])) ?>">
                 <?= csrf_field() ?>
                 <div class="table-wrap">
                     <table class="table sd-table">
@@ -210,7 +239,7 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, '.', '
                     <div class="field"><label for="return-state"><?= e(t('fields.return_state')) ?></label>
                         <select id="return-state" name="state" class="input"><option value="good"><?= e(t('stock_state.good')) ?></option><option value="bad"><?= e(t('stock_state.bad')) ?></option></select></div>
                     <div class="field"><label for="return-date"><?= e(t('fields.returned_on')) ?></label><input id="return-date" type="date" name="returned_on" class="input" value="<?= e($today) ?>" max="<?= e($today) ?>"></div>
-                    <button type="submit" class="btn btn--primary"><i data-lucide="undo-2"></i><?= e(t('credits.save')) ?></button>
+                    <button type="submit" class="btn btn--primary"><i data-lucide="undo-2"></i><?= e(t($canReturn ? 'credits.save' : 'returns.send')) ?></button>
                 </div>
             </form>
         </details>

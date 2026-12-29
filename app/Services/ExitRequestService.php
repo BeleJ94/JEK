@@ -18,8 +18,9 @@ use App\Security\Auth;
 use App\Security\SiteScope;
 
 /**
- * Sorties hors vente (perte, consommation, périmé…) : sans client ni reçu de caisse, elles attendent l'accord de la Direction
- * (droit exits.approve). La demande ne touche pas au stock ; l'accord enregistre la sortie du jour et son bon (BS).
+ * Sorties hors vente (perte, consommation, périmé…) et entrées hors achat (production, stock initial…) : sans reçu de caisse ni
+ * commande fournisseur, elles attendent l'accord de la Direction (droit exits.approve). La demande ne touche pas au stock ;
+ * l'accord enregistre le mouvement du jour et son bon (BS ou BE). Un achat, lui, se reçoit depuis sa commande.
  */
 final class ExitRequestService
 {
@@ -42,21 +43,25 @@ final class ExitRequestService
     }
 
     /**
-     * Champs : state, warehouse_id, reason, document, notes (obligatoires avec le motif « Autre ») ; lines : [idArticle => ['quantity' => …]].
+     * Champs : type (in | out), state, warehouse_id, reason, document, notes (obligatoires avec le motif « Autre », et pour un retour client) ; lines : [idArticle => ['quantity' => …]].
      *
-     * @return string numéro de la demande (DS-AAAA-0001)
+     * @return string numéro de la demande (DS-AAAA-0001 pour une sortie, DE-AAAA-0001 pour une entrée)
      */
     public function create(array $input, array $lines): string
     {
-        $state = Movement::state(Movement::OUT, is_string($input['state'] ?? null) ? $input['state'] : null);
+        $type = ($input['type'] ?? '') === Movement::IN ? Movement::IN : Movement::OUT;
+        $state = Movement::state($type, is_string($input['state'] ?? null) ? $input['state'] : null);
         if (($input['reason'] ?? '') === Movement::SALE) {
             throw ValidationException::withMessage('reason', t('stock.error_sale_manual'));
         }
+        if ($type === Movement::IN && ($input['reason'] ?? '') === 'purchase') {
+            throw ValidationException::withMessage('reason', t('exits.error_purchase'));
+        }
         $data = Validator::validate($input, [
             'warehouse_id' => 'required|int|min:1',
-            'reason' => 'required|string|in:' . implode(',', array_diff(Movement::reasonsFor(Movement::OUT, $state), [Movement::SALE, Movement::TRANSIT])),
+            'reason' => 'required|string|in:' . implode(',', array_diff(Movement::reasonsFor($type, $state), ['purchase', Movement::SALE, Movement::TRANSIT])),
             'document' => 'string|max:60',
-            'notes' => (($input['reason'] ?? '') === 'other' ? 'required|' : '') . 'string|max:255',
+            'notes' => (in_array($input['reason'] ?? '', ['other', 'return'], true) ? 'required|' : '') . 'string|max:255',
         ]);
         $warehouse = $this->reference->warehouse($data['warehouse_id']);
         if ($warehouse === null || (int) $warehouse['is_active'] !== 1 || !$this->sites->allowsWarehouse((int) $warehouse['id'])) {
@@ -76,7 +81,7 @@ final class ExitRequestService
             throw ValidationException::withMessage('lines', t('stock.error_too_many_lines', ['max' => StockService::BATCH_MAX]));
         }
 
-        return $this->locked([self::LOCK], fn (): string => $this->db->transaction(function () use ($data, $state, $warehouse, $rows): string {
+        return $this->locked([self::LOCK], fn (): string => $this->db->transaction(function () use ($type, $data, $state, $warehouse, $rows): string {
             $names = [];
             foreach ($rows as $productId => $value) {
                 $product = $this->products->find($productId);
@@ -89,27 +94,29 @@ final class ExitRequestService
                 } catch (ValidationException $e) {
                     throw $fail(implode(' ', $e->errors));
                 }
-                // Contrôle du jour, pour ne pas demander l'impossible ; le stock est revérifié à l'accord.
-                $level = $this->stock->lockLevel($productId, (int) $warehouse['id']);
-                $free = round($state === Movement::BAD ? $level['bad'] : $level['good'] - $level['reserved'], 3);
-                if ($quantity > $free) {
-                    throw $fail(t('exits.error_stock', ['available' => format_qty(max(0.0, $free)), 'unit' => $product['unit'], 'warehouse' => $warehouse['name']]));
+                // Contrôle du jour d'une sortie, pour ne pas demander l'impossible ; le stock est revérifié à l'accord.
+                if ($type === Movement::OUT) {
+                    $level = $this->stock->lockLevel($productId, (int) $warehouse['id']);
+                    $free = round($state === Movement::BAD ? $level['bad'] : $level['good'] - $level['reserved'], 3);
+                    if ($quantity > $free) {
+                        throw $fail(t('exits.error_stock', ['available' => format_qty(max(0.0, $free)), 'unit' => $product['unit'], 'warehouse' => $warehouse['name']]));
+                    }
                 }
                 $rows[$productId] = $quantity;
                 $names[] = $product['sku'] . ' × ' . format_qty($quantity) . ' ' . $product['unit'];
             }
-            $reference = $this->numbering->forWarehouse('stock_requests', 'DS', date('Y-m-d'), (int) $warehouse['id']);
+            $reference = $this->numbering->forWarehouse('stock_requests', $type === Movement::IN ? 'DE' : 'DS', date('Y-m-d'), (int) $warehouse['id']);
             $id = $this->requests->insert([
-                'reference' => $reference, 'state' => $state, 'reason' => $data['reason'], 'warehouse_id' => (int) $warehouse['id'],
+                'reference' => $reference, 'type' => $type, 'state' => $state, 'reason' => $data['reason'], 'warehouse_id' => (int) $warehouse['id'],
                 'document' => $data['document'], 'notes' => $data['notes'], 'created_by' => $this->auth->user()?->id,
             ], $rows);
-            $this->logger->log('create', 'stock_request', $id, null, ['warehouse' => $warehouse['name'], 'reason' => $data['reason'], 'notes' => $data['notes'], 'lines' => implode(' ; ', $names)], $reference);
+            $this->logger->log('create', 'stock_request', $id, null, ['type' => $type, 'warehouse' => $warehouse['name'], 'reason' => $data['reason'], 'notes' => $data['notes'], 'lines' => implode(' ; ', $names)], $reference);
 
             return $reference;
         }));
     }
 
-    /** Accord : la sortie est enregistrée aujourd'hui. @return int bon de sortie */
+    /** Accord : le mouvement est enregistré aujourd'hui (une entrée, au coût actuel des articles). @return int bon de stock */
     public function approve(int $id): int
     {
         $this->authorize();
@@ -118,7 +125,7 @@ final class ExitRequestService
             $q = $this->pending($id);
             $requester = (string) $this->db->fetchValue("SELECT CONCAT(first_name, ' ', last_name) FROM users WHERE id = :id", ['id' => (int) $q['created_by']]);
             $ids = $this->movements->recordBatch([
-                'type' => Movement::OUT, 'state' => $q['state'], 'reason' => $q['reason'], 'warehouse_id' => (int) $q['warehouse_id'], 'moved_on' => date('Y-m-d'),
+                'type' => $q['type'], 'state' => $q['state'], 'reason' => $q['reason'], 'warehouse_id' => (int) $q['warehouse_id'], 'moved_on' => date('Y-m-d'),
                 'document' => $q['document'] ?? $q['reference'],
                 'notes' => mb_substr(implode(' · ', array_filter([$q['reference'], $requester, $q['notes']])), 0, 255),
             ], array_map(static fn (float $quantity): array => ['quantity' => (string) $quantity], $this->requests->lines($id)));

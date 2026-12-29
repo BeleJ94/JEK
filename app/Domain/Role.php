@@ -32,7 +32,7 @@ enum Role: string
         'dashboard.view' => ['admin', 'manager', 'clerk', 'viewer', 'finance', 'audit'],
         'stock.view' => ['admin', 'manager', 'clerk', 'viewer', 'audit'], // articles, niveaux de stock, mouvements et bons (lecture) ; pas le Financier
         'stock.move' => ['admin', 'manager', 'clerk'],            // entrées, sorties, transferts et déclassements
-        'exits.approve' => ['admin'],                             // sortie hors vente : enregistrer directement, et accorder ou refuser les demandes du dépôt
+        'exits.approve' => ['admin'],                             // sortie hors vente ou entrée : enregistrer directement, et accorder ou refuser les demandes du dépôt
         'stock.adjust' => ['admin', 'manager'],                   // ajustements d'inventaire et remises en état
         'products.manage' => ['admin', 'manager'],                // création et modification des articles
         'suppliers.manage' => ['admin', 'manager'],               // fournisseurs
@@ -50,6 +50,7 @@ enum Role: string
         'invoices.manage' => ['admin', 'manager', 'finance'],     // émettre une facture, modifier ses prix et remises
         'payments.manage' => ['admin', 'manager', 'finance'],     // encaisser un paiement
         'credit.approve' => ['admin', 'finance'],                 // autoriser la livraison d'une réservation pas encore soldée
+        'returns.approve' => ['admin', 'finance'],                // accorder l'avoir d'un retour client constaté par le dépôt
         'customers.view' => ['admin', 'manager', 'finance', 'audit'],      // clients et leur compte
         'customers.manage' => ['admin', 'manager'],               // créer et modifier un client
         'settings.manage' => ['admin'],                           // catégories et dépôts

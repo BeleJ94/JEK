@@ -9,7 +9,7 @@
  * @var list<string> $types types que l'utilisateur peut saisir  @var string $type  @var string $state état prérempli  @var int|string|null $productId
  * @var int|string|null $warehouseId  @var int|null $back article vers lequel revenir  @var list<array> $products  @var array $lines saisie à reprendre
  * @var list<array> $warehouses dépôts d'origine  @var list<array> $destinations dépôts de destination (tous sites)
- * @var bool $needsApproval sortie hors vente soumise à la Direction  @var bool $canSell motif « Vente » proposé  @var list<array> $sales réservations à livrer  @var ?int $saleId
+ * @var bool $needsApproval entrée et sortie hors vente soumises à la Direction  @var bool $canSell motif « Vente » proposé  @var list<array> $sales réservations à livrer  @var ?int $saleId
  * @var list<array> $suppliers  @var bool $canCosts  @var \App\Domain\RateTable $rates
  */
 $view->share('pageScripts', ['js/currency.js', 'js/movement.js']);
@@ -27,11 +27,17 @@ foreach (\App\Domain\Movement::manualReasons() + ['out_bad' => array_values(arra
     $reasons[$key] = array_map(static fn (string $r): array => ['value' => $r, 'label' => t('movement_reason.' . $r)], $list);
 }
 // Une vente sort par la livraison de sa réservation : ce motif remplace le tableau des articles par la liste à livrer (_sale).
+// Achat du dépôt : seulement par la réception d'une commande fournisseur.
+if ($needsApproval) {
+    $reasons['in'] = array_values(array_filter($reasons['in'], static fn (array $r): bool => $r['value'] !== 'purchase'));
+    // Un retour client se constate sur sa réservation : ici, dernier recours.
+    usort($reasons['in'], static fn (array $a, array $b): int => ($a['value'] === 'return') <=> ($b['value'] === 'return'));
+}
 if ($canSell) {
     array_unshift($reasons['out'], ['value' => \App\Domain\Movement::SALE, 'label' => t('movement_reason.sale')]);
 }
 $err = static fn (string $name): string => field_error($name) ? '<span class="error">' . e(field_error($name)) . '</span>' : '';
-$help = ['in' => t('movements.help_in'), 'out' => t('movements.help_out'), 'transfer' => t('movements.help_transfer'), 'adjust' => t('movements.help_adjust'),
+$help = ['in' => t($needsApproval ? 'movements.help_in_ask' : 'movements.help_in'), 'out' => t('movements.help_out'), 'transfer' => t('movements.help_transfer'), 'adjust' => t('movements.help_adjust'),
     'downgrade' => t('movements.help_downgrade'), 'restore' => t('movements.help_restore')];
 $categories = array_values(array_unique(array_filter(array_column($products, 'category'))));
 sort($categories);
@@ -99,11 +105,15 @@ $linesError = $saleId !== null ? null : field_error('lines') ?? field_error('qua
                 <select id="mv-reason" name="reason" class="input" required data-mv-reason data-value="<?= e($saleId !== null ? 'sale' : old('reason')) ?>"></select>
                 <?= $err('reason') ?>
             </div>
+            <?php if ($needsApproval): ?>
+            <p class="mv-head__buy" data-mv-for="in"><i data-lucide="clipboard-list"></i><span><?= e(t('exits.purchase_hint')) ?></span><a class="btn btn--sm" href="<?= e(url('/purchases', ['status' => 'to_receive'])) ?>"><?= e(t('exits.purchase_link')) ?></a></p>
+            <?php endif; ?>
             <div class="field" data-mv-nosale data-mv-norequest>
                 <label for="mv-date" class="required"><?= e(t('fields.moved_on')) ?></label>
                 <input id="mv-date" type="date" name="moved_on" class="input" required value="<?= e(old('moved_on', date('Y-m-d'))) ?>" max="<?= e(date('Y-m-d')) ?>">
                 <?= $err('moved_on') ?>
             </div>
+            <?php if (!$needsApproval): ?>
             <div class="field" data-mv-for="in">
                 <label for="mv-supplier"><?= e(t('fields.supplier_id')) ?></label>
                 <select id="mv-supplier" name="supplier_id" class="input">
@@ -114,7 +124,8 @@ $linesError = $saleId !== null ? null : field_error('lines') ?? field_error('qua
                 </select>
                 <?= $err('supplier_id') ?>
             </div>
-            <?php if ($canCosts && $rates->codes() !== []): ?>
+            <?php endif; ?>
+            <?php if ($canCosts && !$needsApproval && $rates->codes() !== []): ?>
             <div class="field" data-mv-for="in">
                 <label for="mv-currency"><?= e(t('purchases.currency')) ?></label>
                 <select id="mv-currency" name="cost_currency" class="input" data-mv-currency>
@@ -189,7 +200,7 @@ $linesError = $saleId !== null ? null : field_error('lines') ?? field_error('qua
     'states' => ['good' => t('stock_state.good'), 'bad' => t('stock_state.bad')],
     'help' => $help,
     'lines' => $lines,
-    'costs' => $canCosts,
+    'costs' => $canCosts && !$needsApproval,
     'approval' => $needsApproval,
 ]) ?></script>
 <?php endif; ?>

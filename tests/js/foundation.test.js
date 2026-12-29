@@ -276,3 +276,30 @@ test('un document sans total ni paiement (reçu d\'une facture soldée) n\'a auc
   walk(Exporter.invoiceDocDefinition(data, '#0231CF').content);
   assert.ok(tables >= 4);
 });
+
+test('rapport des livraisons : prêtes d\'abord, retards, quantités par article, bons', () => {
+  const { buildReport } = require('../../public/assets/js/deliveries.js');
+  const row = (id, more) => ({ id, reference: 'RES-' + id, wanted_on: '2026-12-20', due_on: null, customer_name: 'Client ' + id, warehouse_name: 'Central', payment_state: 'paid', deliverable: 1, receipts: 'REC-' + id, to_deliver: 'Savon|2.000|sac', ...more });
+  const pending = [
+    row(1, { deliverable: 0, payment_state: 'unpaid', receipts: null, to_deliver: 'Savon|5.000|sac\nClous|1.500|kg' }),
+    row(2, { due_on: '2026-12-30' }),
+    row(3, { due_on: '2026-12-01', wanted_on: '2026-12-25', payment_state: 'partial', credit_reference: 'ACC-1' })
+  ];
+  const o = { t, locale: 'fr', today: '2026-12-29' };
+  const report = buildReport(pending, [{ reference: 'BL-1', delivered_on: '2026-12-28', customer_name: 'Client 9', reservation_reference: 'RES-9', articles: 'Savon', signed_at: null }], o);
+  assert.deepEqual(report.kpis.map((k) => k[1]), ['2', '1', '1', '1', '1']);
+  assert.deepEqual(report.sections[0].rows.map((r) => r[0].text), ['RES-3', 'RES-2'], 'Le retard en premier');
+  assert.equal(report.sections[0].rows[0][5].sub, 'REC-3, ACC-1');
+  assert.deepEqual(report.sections[2].rows.map((r) => [r[0], r[3].value, r[4].value, r[5].value]), [['Clous', 0, 1.5, 1.5], ['Savon', 4, 5, 9]]);
+  assert.equal(report.sheets[0].rows.length, 4, 'Excel : une ligne par article');
+  assert.equal(report.sheets.length, 3);
+  assert.ok(!/undefined|null/.test(JSON.stringify(report.sheets.map((s) => s.rows))));
+  const doc = JSON.stringify(Exporter.reportDocDefinition(report, { company: 'J-HESABU' }).content);
+  for (const text of ['Rapport des livraisons', 'Prêtes à livrer (2)', 'En attente de paiement (1)', 'Quantités à préparer par article', 'BL-1']) assert.ok(doc.includes(text), text);
+
+  // Seulement « À livrer », même sans aucune réservation : un document lisible, sans tableau vide (pdfmake le refuse).
+  const empty = buildReport([], null, o);
+  assert.equal(empty.title, 'Marchandise à livrer');
+  assert.deepEqual([empty.kpis.length, empty.sections.length, empty.sheets.length], [3, 3, 2]);
+  assert.ok(JSON.stringify(Exporter.reportDocDefinition(empty, {}).content).includes('Aucune réservation prête à livrer.'));
+});

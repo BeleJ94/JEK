@@ -3584,6 +3584,7 @@ table[data-table="products"] .qty--out { color: var(--st-danger); }
 .mv-head__fields .input { min-height: 34px; padding: 4px 10px; font-size: .875rem; }
 .mv-head__fields .segmented--sm span { padding: 6px 10px; white-space: nowrap; }
 .mv-head__notes { grid-column: auto; }
+.mv-head__buy { grid-column: 1 / -1; order: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; padding: 6px 10px; border-radius: var(--radius); background: #F8FAFC; font-size: .875rem; }
 .mv-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-3); align-items: start; }
 .mv-sale { padding: 12px 14px; }
 .mv-sale__search { max-width: 420px; margin-bottom: 10px; }
@@ -4902,3 +4903,5 @@ tr.im-flash td { animation: rp-flash 1.6s ease-out; }
 .rates__now strong { font-size: 1.4rem; margin-right: 6px; }
 .rates__form { display: flex; gap: var(--space-3); align-items: flex-end; flex-wrap: wrap; margin-bottom: var(--space-4); }
 .rates__form .field { flex: 1 1 140px; margin: 0; }
+.btn-row { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.sd-lines__bar .btn-row { margin-left: auto; }

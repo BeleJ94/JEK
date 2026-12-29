@@ -72,7 +72,7 @@ final class StockService
      */
     public function recordBatch(array $common, array $lines): array
     {
-        $this->guardExit($common);
+        $this->guardManual($common);
         $field = ($common['type'] ?? '') === Movement::ADJUST ? 'counted' : 'quantity';
         $rows = [];
         foreach ($lines as $productId => $line) {
@@ -144,7 +144,7 @@ final class StockService
      */
     public function record(array $input): int
     {
-        $this->guardExit($input);
+        $this->guardManual($input);
         if (!$this->stock->lock(self::NUMBERING_LOCK)) {
             throw new HttpException(503, 'errors.busy');
         }
@@ -160,11 +160,14 @@ final class StockService
         }
     }
 
-    /** Une sortie saisie à la main n'est directe que pour la Direction ; les autres passent par ExitRequestService. */
-    private function guardExit(array $input): void
+    /**
+     * Une entrée ou une sortie saisie à la main n'est directe que pour la Direction : les autres passent par ExitRequestService,
+     * et un achat par la réception de sa commande (recordPurchase).
+     */
+    private function guardManual(array $input): void
     {
         $user = $this->auth->user();
-        if (($input['type'] ?? '') === Movement::OUT && $user !== null && !$user->can('exits.approve')) {
+        if (in_array($input['type'] ?? '', [Movement::IN, Movement::OUT], true) && !$this->purchaseCost && $user !== null && !$user->can('exits.approve')) {
             throw HttpException::forbidden();
         }
     }
@@ -174,10 +177,11 @@ final class StockService
      * aucun bon de stock n'est créé. Appel réservé à ReservationService.
      *
      * @param float $release quantité réservée que ce mouvement livre
+     * @param bool  $granted retour accordé par qui n'a pas le droit de mouvement (Financier) : l'accord en tient lieu
      */
-    public function recordLinked(array $input, float $release = 0.0): int
+    public function recordLinked(array $input, float $release = 0.0, bool $granted = false): int
     {
-        return $this->apply($input, $release);
+        return $this->apply($input, $release, null, $granted);
     }
 
     /**
@@ -216,16 +220,17 @@ final class StockService
      * @param float $release quantité réservée que ce mouvement livre : elle est libérée du dépôt avant le contrôle du
      *                       disponible (appel réservé à ReservationService)
      * @param ?int  $transferId  bon de transfert entre sites (motif « transit », appel de recordTransit seulement)
+     * @param bool  $granted     droit de mouvement déjà vérifié par l'appelant (recordLinked)
      * @return int identifiant du mouvement
      */
-    private function apply(array $input, float $release, ?int $transferId = null): int
+    private function apply(array $input, float $release, ?int $transferId = null, bool $granted = false): int
     {
         $type = (string) ($input['type'] ?? '');
         if (!in_array($type, Movement::TYPES, true)) {
             throw Validator::fail('type', 'in');
         }
         $user = $this->auth->user();
-        if ($user !== null && !$user->can(Movement::permission($type))) {
+        if (!$granted && $user !== null && !$user->can(Movement::permission($type))) {
             throw HttpException::forbidden();
         }
         $adjust = $type === Movement::ADJUST;
