@@ -59,6 +59,7 @@ $stateChips = [
     <a class="kpi" href="<?= e(url('/products')) ?>">
         <div class="kpi__label"><?= e(t('dashboard.stock_value')) ?></div>
         <div class="kpi__value"><?= e(format_stock_value($stock['value'])) ?></div>
+        <div class="kpi__split"><span><?= e(t('stock_state.good')) ?> <strong><?= e(format_stock_value($stock['good_value'])) ?></strong></span><span><?= e(t('stock_state.bad')) ?> <strong><?= e(format_stock_value($stock['bad_value'])) ?></strong></span></div>
         <?php if ($products['no_cost'] > 0): ?><div class="kpi__hint kpi__hint--warn"><?= e(t('dashboard.no_cost', ['n' => (string) $products['no_cost']])) ?></div>
         <?php else: ?><div class="kpi__hint"><?= e(t('dashboard.stock_value_hint')) ?></div><?php endif; ?>
     </a>

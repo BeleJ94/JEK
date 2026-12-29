@@ -130,7 +130,7 @@ $canAct = $canMove && $isActive;
             </div>
             <div class="pf-fig">
                 <span class="pf-fig__label"><?= e(t('dashboard.stock_value')) ?></span>
-                <span class="pf-fig__value"><?= e(format_stock_value($quantity * $cost)) ?></span>
+                <span class="pf-fig__value"><?= e(format_stock_value(($quantity + $bad) * $cost)) ?></span>
             </div>
             <?php endif; ?>
             <div class="pf-fig">
@@ -138,7 +138,7 @@ $canAct = $canMove && $isActive;
                 <span class="pf-fig__value"><?= $price !== null ? e(format_stock_value($quantity * $price)) : '—' ?></span>
             </div>
         </div>
-        <p class="pf-note"><?= e(t('products.price_per', ['unit' => $unit])) ?> · <?= e($tax) ?><?php if ($canCosts): ?> · <?= e(t('products.cost_average')) ?><?php if ($bad > 0): ?> · <?= e(t('stock_state.bad')) ?> : <?= e(format_stock_value($bad * $cost)) ?><?php endif; ?><?php endif; ?></p>
+        <p class="pf-note"><?= e(t('products.price_per', ['unit' => $unit])) ?> · <?= e($tax) ?><?php if ($canCosts): ?> · <?= e(t('products.cost_average')) ?><?php if ($bad > 0): ?> · <?= e(t('stock_state.good')) ?> : <?= e(format_stock_value($quantity * $cost)) ?> · <?= e(t('stock_state.bad')) ?> : <?= e(format_stock_value($bad * $cost)) ?><?php endif; ?><?php endif; ?></p>
     </div>
     <?php endif; ?>
 </section>

@@ -532,7 +532,7 @@ return [
     'dashboard.measure_qty' => 'Quantities',
     'dashboard.measure_value' => 'Value',
     'dashboard.value_title' => 'Stock value',
-    'dashboard.value_note' => 'Good condition only, rebuilt from movements at each item\'s current cost.',
+    'dashboard.value_note' => 'Good and bad condition, rebuilt from movements at each item\'s current cost.',
     'dashboard.sales_title' => 'Sales and collections',
     'dashboard.sales_note' => 'Reserved on the reservation date, invoiced on the invoice date, collected on the payment date; cancelled reservations excluded.',
     'js.dash_items' => 'items',

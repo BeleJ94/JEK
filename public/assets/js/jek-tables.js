@@ -102,7 +102,7 @@
           }, text: function (r) { return qty(r.quantity, locale) + ' ' + r.unit; } },
           reservedCol('reserved_quantity', t('js.reserved'), null),
           qtyCol('bad_quantity', t('stock_state.bad'), 'out'),
-          costValueCol('value', 'quantity', t('js.stock_value')),
+          costValueCol('value', 'total_quantity', t('js.stock_value')),
           saleValueCol('sale_value', 'quantity'),
           { data: 'alert_threshold', title: t('fields.alert_threshold'), className: 'dt-right nowrap', text: function (r) { return Number(r.alert_threshold) > 0 ? qty(r.alert_threshold, locale) : '—'; } },
           { data: 'cost', title: t('fields.cost'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return Core.formatMoney(r.cost, locale); } },
@@ -550,7 +550,7 @@
           qtyCol('available', t('js.available')),
           { data: 'alert_threshold', title: t('fields.alert_threshold'), className: 'dt-right nowrap', text: function (r) { return Number(r.alert_threshold) > 0 ? qty(r.alert_threshold, locale) : '—'; } },
           { data: 'cost', title: t('fields.cost'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return money(r.cost); } },
-          costValueCol('value', 'quantity', t('js.stock_value')),
+          costValueCol('good_value', 'quantity', t('js.stock_value')),
           saleValueCol('sale_value', 'quantity'),
           levelCol
         ]
@@ -578,7 +578,7 @@
           }, text: function (r) { return withUnit(r.quantity, r); } },
           reservedCol('reserved_quantity', t('js.reserved'), null),
           qtyCol('available', t('js.available')),
-          costValueCol('value', 'quantity', t('js.stock_value')),
+          costValueCol('good_value', 'quantity', t('js.stock_value')),
           saleValueCol('sale_value', 'quantity')
         ]
       },
@@ -689,9 +689,9 @@
       reservation_lines: { reserved_on: { type: 'date' }, quantity: { type: 'qty' }, amount: { type: 'money' } },
       deliveries: { delivered_on: { type: 'date' } },
       invoices: { invoiced_on: { type: 'date' }, total: { type: 'money' }, paid_amount: { type: 'money' }, balance: { type: 'money' }, due_on: { type: 'date' } },
-      dash_good: { quantity: { type: 'qty' }, reserved_quantity: { type: 'qty' }, available: { type: 'qty' }, value: { type: 'stock' }, sale_value: { type: 'stock' } },
+      dash_good: { quantity: { type: 'qty' }, reserved_quantity: { type: 'qty' }, available: { type: 'qty' }, good_value: { type: 'stock' }, sale_value: { type: 'stock' } },
       dash_bad: { bad_quantity: { type: 'qty' }, quantity: { type: 'qty' }, bad_value: { type: 'stock' }, bad_sale_value: { type: 'stock' } },
-      report_good: { quantity: { type: 'qty' }, reserved_quantity: { type: 'qty' }, available: { type: 'qty' }, alert_threshold: { type: 'qty' }, cost: { type: 'money' }, value: { type: 'stock' }, sale_value: { type: 'stock' } },
+      report_good: { quantity: { type: 'qty' }, reserved_quantity: { type: 'qty' }, available: { type: 'qty' }, alert_threshold: { type: 'qty' }, cost: { type: 'money' }, good_value: { type: 'stock' }, sale_value: { type: 'stock' } },
       report_bad: { bad_quantity: { type: 'qty' }, quantity: { type: 'qty' }, cost: { type: 'money' }, bad_value: { type: 'stock' }, bad_sale_value: { type: 'stock' } },
       report_supply: { moved_on: { type: 'date' }, quantity: { type: 'qty' }, amount: { type: 'money' } },
       report_supply_items: { entries: { type: 'int' }, quantity: { type: 'qty' }, bad_quantity: { type: 'qty' }, amount: { type: 'money' }, last_entry: { type: 'date' } },

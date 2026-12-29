@@ -165,9 +165,17 @@ final class ReservationReportTest extends DatabaseTestCase
         $this->move(['type' => 'adjust', 'state' => 'bad', 'product_id' => $product, 'counted' => '3']);
         self::assertSame([18.0, 0.0, 3.0], $this->levels($product));
 
-        // La valeur du stock ne compte que le bon état ; le mauvais état est valorisé à part.
+        // La valeur du stock additionne le bon et le mauvais état ; les deux sont aussi donnés à part.
         $row = $this->json('/products/data?draw=1')['data'][0];
-        self::assertSame(['18.000', '3.000', 36.0, 6.0], [$row['quantity'], $row['bad_quantity'], (float) $row['value'], (float) $row['bad_value']]);
+        self::assertSame(['18.000', '3.000', 42.0, 6.0], [$row['quantity'], $row['bad_quantity'], (float) $row['value'], (float) $row['bad_value']]);
+        self::assertSame(36.0, (float) $row['good_value']);
+        $seen = json_decode($this->http($this->sessionFor($this->createUser('clerk')), 'GET', '/products/data?draw=1')->body, true)['data'][0];
+        self::assertSame([], array_intersect(['cost', 'value', 'good_value', 'bad_value'], array_keys($seen)), 'Aucune valeur pour le magasinier');
+        $admin = $this->sessionFor($this->createUser('admin'));
+        foreach (['/', '/products'] as $page) {
+            $text = (string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace('<', ' <', $this->http($admin, 'GET', $page)->body))));
+            self::assertStringContainsString('Valeur du stock 42,00 $ Bon état 36,00 $ Mauvais état 6,00 $', $text, $page);
+        }
         self::assertSame(1, $this->json('/movements/data?draw=1&state=bad')['recordsFiltered'] - 3, 'Déclassement, destruction, remise en état, inventaire');
 
         // Le magasinier déclasse, mais ne remet pas en bon état.

@@ -48,13 +48,13 @@ final class ReferenceRepository extends Repository
 
     // ------------------------------------------------------------------ Sites
 
-    /** Sites avec leur nombre de dépôts, d'utilisateurs affectés et la valeur du stock (bon état) de leurs dépôts. */
+    /** Sites avec leur nombre de dépôts, d'utilisateurs affectés et la valeur du stock (bon et mauvais état) de leurs dépôts. */
     public function sites(bool $activeOnly = false): array
     {
         return $this->db->fetchAll(
             'SELECT s.id, s.code, s.name, s.city, s.address, s.is_active,
                     (SELECT COUNT(*) FROM warehouses w WHERE w.site_id = s.id) AS warehouses,
-                    (SELECT COALESCE(SUM(sl.quantity * p.cost), 0) FROM warehouses w JOIN stock_levels sl ON sl.warehouse_id = w.id
+                    (SELECT COALESCE(SUM((sl.quantity + sl.bad_quantity) * p.cost), 0) FROM warehouses w JOIN stock_levels sl ON sl.warehouse_id = w.id
                        JOIN products p ON p.id = sl.product_id WHERE w.site_id = s.id) AS value,
                     (SELECT COUNT(*) FROM user_sites us WHERE us.site_id = s.id) AS users
                FROM sites s' . ($activeOnly ? ' WHERE s.is_active = 1' : '') . ' ORDER BY s.name'
@@ -107,7 +107,7 @@ final class ReferenceRepository extends Repository
     {
         return $this->db->fetchAll(
             'SELECT w.id, w.site_id, w.code, w.name, w.city, w.is_active, st.name AS site_name, st.code AS site_code,
-                    COALESCE(SUM(sl.quantity > 0), 0) AS products, COALESCE(SUM(sl.quantity * p.cost), 0) AS value
+                    COALESCE(SUM(sl.quantity > 0), 0) AS products, COALESCE(SUM((sl.quantity + sl.bad_quantity) * p.cost), 0) AS value
                FROM warehouses w
                JOIN sites st ON st.id = w.site_id
                LEFT JOIN stock_levels sl ON sl.warehouse_id = w.id

@@ -18,13 +18,13 @@ final class DashboardChartRepository extends Repository
         parent::__construct($db);
     }
 
-    /** Stock de chaque dépôt actif : bon état, dont réservé, mauvais état (sommes de quantités) et valeur du bon état. */
+    /** Stock de chaque dépôt actif : bon état, dont réservé, mauvais état (sommes de quantités) et valeur des deux. */
     public function stockByWarehouse(): array
     {
         return $this->db->fetchAll(
             'SELECT w.id, w.name,
                     COALESCE(SUM(sl.quantity), 0) AS good, COALESCE(SUM(sl.reserved_quantity), 0) AS reserved,
-                    COALESCE(SUM(sl.bad_quantity), 0) AS bad, COALESCE(SUM(sl.quantity * p.cost), 0) AS value,
+                    COALESCE(SUM(sl.bad_quantity), 0) AS bad, COALESCE(SUM((sl.quantity + sl.bad_quantity) * p.cost), 0) AS value,
                     COALESCE(SUM(sl.quantity > 0), 0) AS products
                FROM warehouses w
                LEFT JOIN stock_levels sl ON sl.warehouse_id = w.id
@@ -36,9 +36,8 @@ final class DashboardChartRepository extends Repository
     }
 
     /**
-     * Variation de la valeur du stock en bon état, par jour depuis $since, au coût actuel de chaque article :
-     * entrées, sorties et écarts d'inventaire du bon état ; un déclassement la diminue, une remise en état l'augmente ;
-     * un transfert ne la change pas.
+     * Variation de la valeur du stock (bon et mauvais état), par jour depuis $since, au coût actuel de chaque article :
+     * entrées, sorties et écarts d'inventaire ; un déclassement, une remise en état ou un transfert ne la changent pas.
      *
      * @return array<string, float> [AAAA-MM-JJ => variation]
      */
@@ -46,11 +45,8 @@ final class DashboardChartRepository extends Repository
     {
         $rows = $this->db->fetchAll(
             "SELECT m.moved_on AS day, SUM(p.cost * CASE
-                        WHEN m.type = 'in' AND m.state = 'good' THEN m.quantity
-                        WHEN m.type = 'out' AND m.state = 'good' THEN -m.quantity
-                        WHEN m.type = 'adjust' AND m.state = 'good' THEN m.quantity
-                        WHEN m.type = 'downgrade' THEN -m.quantity
-                        WHEN m.type = 'restore' THEN m.quantity
+                        WHEN m.type IN ('in', 'adjust') THEN m.quantity
+                        WHEN m.type = 'out' THEN -m.quantity
                         ELSE 0 END) AS delta
                FROM stock_movements m JOIN products p ON p.id = m.product_id
               WHERE m.moved_on >= :since AND " . $this->scope->sql('m.warehouse_id') . "

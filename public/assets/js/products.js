@@ -42,7 +42,8 @@
       [t('fields.alert_threshold'), Number(row.alert_threshold) > 0 ? qty(row.alert_threshold, row.unit) : '—']
     ]);
     if (can.costs) {
-      identity.push([t('fields.cost'), money(row.cost)], [t('js.stock_value'), Core.formatStockValue(row.value, locale)]);
+      identity.push([t('fields.cost'), money(row.cost)], [t('js.stock_value'), Core.formatStockValue(row.value, locale)
+        + (Number(row.bad_value) > 0 ? ' (' + t('stock_state.good') + ' ' + Core.formatStockValue(row.value - row.bad_value, locale) + ' · ' + t('stock_state.bad') + ' ' + Core.formatStockValue(row.bad_value, locale) + ')' : '')]);
     }
     if (can.amounts) identity.push([t('js.sale_value'), Core.formatStockValue(row.sale_value, locale)]);
     var detail = null; // niveaux et mouvements, chargés à l'ouverture

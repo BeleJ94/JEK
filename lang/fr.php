@@ -532,7 +532,7 @@ return [
     'dashboard.measure_qty' => 'Quantités',
     'dashboard.measure_value' => 'Valeur',
     'dashboard.value_title' => 'Valeur du stock',
-    'dashboard.value_note' => 'Bon état seulement, reconstituée à partir des mouvements au coût actuel de chaque article.',
+    'dashboard.value_note' => 'Bon et mauvais état, reconstituée à partir des mouvements au coût actuel de chaque article.',
     'dashboard.sales_title' => 'Ventes et encaissements',
     'dashboard.sales_note' => 'Réservé à la date de réservation, facturé à la date de facture, encaissé à la date du paiement ; réservations annulées exclues.',
     'js.dash_items' => 'articles',

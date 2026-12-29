@@ -133,7 +133,7 @@ final class ProductController extends Controller
         if (!$this->user()->can('costs.view')) {
             // Coûts et valeur du stock : réservés à ceux qui en ont le droit, y compris dans les exports.
             foreach ($result['data'] as &$row) {
-                unset($row['cost'], $row['value'], $row['bad_value']);
+                unset($row['cost'], $row['value'], $row['good_value'], $row['bad_value']);
             }
             unset($row);
         }

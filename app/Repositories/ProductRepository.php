@@ -30,6 +30,7 @@ final class ProductRepository extends Repository
         'reserved_quantity' => 'reserved_quantity',
         'available' => 'available',
         'bad_quantity' => 'bad_quantity',
+        'good_value' => 'good_value',
         'bad_value' => 'bad_value',
         'sale_value' => 'sale_value',
         'bad_sale_value' => 'bad_sale_value',
@@ -86,7 +87,8 @@ final class ProductRepository extends Repository
         return $this->paginate(
             $dt,
             'p.id, p.sku, p.name, p.unit, p.barcode, p.cost, p.price, p.price_currency, p.price_amount, p.alert_threshold, p.is_active, c.name AS category_name,
-             COALESCE(s.quantity, 0) AS quantity, COALESCE(s.quantity, 0) * p.cost AS value, COALESCE(s.quantity, 0) * COALESCE(p.price, 0) AS sale_value,
+             COALESCE(s.quantity, 0) AS quantity, (COALESCE(s.quantity, 0) + COALESCE(s.bad_quantity, 0)) * p.cost AS value, COALESCE(s.quantity, 0) * p.cost AS good_value,
+             COALESCE(s.quantity, 0) + COALESCE(s.bad_quantity, 0) AS total_quantity, COALESCE(s.quantity, 0) * COALESCE(p.price, 0) AS sale_value,
              COALESCE(s.reserved_quantity, 0) AS reserved_quantity, COALESCE(s.quantity, 0) - COALESCE(s.reserved_quantity, 0) AS available,
              COALESCE(s.bad_quantity, 0) AS bad_quantity, COALESCE(s.bad_quantity, 0) * p.cost AS bad_value,
              COALESCE(s.bad_quantity, 0) * COALESCE(p.price, 0) AS bad_sale_value',
@@ -169,9 +171,10 @@ final class ProductRepository extends Repository
 
     /**
      * bad = articles ayant du stock en mauvais état ; sale_value = bon état au prix de vente hors taxe ;
-     * no_cost / no_price = articles en stock (bon état) sans coût d'achat / sans prix de vente, absents des deux valeurs.
+     * value = bon et mauvais état au coût d'achat (good_value + bad_value) ;
+     * no_cost = articles en stock (bon ou mauvais état) sans coût d'achat, no_price = en bon état sans prix de vente : absents des valeurs.
      *
-     * @return array{active: int, inactive: int, out: int, low: int, value: float, sale_value: float, no_cost: int, no_price: int, bad: int, bad_value: float}
+     * @return array{active: int, inactive: int, out: int, low: int, value: float, good_value: float, sale_value: float, no_cost: int, no_price: int, bad: int, bad_value: float}
      */
     public function counts(): array
     {
@@ -179,9 +182,9 @@ final class ProductRepository extends Repository
             'SELECT COALESCE(SUM(p.is_active = 1), 0) AS active, COALESCE(SUM(p.is_active = 0), 0) AS inactive,
                     COALESCE(SUM(p.is_active = 1 AND (' . self::LEVELS['out'] . ')), 0) AS `out`,
                     COALESCE(SUM(p.is_active = 1 AND (' . self::LEVELS['low'] . ')), 0) AS low,
-                    COALESCE(SUM(COALESCE(s.quantity, 0) * p.cost), 0) AS value,
+                    COALESCE(SUM(COALESCE(s.quantity, 0) * p.cost), 0) AS good_value,
                     COALESCE(SUM(COALESCE(s.quantity, 0) * COALESCE(p.price, 0)), 0) AS sale_value,
-                    COALESCE(SUM(COALESCE(s.quantity, 0) > 0 AND p.cost <= 0), 0) AS no_cost,
+                    COALESCE(SUM(COALESCE(s.quantity, 0) + COALESCE(s.bad_quantity, 0) > 0 AND p.cost <= 0), 0) AS no_cost,
                     COALESCE(SUM(COALESCE(s.quantity, 0) > 0 AND COALESCE(p.price, 0) <= 0), 0) AS no_price,
                     COALESCE(SUM(COALESCE(s.bad_quantity, 0) > 0), 0) AS bad, COALESCE(SUM(COALESCE(s.bad_quantity, 0) * p.cost), 0) AS bad_value
                FROM products p LEFT JOIN ' . $this->scoped() . ' ON s.product_id = p.id'
@@ -189,7 +192,8 @@ final class ProductRepository extends Repository
 
         return [
             'active' => (int) ($row['active'] ?? 0), 'inactive' => (int) ($row['inactive'] ?? 0),
-            'out' => (int) ($row['out'] ?? 0), 'low' => (int) ($row['low'] ?? 0), 'value' => (float) ($row['value'] ?? 0),
+            'out' => (int) ($row['out'] ?? 0), 'low' => (int) ($row['low'] ?? 0), 'value' => (float) ($row['good_value'] ?? 0) + (float) ($row['bad_value'] ?? 0),
+            'good_value' => (float) ($row['good_value'] ?? 0),
             'sale_value' => (float) ($row['sale_value'] ?? 0), 'no_cost' => (int) ($row['no_cost'] ?? 0), 'no_price' => (int) ($row['no_price'] ?? 0),
             'bad' => (int) ($row['bad'] ?? 0), 'bad_value' => (float) ($row['bad_value'] ?? 0),
         ];
