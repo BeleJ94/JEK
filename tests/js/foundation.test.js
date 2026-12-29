@@ -227,3 +227,18 @@ test('fiche exportée (fenêtre de détail) : sections de faits et petits tablea
   assert.ok(Tables.sparkline([1, 3, 2], 56, 20).startsWith('<svg'));
   assert.ok(Tables.sparkline([0, 0]).includes('—'), 'Aucune vente : pas de courbe');
 });
+
+test('valeurs du stock : converties dans la monnaie choisie, à l\'écran et dans Excel', () => {
+  const Core = require('../../public/assets/js/jek-core.js');
+  const col = (name) => Tables.definitions(t, 'fr').products.columns.find((c) => c.data === name);
+  const row = { quantity: '10', unit: 'bidon', cost: '2.5', price: '4', value: '25', sale_value: '40' };
+  try {
+    Core.setStockCurrency({ factor: 2800, symbol: 'FC', decimals: 0 });
+    assert.equal(Tables.cellText(col('value'), row).replace(/\s/g, ' '), '70 000 FC');
+    assert.deepEqual(Tables.cellValue(col('value'), row, 'fr'), { v: 70000, fmt: '#,##0" FC"' });
+    assert.equal(Tables.cellText(col('cost'), row).replace(/\s/g, ' '), '2,50 $', 'Coûts et prix restent en dollars');
+  } finally {
+    Core.setStockCurrency(null);
+  }
+  assert.equal(Tables.cellText(col('value'), row).replace(/\s/g, ' '), '25,00 $');
+});

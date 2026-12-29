@@ -37,6 +37,10 @@
   };
   var num = function (v, d) { return Core.formatNumber(v, locale, d || 0); };
   var money = function (v) { return Core.formatMoney(v, locale); };
+  // Valeurs du stock : converties une fois pour toutes dans la monnaie choisie, axes compris.
+  if (charts.value) charts.value.value = charts.value.value.map(Core.stockValue);
+  (charts.warehouses || []).forEach(function (w) { if (w.value) w.value = Core.stockValue(w.value); });
+  var stockMoney = function (v) { return Core.formatStockAmount(v, locale); };
   var compactMoney = function (v) {
     var a = Math.abs(v);
     if (a >= 1e6) return Core.formatNumber(v / 1e6, locale, 1) + ' M';
@@ -245,7 +249,7 @@
           legend: { position: 'bottom', align: 'start', labels: { usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 8, boxHeight: 8, padding: 14, color: '#1B2430' } },
           tooltip: { enabled: false, external: htmlTip(card, function (points) {
             var w = list[points[0].dataIndex];
-            var rows = measure === 'value' ? [[C.accent, t('js.dash_value'), money(w.value || 0)]]
+            var rows = measure === 'value' ? [[C.accent, t('js.dash_value'), stockMoney(w.value || 0)]]
               : [[C.accent, t('js.dash_free'), num(Math.max(0, w.good - w.reserved), 3)], [C.soft, t('js.reserved'), num(w.reserved, 3)], [C.danger, t('stock_state.bad'), num(w.bad, 3)]];
             return { title: w.name, rows: rows, foot: [t('js.dash_products_in_stock'), num(w.products)], hint: t('js.dash_click_products') };
           }) }
@@ -291,8 +295,8 @@
       options: lineOptions(htmlTip(card, function (points) {
         var i = points[0].dataIndex, list = values();
         var change = list[i] - list[0];
-        return { title: longDate.format(asDate(keys()[i])), rows: [[C.accent, t('js.dash_value'), money(list[i])]],
-          foot: [t('js.dash_since_start'), (change >= 0 ? '+' : '−') + money(Math.abs(change))] };
+        return { title: longDate.format(asDate(keys()[i])), rows: [[C.accent, t('js.dash_value'), stockMoney(list[i])]],
+          foot: [t('js.dash_since_start'), (change >= 0 ? '+' : '−') + stockMoney(Math.abs(change))] };
       }), compactMoney)
     });
     chart.options.onHover = function (evt, els) { evt.native.target.style.cursor = els.length ? 'pointer' : 'default'; };
@@ -314,10 +318,10 @@
       var first = list[0], last = list[list.length - 1];
       var change = last - first;
       kpiCards(card.querySelector('[data-kpis]'), [
-        { label: t('js.dash_value_now'), value: money(last), delta: delta(last, first), deltaNote: t('js.dash_over_period') },
-        { label: t('js.dash_value_change'), value: (change >= 0 ? '+' : '−') + money(Math.abs(change)), tone: change < 0 ? 'down' : '' },
-        { label: t('js.dash_value_high'), value: money(Math.max.apply(null, list)) },
-        { label: t('js.dash_value_low'), value: money(Math.min.apply(null, list)) }
+        { label: t('js.dash_value_now'), value: stockMoney(last), delta: delta(last, first), deltaNote: t('js.dash_over_period') },
+        { label: t('js.dash_value_change'), value: (change >= 0 ? '+' : '−') + stockMoney(Math.abs(change)), tone: change < 0 ? 'down' : '' },
+        { label: t('js.dash_value_high'), value: stockMoney(Math.max.apply(null, list)) },
+        { label: t('js.dash_value_low'), value: stockMoney(Math.min.apply(null, list)) }
       ], {});
       card.querySelector('[data-range]').textContent = t('js.dash_trend_range', { from: longDate.format(asDate(k[0])), to: longDate.format(asDate(k[k.length - 1])) });
     }

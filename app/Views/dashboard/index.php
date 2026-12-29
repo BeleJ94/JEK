@@ -28,12 +28,13 @@ $stateChips = [
             <div class="page-title__meta"><span><?= e(t('dashboard.welcome', ['name' => $currentUser->firstName])) ?></span></div>
         </div>
     </div>
-    <?php if ($currentUser->can('stock.move')): ?>
-        <div class="page-header__actions">
+    <div class="page-header__actions">
+        <?= $view->partial('partials/currency_switch', ['currentUser' => $currentUser, 'currentPath' => $currentPath]) ?>
+        <?php if ($currentUser->can('stock.move')): ?>
             <a class="btn" href="<?= e(url('/movements/create', ['type' => 'out'])) ?>"><i data-lucide="arrow-up-from-line"></i><?= e(t('movements.new_out')) ?></a>
             <a class="btn btn--primary" href="<?= e(url('/movements/create', ['type' => 'in'])) ?>"><i data-lucide="arrow-down-to-line"></i><?= e(t('movements.new_in')) ?></a>
-        </div>
-    <?php endif; ?>
+        <?php endif; ?>
+    </div>
 </div>
 
 <?php if ($stock !== null): ?>
@@ -57,7 +58,7 @@ $stateChips = [
     <?php if ($stock['value'] !== null): ?>
     <a class="kpi" href="<?= e(url('/products')) ?>">
         <div class="kpi__label"><?= e(t('dashboard.stock_value')) ?></div>
-        <div class="kpi__value"><?= e(format_money($stock['value'])) ?></div>
+        <div class="kpi__value"><?= e(format_stock_value($stock['value'])) ?></div>
         <?php if ($products['no_cost'] > 0): ?><div class="kpi__hint kpi__hint--warn"><?= e(t('dashboard.no_cost', ['n' => (string) $products['no_cost']])) ?></div>
         <?php else: ?><div class="kpi__hint"><?= e(t('dashboard.stock_value_hint')) ?></div><?php endif; ?>
     </a>
@@ -65,7 +66,7 @@ $stateChips = [
     <?php if ($stock['sale_value'] !== null): ?>
     <a class="kpi" href="<?= e(url('/products')) ?>">
         <div class="kpi__label"><?= e(t('dashboard.sale_value')) ?></div>
-        <div class="kpi__value"><?= e(format_money($stock['sale_value'])) ?></div>
+        <div class="kpi__value"><?= e(format_stock_value($stock['sale_value'])) ?></div>
         <?php if ($products['no_price'] > 0): ?><div class="kpi__hint kpi__hint--warn"><?= e(t('dashboard.no_price', ['n' => (string) $products['no_price']])) ?></div>
         <?php else: ?><div class="kpi__hint"><?= e(t('dashboard.sale_value_hint')) ?></div><?php endif; ?>
     </a>

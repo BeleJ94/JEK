@@ -15,6 +15,7 @@
   var t = Core.createTranslator(readJson('jek-i18n'));
   var locale = config.locale || 'fr';
   Core.setCurrency(config.currency);
+  Core.setStockCurrency(config.stockCurrency);
   var csrf = $('meta[name="csrf-token"]').attr('content');
 
   window.JEK = { t: t, locale: locale, config: config };
@@ -895,7 +896,9 @@
         // Colonnes d'interface (cases de sélection…) exclues des exports.
         var data = Exporter.tableData(def.columns.filter(function (c) { return c.export !== false; }), json.data || [], locale);
         var meta = {
-          subtitle: t('js.export_meta', { count: json.recordsFiltered, date: Core.formatDate(new Date().toISOString().slice(0, 10), locale) }),
+          // Valeurs du stock dans une autre monnaie que le dollar : le taux utilisé figure sur le document.
+          subtitle: t('js.export_meta', { count: json.recordsFiltered, date: Core.formatDate(new Date().toISOString().slice(0, 10), locale) })
+            + (config.stockCurrency && config.stockCurrency.note && def.columns.some(function (c) { return c.xl && c.xl.type === 'stock'; }) ? ' · ' + config.stockCurrency.note : ''),
           company: config.company, accent: config.accent, locale: locale,
           filters: describeFilters(table),
           labels: { filters: t('js.export_filters'), none: t('js.export_no_filter'), total: t('js.export_total'),

@@ -4840,3 +4840,15 @@ tr.im-flash td { animation: rp-flash 1.6s ease-out; }
 /* Fiche utilisateur : rôle, liste déroulante et description */
 .uf-rolepick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .uf-rolepick .input { flex: 0 1 300px; }
+
+/* ---------- Taux de change et monnaie des valeurs du stock ---------- */
+.cur-switch { display: inline-flex; align-items: center; gap: 8px; margin: 0; flex-wrap: wrap; }
+.cur-switch__group { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.cur-switch__group button { min-height: 38px; padding: 0 12px; border: 0; border-right: 1px solid var(--border); background: none; font: inherit; font-size: .8125rem; font-weight: 600; cursor: pointer; }
+.cur-switch__group button:last-child { border-right: 0; }
+.cur-switch__group button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.rates { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; }
+.rates__now { font-size: 1.05rem; margin: 0 0 var(--space-3); }
+.rates__now strong { font-size: 1.4rem; margin-right: 6px; }
+.rates__form { display: flex; gap: var(--space-3); align-items: flex-end; flex-wrap: wrap; margin-bottom: var(--space-4); }
+.rates__form .field { flex: 1 1 140px; margin: 0; }

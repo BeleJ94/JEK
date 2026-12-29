@@ -46,6 +46,7 @@ final class App
             $c->get(Csrf::class),
             $config['security'],
         ));
+        \App\Services\StockCurrency::setCurrent($c->get(\App\Services\StockCurrency::class));
         $c->set(\App\Domain\StockSettings::class, new \App\Domain\StockSettings((bool) ($config['stock']['allow_negative'] ?? false), (float) ($config['stock']['tax_rate'] ?? 0)));
 
         $router = new Router();

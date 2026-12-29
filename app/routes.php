@@ -25,6 +25,7 @@ return static function (Router $r): void {
     $r->post('/login', [AuthController::class, 'login'], ['auth' => false]);
     $r->post('/logout', [AuthController::class, 'logout']);
     $r->post('/locale', [AuthController::class, 'switchLocale'], ['auth' => false]);
+    $r->post('/currency', [\App\Controllers\RateController::class, 'select'], ['permission' => 'amounts.view']);
     $r->post('/site', [AuthController::class, 'switchSite']);
     $r->get('/account/password', [\App\Controllers\PasswordController::class, 'edit']);
     $r->post('/account/password', [\App\Controllers\PasswordController::class, 'update']);
@@ -136,6 +137,8 @@ return static function (Router $r): void {
     $r->get('/settings/warehouses', [SettingsController::class, 'warehouses'], $settings);
     $r->get('/settings/categories', [SettingsController::class, 'categories'], $settings);
     $r->get('/settings/accounts', [SettingsController::class, 'accounts'], ['permission' => 'treasury.accounts']);
+    $r->get('/settings/rates', [\App\Controllers\RateController::class, 'index'], ['permission' => 'rates.manage']);
+    $r->post('/settings/rates', [\App\Controllers\RateController::class, 'save'], ['permission' => 'rates.manage']);
     $r->get('/settings/import', [\App\Controllers\ImportController::class, 'index'], ['permission' => 'data.import']);
     $r->get('/settings/import/template', [\App\Controllers\ImportController::class, 'download'], ['permission' => 'data.import']);
     $r->post('/settings/import', [\App\Controllers\ImportController::class, 'check'], ['permission' => 'data.import']);

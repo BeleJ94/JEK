@@ -20,6 +20,7 @@
     var dateTime = function (v) { return Core.formatDate(v, locale, true); };
     var date = function (v) { return v ? Core.formatDate(v, locale) : '—'; };
     var money = function (v) { return Core.formatMoney(v, locale); };
+    var stockMoney = function (v) { return Core.formatStockValue(v, locale); };
     var withUnit = function (v, r) { return qty(v, locale) + ' ' + r.unit; };
     var signed = function (v, r) { var n = Number(v); return n === 0 ? '—' : (n < 0 ? '−' : '+') + qty(Math.abs(n), locale) + ' ' + r.unit; };
     var skuCol = { data: 'sku', title: t('fields.sku'), className: 'nowrap', html: function (r) { return '<strong>' + esc(r.sku) + '</strong>'; }, text: function (r) { return r.sku; } };
@@ -30,8 +31,8 @@
     // Valeur d'une quantité : au coût d'achat, ou au prix de vente hors taxe. Sans coût ou sans prix, la cellule le dit au lieu d'afficher 0.
     var valueCol = function (data, qtyKey, unitKey, title, perm, missing) {
       return { data: data, title: title, perm: perm, className: 'dt-right nowrap', html: function (r) {
-        return Number(r[qtyKey]) > 0 && !(Number(r[unitKey]) > 0) ? '<span class="muted">' + esc(missing) + '</span>' : esc(money(r[data]));
-      }, text: function (r) { return money(r[data]); } };
+        return Number(r[qtyKey]) > 0 && !(Number(r[unitKey]) > 0) ? '<span class="muted">' + esc(missing) + '</span>' : esc(stockMoney(r[data]));
+      }, text: function (r) { return stockMoney(r[data]); } };
     };
     var costValueCol = function (data, qtyKey, title) { return valueCol(data, qtyKey, 'cost', title, 'costs', t('js.no_cost')); };
     var saleValueCol = function (data, qtyKey) { return valueCol(data, qtyKey, 'price', t('js.sale_value'), 'amounts', t('js.no_price')); };
@@ -667,19 +668,19 @@
     };
 
     // Types Excel : les exports écrivent de vrais nombres / dates (tri, filtres, sommes) avec un format adapté.
-    // type : date | datetime | int | dec | qty | money ; unit : suffixe affiché ; blankZero : cellule vide si 0.
+    // type : date | datetime | int | dec | qty | money | stock (valeur du stock, dans la monnaie choisie) ; unit : suffixe affiché ; blankZero : cellule vide si 0.
     var XL = {
       users: { last_login_at: { type: 'datetime' } },
-      products: { quantity: { type: 'qty' }, reserved_quantity: { type: 'qty' }, bad_quantity: { type: 'qty' }, alert_threshold: { type: 'qty' }, cost: { type: 'money' }, price: { type: 'money' }, value: { type: 'money' } },
+      products: { quantity: { type: 'qty' }, reserved_quantity: { type: 'qty' }, bad_quantity: { type: 'qty' }, alert_threshold: { type: 'qty' }, cost: { type: 'money' }, price: { type: 'money' }, value: { type: 'stock' }, sale_value: { type: 'stock' } },
       customers: { open_reservations: { type: 'int' }, last_reservation: { type: 'date' }, balance: { type: 'money' } },
       reservations: { reserved_on: { type: 'date' }, total: { type: 'money' }, paid_amount: { type: 'money' }, balance: { type: 'money' } },
       reservation_lines: { reserved_on: { type: 'date' }, quantity: { type: 'qty' }, amount: { type: 'money' } },
       deliveries: { delivered_on: { type: 'date' } },
       invoices: { invoiced_on: { type: 'date' }, total: { type: 'money' }, paid_amount: { type: 'money' }, balance: { type: 'money' }, due_on: { type: 'date' } },
-      dash_good: { quantity: { type: 'qty' }, reserved_quantity: { type: 'qty' }, available: { type: 'qty' } },
-      dash_bad: { bad_quantity: { type: 'qty' }, quantity: { type: 'qty' }, bad_value: { type: 'money' } },
-      report_good: { quantity: { type: 'qty' }, reserved_quantity: { type: 'qty' }, available: { type: 'qty' }, alert_threshold: { type: 'qty' }, cost: { type: 'money' }, value: { type: 'money' } },
-      report_bad: { bad_quantity: { type: 'qty' }, quantity: { type: 'qty' }, cost: { type: 'money' }, bad_value: { type: 'money' } },
+      dash_good: { quantity: { type: 'qty' }, reserved_quantity: { type: 'qty' }, available: { type: 'qty' }, value: { type: 'stock' }, sale_value: { type: 'stock' } },
+      dash_bad: { bad_quantity: { type: 'qty' }, quantity: { type: 'qty' }, bad_value: { type: 'stock' }, bad_sale_value: { type: 'stock' } },
+      report_good: { quantity: { type: 'qty' }, reserved_quantity: { type: 'qty' }, available: { type: 'qty' }, alert_threshold: { type: 'qty' }, cost: { type: 'money' }, value: { type: 'stock' }, sale_value: { type: 'stock' } },
+      report_bad: { bad_quantity: { type: 'qty' }, quantity: { type: 'qty' }, cost: { type: 'money' }, bad_value: { type: 'stock' }, bad_sale_value: { type: 'stock' } },
       report_supply: { moved_on: { type: 'date' }, quantity: { type: 'qty' }, amount: { type: 'money' } },
       report_supply_items: { entries: { type: 'int' }, quantity: { type: 'qty' }, bad_quantity: { type: 'qty' }, amount: { type: 'money' }, last_entry: { type: 'date' } },
       report_movements: { opening: { type: 'qty' }, qty_in: { type: 'qty' }, qty_out: { type: 'qty' }, transfers: { type: 'qty' }, adjusted: { type: 'qty' }, downgraded: { type: 'qty' }, closing: { type: 'qty' } },
@@ -854,6 +855,7 @@
     if (xl.blankZero && n === 0) return { v: null, fmt: null };
     switch (xl.type) {
       case 'money': return { v: n, fmt: '#,##0.00" ' + Core.currency().replace(/"/g, '') + '"' };
+      case 'stock': return { v: Core.stockValue(n), fmt: Core.stockExcelFormat() };
       case 'qty': return { v: n, fmt: unitFormat(Math.round(n) === n ? '#,##0' : '#,##0.00', row.unit) };
       case 'dec': return { v: n, fmt: unitFormat('#,##0.0', xl.unit) };
       default: return { v: n, fmt: unitFormat('#,##0', xl.unit) };

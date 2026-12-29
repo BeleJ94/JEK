@@ -22,6 +22,7 @@ $kinds = ['cash' => t('treasury_kind.cash'), 'mobile' => t('treasury_kind.mobile
         <span class="page-title__icon"><i data-lucide="<?= e($icon) ?>"></i></span>
         <div><h1><?= e($title) ?></h1><div class="page-title__meta"><span><?= e(t($intro)) ?></span></div></div>
     </div>
+    <?php if (in_array($tab, ['sites', 'warehouses'], true)): ?><div class="page-header__actions"><?= $view->partial('partials/currency_switch', ['currentUser' => $currentUser, 'currentPath' => $currentPath]) ?></div><?php endif; ?>
 </div>
 
 <section class="card pf-summary st-summary">
@@ -56,7 +57,7 @@ $kinds = ['cash' => t('treasury_kind.cash'), 'mobile' => t('treasury_kind.mobile
             </div>
             <div class="pf-fig">
                 <span class="pf-fig__label"><?= e(t('dashboard.stock_value')) ?></span>
-                <span class="pf-fig__value"><?= e(format_money($value)) ?></span>
+                <span class="pf-fig__value"><?= e(format_stock_value($value)) ?></span>
             </div>
             <?php else: ?>
             <div class="pf-fig pf-fig--lead">
@@ -90,7 +91,7 @@ $kinds = ['cash' => t('treasury_kind.cash'), 'mobile' => t('treasury_kind.mobile
                 <input name="address" class="input" value="<?= e($s['address']) ?>" maxlength="255" placeholder="—" aria-label="<?= e(t('fields.address')) ?>">
                 <span class="num"><?= e(format_number($s['warehouses'])) ?></span>
                 <span class="num"><?= e(format_number($s['users'])) ?></span>
-                <span class="num nowrap"><strong><?= e(format_money($s['value'])) ?></strong></span>
+                <span class="num nowrap"><strong><?= e(format_stock_value($s['value'])) ?></strong></span>
                 <span><input type="hidden" name="is_active" value="0"><input type="checkbox" class="st-switch" name="is_active" value="1"<?= (int) $s['is_active'] === 1 ? ' checked' : '' ?> aria-label="<?= e(t('fields.is_active')) ?>"></span>
                 <button type="submit" class="st-save" title="<?= e(t('common.save')) ?>" aria-label="<?= e(t('common.save') . ' · ' . $s['name']) ?>"><i data-lucide="check"></i></button>
             </form>
@@ -138,7 +139,7 @@ $kinds = ['cash' => t('treasury_kind.cash'), 'mobile' => t('treasury_kind.mobile
                     </select>
                     <input name="city" class="input" value="<?= e($w['city']) ?>" maxlength="80" placeholder="—" aria-label="<?= e(t('fields.city')) ?>">
                     <a class="num" href="<?= e(url('/products', ['warehouse_id' => $w['id']])) ?>"><?= e(format_number($w['products'])) ?></a>
-                    <span class="num nowrap"><strong><?= e(format_money($w['value'])) ?></strong><?php if ($value > 0): ?> <small class="muted"><?= e(format_number((float) $w['value'] / $value * 100)) ?> %</small><?php endif; ?></span>
+                    <span class="num nowrap"><strong><?= e(format_stock_value($w['value'])) ?></strong><?php if ($value > 0): ?> <small class="muted"><?= e(format_number((float) $w['value'] / $value * 100)) ?> %</small><?php endif; ?></span>
                     <span><input type="hidden" name="is_active" value="0"><input type="checkbox" class="st-switch" name="is_active" value="1"<?= (int) $w['is_active'] === 1 ? ' checked' : '' ?> aria-label="<?= e(t('fields.is_active')) ?>"></span>
                     <button type="submit" class="st-save" title="<?= e(t('common.save')) ?>" aria-label="<?= e(t('common.save') . ' · ' . $w['name']) ?>"><i data-lucide="check"></i></button>
                 </form>

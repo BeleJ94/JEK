@@ -27,6 +27,7 @@ $drills = $key === 'reservations'
         <div><h1><?= e(t('report_title.' . $key)) ?></h1><div class="page-title__meta"><span><?= e(t($byItem ? 'report_intro.supply_items' : 'report_intro.' . $key)) ?></span></div></div>
     </div>
     <div class="page-header__actions">
+        <?php if (in_array($key, ['good', 'bad'], true)): ?><?= $view->partial('partials/currency_switch', ['currentUser' => $currentUser, 'currentPath' => $currentPath]) ?><?php endif; ?>
         <?= $view->partial('partials/export_buttons', ['table' => $table, 'exportTitle' => t('report_title.' . $key) . ($key === 'supply' ? ' — ' . t($byItem ? 'reports.supply_items' : 'reports.supply_detail') : '')]) ?>
     </div>
 </div>

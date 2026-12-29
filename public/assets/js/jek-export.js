@@ -21,7 +21,7 @@
   var HEADER_ROW = 6;
 
   /** Types de colonnes dont on fait le total. */
-  var SUMMED = { money: true, int: true };
+  var SUMMED = { money: true, stock: true, int: true };
 
   function accentOf(meta) {
     return meta && /^#[0-9a-fA-F]{6}$/.test(meta.accent || '') ? meta.accent.toUpperCase() : ACCENT;
@@ -214,7 +214,7 @@
     var sums = totals(data);
     if (sums) {
       body.push(sums.map(function (sum, c) {
-        var text = sum ? (sum.type === 'money' ? Core.formatMoney(sum.value, meta.locale || 'fr') : String(sum.value)) : (c === 0 ? labelsOf(meta).total : '');
+        var text = sum ? (sum.type === 'money' ? Core.formatMoney(sum.value, meta.locale || 'fr') : (sum.type === 'stock' ? Core.formatStockAmount(sum.value, meta.locale || 'fr') : String(sum.value))) : (c === 0 ? labelsOf(meta).total : '');
         return { text: text, style: 'total', alignment: sum ? 'right' : 'left' };
       }));
     }

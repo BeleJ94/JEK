@@ -45,6 +45,7 @@ $canAct = $canMove && $isActive;
         </div>
     </div>
     <div class="page-header__actions">
+        <?= $view->partial('partials/currency_switch', ['currentUser' => $currentUser, 'currentPath' => $currentPath]) ?>
         <?php if ($canAct): ?>
             <a class="btn btn--primary" href="<?= e($move('in')) ?>"><i data-lucide="arrow-down-to-line"></i><?= e(t('movement_type.in')) ?></a>
             <a class="btn" href="<?= e($move('out')) ?>"><i data-lucide="arrow-up-from-line"></i><?= e(t('movement_type.out')) ?></a>
@@ -129,15 +130,15 @@ $canAct = $canMove && $isActive;
             </div>
             <div class="pf-fig">
                 <span class="pf-fig__label"><?= e(t('dashboard.stock_value')) ?></span>
-                <span class="pf-fig__value"><?= e(format_money($quantity * $cost)) ?></span>
+                <span class="pf-fig__value"><?= e(format_stock_value($quantity * $cost)) ?></span>
             </div>
             <?php endif; ?>
             <div class="pf-fig">
                 <span class="pf-fig__label"><?= e(t('dashboard.sale_value')) ?></span>
-                <span class="pf-fig__value"><?= $price !== null ? e(format_money($quantity * $price)) : '—' ?></span>
+                <span class="pf-fig__value"><?= $price !== null ? e(format_stock_value($quantity * $price)) : '—' ?></span>
             </div>
         </div>
-        <p class="pf-note"><?= e(t('products.price_per', ['unit' => $unit])) ?> · <?= e($tax) ?><?php if ($canCosts): ?> · <?= e(t('products.cost_average')) ?><?php if ($bad > 0): ?> · <?= e(t('stock_state.bad')) ?> : <?= e(format_money($bad * $cost)) ?><?php endif; ?><?php endif; ?></p>
+        <p class="pf-note"><?= e(t('products.price_per', ['unit' => $unit])) ?> · <?= e($tax) ?><?php if ($canCosts): ?> · <?= e(t('products.cost_average')) ?><?php if ($bad > 0): ?> · <?= e(t('stock_state.bad')) ?> : <?= e(format_stock_value($bad * $cost)) ?><?php endif; ?><?php endif; ?></p>
     </div>
     <?php endif; ?>
 </section>

@@ -4,6 +4,8 @@ $jekConfig = [
     'base' => \App\Core\Url::basePath(),
     'locale' => \App\Core\I18n::current()->locale(),
     'currency' => currency_symbol(),
+    // Monnaie des valeurs du stock : facteur depuis le dollar, symbole, décimales, rappel du taux.
+    'stockCurrency' => \App\Services\StockCurrency::current()?->view(),
     'app' => $appName,
     // En-tête des exports : nom de l'entreprise.
     'company' => $company ?? $appName,

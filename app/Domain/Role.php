@@ -52,6 +52,7 @@ enum Role: string
         'customers.view' => ['admin', 'manager', 'finance', 'audit'],      // clients et leur compte
         'customers.manage' => ['admin', 'manager'],               // créer et modifier un client
         'settings.manage' => ['admin'],                           // catégories et dépôts
+        'rates.manage' => ['admin'],                              // taux de change
         'activity.view' => ['admin', 'manager', 'audit'],
         'treasury.view' => ['admin', 'manager', 'finance', 'audit'],  // trésorerie : soldes, journal, clôtures, rapports
         'treasury.manage' => ['admin', 'finance'],                     // recettes, dépenses, virements, clôture de caisse, justificatifs

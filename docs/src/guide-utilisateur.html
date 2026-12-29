@@ -142,6 +142,7 @@
   <tr><td>Voir les coûts d'achat, la valeur du stock, les rapports</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
   <tr><td>Consulter le journal d'activité</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td></tr>
   <tr><td>Gérer les dépôts, les catégories et les utilisateurs</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Saisir les taux de change</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
   <tr><td>Voir la trésorerie : soldes, journal, clôtures, rapport des comptes</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
   <tr><td>Saisir une dépense, une recette, un virement ; clôturer la caisse</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td></tr>
   <tr><td>Créer et paramétrer les comptes de trésorerie</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
@@ -462,6 +463,12 @@
   <li>La dernière ligne de chaque bloc sert à ajouter un dépôt ou une catégorie.</li>
 </ul>
 <div class="note warn"><b>Désactiver un dépôt ou un site</b>Un dépôt qui contient encore du stock ne peut pas être désactivé : transférez ou sortez d'abord son stock. Un site qui a encore un dépôt actif ne peut pas être désactivé : désactivez ou déplacez d'abord ses dépôts.</div>
+<h2>Taux de change et valeur du stock en francs ou en euros <span class="new">NOUVEAU</span></h2>
+<figure><img src="img/taux-change.png" alt=""><figcaption>Administration › Taux de change (taux d'exemple).</figcaption></figure>
+<p>Le <strong>dollar est la monnaie de référence</strong>. La Direction saisit dans <b>Administration › Taux de change</b> combien de francs vaut 1 dollar, et combien de dollars vaut 1 euro. Le taux est le même pour tous les sites. Il ne se modifie pas : en cas d'erreur, on en saisit un nouveau à la même date, et c'est le dernier qui compte. L'historique garde la date, la variation et l'auteur.</p>
+<figure><img src="img/valeur-devise.png" alt=""><figcaption>Produits en bon état, valeurs affichées en francs (chiffres d'exemple).</figcaption></figure>
+<p>Dès qu'un taux est saisi, les boutons <b>USD / CDF / EUR</b> apparaissent sur le tableau de bord, les articles, les rapports Bon état et Mauvais état, les sites et les dépôts. Ils changent la monnaie de la <strong>valeur du stock</strong> et de la <strong>valeur de vente potentielle</strong>, exports compris. Le taux utilisé est toujours rappelé. Chacun choisit pour lui, jusqu'à sa déconnexion.</p>
+<div class="note"><b>Ce qui reste en dollars</b>Les prix, les coûts, les factures, les paiements et la trésorerie. La valeur en francs bouge donc avec le taux, même si le stock n'a pas changé. La courbe de la valeur du stock est convertie en entier au taux du jour.</div>
 <h2>Numéros par site <span class="new">NOUVEAU</span></h2>
 <p>Sous la liste des sites, la case <strong>Préfixer les numéros par le code du site</strong> fait porter aux nouveaux documents le code de leur site, avec un compteur par site : FAC-2026-0001 devient FAC-LSH-2026-0001. Cela vaut pour les réservations, factures, bons de livraison, avoirs, mouvements et bons de stock, transferts entre sites, mouvements et clôtures de trésorerie. Les numéros déjà attribués ne changent pas. Le code d'un site ne contient que des lettres et des chiffres (10 au plus) ; le changer démarre une nouvelle série pour ce site.</p>
 <h2>Utilisateurs</h2>

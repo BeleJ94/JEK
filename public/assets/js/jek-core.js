@@ -81,6 +81,35 @@
     return out === '' ? '' : out + ' ' + currencySymbol;
   }
 
+  // Valeurs du stock : calculées en dollars, affichées dans la monnaie choisie (facteur, symbole, décimales du serveur).
+  var stockCurrency = null;
+
+  function setStockCurrency(view) {
+    stockCurrency = view && Number(view.factor) > 0 ? view : null;
+  }
+
+  /** Valeur en dollars → valeur dans la monnaie choisie. */
+  function stockValue(usd) {
+    return stockCurrency ? Number(usd) * Number(stockCurrency.factor) : Number(usd);
+  }
+
+  /** Montant déjà dans la monnaie choisie (stockValue) : nombre et symbole. */
+  function formatStockAmount(amount, locale) {
+    if (!stockCurrency) return formatMoney(amount, locale);
+    var out = formatNumber(amount, locale, Number(stockCurrency.decimals));
+    return out === '' ? '' : out + ' ' + stockCurrency.symbol;
+  }
+
+  function formatStockValue(usd, locale) {
+    return usd === null || usd === undefined || usd === '' ? '' : formatStockAmount(stockValue(usd), locale);
+  }
+
+  /** Format Excel de la monnaie choisie. */
+  function stockExcelFormat() {
+    var symbol = stockCurrency ? stockCurrency.symbol : currencySymbol;
+    return (stockCurrency && Number(stockCurrency.decimals) === 0 ? '#,##0' : '#,##0.00') + '" ' + symbol.replace(/"/g, '') + '"';
+  }
+
   function formatNumber(value, locale, decimals) {
     if (value === null || value === undefined || value === '') return '';
     var num = Number(value);
@@ -138,6 +167,11 @@
     formatMoney: formatMoney,
     setCurrency: setCurrency,
     currency: currency,
+    setStockCurrency: setStockCurrency,
+    stockValue: stockValue,
+    formatStockAmount: formatStockAmount,
+    formatStockValue: formatStockValue,
+    stockExcelFormat: stockExcelFormat,
     badge: badge,
     fillUrl: fillUrl,
     filtersFromEntries: filtersFromEntries,

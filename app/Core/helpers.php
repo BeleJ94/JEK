@@ -141,6 +141,12 @@ function format_money(mixed $value): string
     return $value === null || $value === '' ? '' : format_number($value, 2) . ' ' . currency_symbol();
 }
 
+/** Valeur de stock (en dollars) affichée dans la monnaie choisie par l'utilisateur (App\Services\StockCurrency). */
+function format_stock_value(mixed $usd): string
+{
+    return \App\Services\StockCurrency::current()?->format($usd) ?? format_money($usd);
+}
+
 /** Quantité sans décimales inutiles (2,50 → 2,5 ; 3,00 → 3). */
 function format_qty(mixed $value): string
 {
