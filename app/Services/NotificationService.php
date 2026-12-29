@@ -82,7 +82,7 @@ final class NotificationService
             if ($waiting > 0) {
                 $items[] = [
                     'key' => 'credit_waiting', 'count' => $waiting, 'level' => 'info', 'icon' => 'handshake',
-                    'label' => t('notify.credit_waiting', ['count' => $waiting]), 'link' => url('/deliveries'),
+                    'label' => t('notify.credit_waiting', ['count' => $waiting]), 'link' => url('/reservations', ['status' => 'open', 'payment' => 'unpaid']),
                 ];
             }
         }

@@ -119,7 +119,7 @@ final class HttpTest extends DatabaseTestCase
                 '/customers' => 403, '/reports/good' => 403],
             // Financier : les chiffres de vente et la trésorerie ; ni articles, ni stock, ni mouvements ou bons de stock.
             'finance' => ['/' => 302, '/products' => 403, '/products/data?draw=1' => 403, '/products/create' => 403, '/movements' => 403, '/movements/data?draw=1' => 403, '/movements/create' => 403,
-                '/vouchers' => 403, '/treasury' => 200, '/reservations' => 200, '/reservations/create' => 200, '/invoices' => 200, '/invoices/data?draw=1' => 200, '/deliveries' => 200,
+                '/vouchers' => 403, '/treasury' => 200, '/reservations' => 200, '/reservations/create' => 200, '/invoices' => 200, '/invoices/data?draw=1' => 200, '/deliveries' => 403,
                 '/customers' => 200, '/customers/create' => 403, '/reports/good' => 403, '/reports/good/data?draw=1' => 403, '/reports/bad' => 403, '/reports/movements' => 403, '/reports/supply' => 200, '/reports/reservations' => 200, '/suppliers' => 403, '/settings' => 403, '/settings/sites' => 403, '/settings/accounts' => 403, '/users' => 403, '/activity' => 403, '/audit' => 403],
             // Audit : tout en lecture (montants, coûts, rapports, journal) et l'audit des mouvements ; aucune saisie.
             'audit' => ['/' => 200, '/audit' => 200, '/audit/summary' => 200, '/audit/data?draw=1' => 200, '/products' => 200, '/products/create' => 403,

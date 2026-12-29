@@ -25,7 +25,11 @@ $total = array_sum(array_map(static fn (array $l): float => (float) $l['quantity
         </div>
     </div>
     <div class="page-header__actions">
+        <?php if ($currentUser->can('deliveries.view')): ?>
         <a class="btn" href="<?= e(url('/deliveries')) ?>"><i data-lucide="arrow-left"></i><?= e(t('nav.deliveries')) ?></a>
+        <?php else: ?>
+        <a class="btn" href="<?= e(url('/reservations/' . $r['id'])) ?>"><i data-lucide="arrow-left"></i><?= e($r['reference']) ?></a>
+        <?php endif; ?>
         <button type="button" class="btn btn--primary" data-doc-pdf="delivery"><i data-lucide="file-text"></i><?= e(t('deliveries.print')) ?></button>
     </div>
 </div>

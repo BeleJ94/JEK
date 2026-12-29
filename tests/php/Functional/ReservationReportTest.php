@@ -869,6 +869,14 @@ final class ReservationReportTest extends DatabaseTestCase
         self::assertSame(302, $this->http($clerk, 'POST', "/reservations/$id/deliver", ['delivered_on' => $today])->status);
         self::assertSame([16.0, 0.0, 0.0], $this->levels($product));
         self::assertSame([], $pending(), 'Livrée : elle quitte la liste');
+        // Le Financier n'a pas le menu Livraisons, mais ouvre le bon depuis la réservation.
+        foreach (['/deliveries', '/deliveries/data', '/deliveries/pending'] as $path) {
+            self::assertSame(403, $this->http($finance, 'GET', $path)->status, $path);
+        }
+        $note = $this->http($finance, 'GET', '/deliveries/' . $this->value('SELECT MAX(id) FROM deliveries'));
+        self::assertSame(200, $note->status);
+        self::assertDoesNotMatchRegularExpression('~href="[^"]*/deliveries"~', $note->body);
+        self::assertMatchesRegularExpression('~href="[^"]*/deliveries"~', $this->http($clerk, 'GET', '/deliveries')->body);
         self::assertSame('25.00', $this->value('SELECT total - paid_amount FROM reservations WHERE id = :id', ['id' => $id]), 'La dette du client ne change pas');
 
         // Payée en entier : livrable sans accord, et plus rien à autoriser.

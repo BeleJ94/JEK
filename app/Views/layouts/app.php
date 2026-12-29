@@ -18,7 +18,7 @@ $menu = [
     ]],
     ['/reservations', 'bookmark-check', 'nav.reservations', 'reservations.view', null],
     ['/invoices', 'receipt-text', 'nav.invoices', 'invoices.view', 'invoices_to_collect'],
-    ['/deliveries', 'truck', 'nav.deliveries', 'reservations.view', 'to_deliver'],
+    ['/deliveries', 'truck', 'nav.deliveries', 'deliveries.view', 'to_deliver'],
     ['group', 'chart-column', 'nav.section_reports', [
         ['/reports/good', 'package-check', 'report_title.good', 'stock_reports.view', null],
         ['/reports/bad', 'package-x', 'report_title.bad', 'stock_reports.view', null],

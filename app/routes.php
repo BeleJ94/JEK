@@ -118,9 +118,9 @@ return static function (Router $r): void {
     $r->post('/invoices/{id}/collect-pay', [\App\Controllers\InvoiceController::class, 'collectPay'], ['permission' => 'payments.manage']);
 
     // Livraisons : bons de livraison (créés en livrant une réservation) et bon signé par le client
-    $r->get('/deliveries', [\App\Controllers\DeliveryController::class, 'index'], ['permission' => 'reservations.view']);
-    $r->get('/deliveries/data', [\App\Controllers\DeliveryController::class, 'data'], ['permission' => 'reservations.view']);
-    $r->get('/deliveries/pending', [\App\Controllers\DeliveryController::class, 'pending'], ['permission' => 'reservations.view']);
+    $r->get('/deliveries', [\App\Controllers\DeliveryController::class, 'index'], ['permission' => 'deliveries.view']);
+    $r->get('/deliveries/data', [\App\Controllers\DeliveryController::class, 'data'], ['permission' => 'deliveries.view']);
+    $r->get('/deliveries/pending', [\App\Controllers\DeliveryController::class, 'pending'], ['permission' => 'deliveries.view']);
     $r->get('/deliveries/{id}', [\App\Controllers\DeliveryController::class, 'show'], ['permission' => 'reservations.view']);
     $r->get('/deliveries/{id}/signed', [\App\Controllers\DeliveryController::class, 'signed'], ['permission' => 'reservations.view']);
     $r->post('/deliveries/{id}/sign', [\App\Controllers\DeliveryController::class, 'sign'], ['permission' => 'deliveries.manage']);

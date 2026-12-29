@@ -43,6 +43,7 @@ enum Role: string
         'stock_reports.view' => ['admin', 'manager', 'audit'],           // rapports de stock (bon état, mauvais état, mouvements) : pas le Financier
         'reservations.view' => ['admin', 'manager', 'clerk', 'viewer', 'finance', 'audit'], // réservations (sans montant pour le magasinier)
         'reservations.manage' => ['admin', 'manager', 'finance'], // réserver, annuler (le Financier aussi, depuis le 2026-12-14)
+        'deliveries.view' => ['admin', 'manager', 'clerk', 'viewer', 'audit'], // menu Livraisons (listes) ; pas le Financier, qui voit les bons depuis ses réservations et factures
         'deliveries.manage' => ['admin', 'manager', 'clerk'],     // livrer, retour client, dépôt du bon de livraison signé
         'invoices.view' => ['admin', 'manager', 'viewer', 'finance', 'audit'], // factures
         'invoices.manage' => ['admin', 'manager', 'finance'],     // émettre une facture, modifier ses prix et remises
