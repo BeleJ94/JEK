@@ -8,7 +8,6 @@ use App\Core\Database;
 use App\Core\HttpException;
 use App\Core\ValidationException;
 use App\Core\XlsxReader;
-use App\Domain\Role;
 
 /**
  * Import des référentiels depuis le modèle Excel (docs/J-HESABU-Modele-referentiels.xlsx) : sites, dépôts, catégories,
@@ -42,8 +41,9 @@ final class ImportService
         'Fournisseurs' => ['nom' => 'name', 'contact' => 'contact', 'téléphone' => 'phone', 'e-mail' => 'email', 'adresse' => 'address', 'notes' => 'notes', 'actif' => 'is_active'],
     ];
 
+    /** Rôles attribuables : Gestionnaire de stock et Consultation ne le sont plus (comme sur la fiche utilisateur). */
     private const ROLES = [
-        'direction' => 'admin', 'gestionnaire de stock' => 'manager', 'magasinier' => 'clerk', 'consultation' => 'viewer', 'financier' => 'finance', 'audit' => 'audit',
+        'direction' => 'admin', 'magasinier' => 'clerk', 'financier' => 'finance', 'audit' => 'audit',
     ];
     private const KINDS = ['caisse' => 'cash', 'mobile money' => 'mobile', 'banque' => 'bank', 'cash' => 'cash', 'mobile' => 'mobile', 'bank' => 'bank'];
 
@@ -227,7 +227,7 @@ final class ImportService
             $d = $r['data'];
             $login = mb_strtolower($d['username'] ?? '') !== '' ? mb_strtolower($d['username']) : mb_strtolower($d['email'] ?? '');
             $known[$login] = true;
-            $role = self::ROLES[mb_strtolower($d['role'] ?? '')] ?? (in_array($d['role'] ?? '', Role::values(), true) ? $d['role'] : ($d['role'] ?? ''));
+            $role = self::ROLES[mb_strtolower($d['role'] ?? '')] ?? (in_array($d['role'] ?? '', ['', ...self::ROLES], true) ? ($d['role'] ?? '') : '?');
             $u = mb_strtolower($d['username'] ?? '');
             $e = mb_strtolower($d['email'] ?? '');
             $id = $this->db->fetchValue('SELECT id FROM users WHERE (username = :u AND :u2 <> \'\') OR (email = :e AND :e2 <> \'\') LIMIT 1',

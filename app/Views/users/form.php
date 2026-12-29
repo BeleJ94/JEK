@@ -1,8 +1,8 @@
 <?php
 /**
  * Fiche utilisateur (création / modification) en quatre étapes : identité, connexion, rôle, périmètre (sites et caisses).
- * Le récapitulatif à droite suit la saisie (js/user-form.js). Le rôle se choisit sur des cartes qui disent ce qu'il
- * permet ; pour la Direction et l'Audit, le périmètre est sans effet (ils voient tout) et se replie.
+ * Le récapitulatif à droite suit la saisie (js/user-form.js). Le rôle se choisit dans une liste, avec ce qu'il
+ * permet à côté ; pour la Direction et l'Audit, le périmètre est sans effet (ils voient tout) et se replie.
  * On ne change ni son propre rôle ni son propre état : les champs sont figés et renvoyés tels quels.
  *
  * @var array $item  @var int|null $id  @var \App\Domain\Role[] $roles  @var int $minPassword  @var list<array> $sites
@@ -13,15 +13,19 @@ $f = static fn (string $name, string $type = 'text', array $extra = []) => $view
     'name' => $name, 'labelKey' => 'fields.' . $name, 'type' => $type, 'value' => old($name, $item[$name] ?? null),
 ]);
 $active = (bool) old('is_active', $item['is_active'] ?? true);
-$chosenRole = (string) old('role', $item['role'] ?? 'viewer');
+$chosenRole = (string) old('role', $item['role'] ?? '');
 $chosenSites = array_map('intval', (array) old('sites', $item['sites'] ?? []));
 $chosenAccounts = array_map('intval', (array) old('accounts', $item['accounts'] ?? []));
 $accountsBySite = [];
 foreach ($accounts as $a) {
-    $accountsBySite[(int) $a['site_id']]['name'] = $a['site_name'];
     $accountsBySite[(int) $a['site_id']]['list'][] = $a;
 }
-$roleIcons = ['admin' => 'crown', 'manager' => 'boxes', 'clerk' => 'package', 'viewer' => 'eye', 'finance' => 'wallet', 'audit' => 'shield-check'];
+// Listes du périmètre : les éléments actifs d'abord.
+$activeFirst = static function (array $rows): array {
+    usort($rows, static fn (array $a, array $b): int => (int) $b['is_active'] <=> (int) $a['is_active']);
+
+    return $rows;
+};
 $roleHints = [
     'admin' => t('login_role_hint.admin'), 'manager' => t('login_role_hint.manager'), 'clerk' => t('login_role_hint.clerk'),
     'viewer' => t('login_role_hint.viewer'), 'finance' => t('login_role_hint.finance'), 'audit' => t('login_role_hint.audit'),
@@ -71,6 +75,7 @@ $login = (string) (($item['username'] ?? '') ?: ($item['email'] ?? ''));
 
 <form method="post" action="<?= e(url($id ? "/users/$id" : '/users')) ?>" class="uf" autocomplete="off" data-user-form
       data-t-all-sites="<?= e(t('users.summary_all_sites')) ?>" data-t-all-accounts="<?= e(t('users.summary_all_accounts')) ?>"
+      data-t-pick-sites="<?= e(t('users.all_sites_button')) ?>" data-t-pick-accounts="<?= e(t('users.all_accounts_button')) ?>"
       data-t-everything="<?= e(t('users.summary_everything')) ?>" data-t-weak="<?= e(t('users.strength_weak')) ?>"
       data-t-fair="<?= e(t('users.strength_fair')) ?>" data-t-strong="<?= e(t('users.strength_strong')) ?>"
       data-t-show="<?= e(t('users.show_password')) ?>" data-t-hide="<?= e(t('users.hide_password')) ?>" data-min="<?= e($minPassword) ?>">
@@ -106,52 +111,58 @@ $login = (string) (($item['username'] ?? '') ?: ($item['email'] ?? ''));
 
         <section class="card uf-step">
             <header class="uf-step__head"><span class="uf-step__n">3</span><div><h2><?= e(t('users.step_role')) ?></h2><p><?= e(t('users.step_role_hint')) ?></p></div></header>
-            <div class="uf-roles" role="radiogroup" aria-label="<?= e(t('fields.role')) ?>">
-                <?php foreach ($roles as $role): $v = $role->value; ?>
-                    <label class="uf-role">
-                        <input type="radio" name="role" value="<?= e($v) ?>"<?= $chosenRole === $v ? ' checked' : '' ?><?= $self ? ' disabled' : '' ?> data-label="<?= e($roleLabels[$v] ?? $v) ?>" data-global="<?= in_array($v, ['admin', 'audit'], true) ? '1' : '0' ?>">
-                        <span class="uf-role__icon"><i data-lucide="<?= e($roleIcons[$v] ?? 'user') ?>"></i></span>
-                        <span class="uf-role__text"><strong><?= e($roleLabels[$v] ?? $v) ?></strong><small><?= e($roleHints[$v] ?? '') ?></small></span>
-                    </label>
-                <?php endforeach; ?>
+            <div class="uf-rolepick">
+                <select id="f-role" name="role" class="input" required aria-label="<?= e(t('fields.role')) ?>" aria-describedby="uf-role-hint"<?= $self ? ' disabled' : '' ?> data-uf-role>
+                    <?php if ($chosenRole === ''): ?><option value="" selected disabled><?= e(t('users.pick_role')) ?></option><?php endif; ?>
+                    <?php foreach ($roles as $role): $v = $role->value; ?>
+                        <?php /* Rôles qu'on n'attribue plus : proposés seulement à qui les a déjà. */ if (in_array($v, ['manager', 'viewer'], true) && ($id === null || $v !== ($item['role'] ?? null))) { continue; } ?>
+                        <option value="<?= e($v) ?>"<?= $chosenRole === $v ? ' selected' : '' ?> data-hint="<?= e($roleHints[$v] ?? '') ?>" data-global="<?= in_array($v, ['admin', 'audit'], true) ? '1' : '0' ?>"><?= e($roleLabels[$v] ?? $v) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <span class="muted small" id="uf-role-hint" data-uf-role-hint><?= e($roleHints[$chosenRole] ?? '') ?></span>
             </div>
             <?php if ($self): ?><input type="hidden" name="role" value="<?= e($chosenRole) ?>"><p class="hint uf-self"><i data-lucide="info"></i><?= e(t('users.self_role')) ?></p><?php endif; ?>
             <?= $err('role') ?>
         </section>
 
-        <?php if ($sites !== [] || $accounts !== []): ?>
+        <?php if ($sites !== []): ?>
         <section class="card uf-step" data-uf-scope>
             <header class="uf-step__head"><span class="uf-step__n">4</span><div><h2><?= e(t('users.step_scope')) ?></h2><p><?= e(t('users.step_scope_hint')) ?></p></div></header>
             <div class="uf-global" data-uf-global hidden><i data-lucide="globe"></i><span><?= e(t('users.scope_global')) ?></span></div>
-            <div data-uf-scope-body>
-                <?php if ($sites !== []): ?>
-                <fieldset class="uf-group">
-                    <legend class="uf-group__head"><span><?= e(t('users.sites')) ?></span><button type="button" class="link-btn" data-uf-clear="sites[]"><?= e(t('users.all_sites_button')) ?></button></legend>
-                    <div class="uf-chips">
-                        <?php foreach ($sites as $s): ?>
-                            <label class="uf-chip<?= (int) $s['is_active'] === 1 ? '' : ' is-off' ?>"><input type="checkbox" name="sites[]" value="<?= e($s['id']) ?>" data-name="<?= e($s['name']) ?>"<?= in_array((int) $s['id'], $chosenSites, true) ? ' checked' : '' ?>><i data-lucide="map-pin"></i><?= e($s['name']) ?><?= (int) $s['is_active'] === 1 ? '' : ' <small>(' . e(t('user_state.inactive')) . ')</small>' ?></label>
-                        <?php endforeach; ?>
-                    </div>
-                    <span class="hint"><?= e(t('users.sites_hint')) ?></span>
-                    <?= $err('sites') ?>
-                </fieldset>
-                <?php endif; ?>
-                <?php if ($accounts !== []): ?>
-                <fieldset class="uf-group">
-                    <legend class="uf-group__head"><span><?= e(t('users.accounts')) ?></span><button type="button" class="link-btn" data-uf-clear="accounts[]"><?= e(t('users.all_accounts_button')) ?></button></legend>
-                    <?php foreach ($accountsBySite as $siteId => $group): ?>
-                        <div class="uf-acc-site" data-site="<?= e($siteId) ?>">
-                            <span class="uf-acc-site__name"><i data-lucide="map-pin"></i><?= e($group['name']) ?></span>
-                            <div class="uf-chips">
-                                <?php foreach ($group['list'] as $a): ?>
-                                    <label class="uf-chip<?= (int) $a['is_active'] === 1 ? '' : ' is-off' ?>"><input type="checkbox" name="accounts[]" value="<?= e($a['id']) ?>" data-site="<?= e($a['site_id']) ?>" data-name="<?= e($a['name']) ?>"<?= in_array((int) $a['id'], $chosenAccounts, true) ? ' checked' : '' ?>><i data-lucide="landmark"></i><?= e($a['name']) ?></label>
-                                <?php endforeach; ?>
-                            </div>
+            <?php /* Deux listes déroulantes à cases. Rien de coché = tous : la première ligne le dit et le rétablit. */ ?>
+            <div class="uf-picks" data-uf-scope-body>
+                <div class="field">
+                    <span class="uf-pick__label" id="uf-sites-label"><?= e(t('users.sites')) ?></span>
+                    <details class="uf-pick" data-uf-pick="sites">
+                        <summary class="input" aria-labelledby="uf-sites-label uf-sites-value"><span id="uf-sites-value" data-uf-pick-label><?= e(t('users.all_sites_button')) ?></span><i data-lucide="chevron-down"></i></summary>
+                        <div class="uf-pick__menu" role="group" aria-labelledby="uf-sites-label">
+                            <label class="uf-pick__all"><input type="checkbox" data-uf-all="sites[]"<?= $chosenSites === [] ? ' checked' : '' ?>><?= e(t('users.all_sites_button')) ?></label>
+                            <?php foreach ($activeFirst($sites) as $s): ?>
+                                <label<?= (int) $s['is_active'] === 1 ? '' : ' class="is-inactive"' ?>><input type="checkbox" name="sites[]" value="<?= e($s['id']) ?>" data-name="<?= e($s['name']) ?>"<?= in_array((int) $s['id'], $chosenSites, true) ? ' checked' : '' ?>><?= e($s['name']) ?><?php if ((int) $s['is_active'] !== 1): ?><small><?= e(t('user_state.inactive')) ?></small><?php endif; ?></label>
+                            <?php endforeach; ?>
                         </div>
-                    <?php endforeach; ?>
-                    <span class="hint"><?= e(t('users.accounts_hint')) ?></span>
+                    </details>
+                    <?= $err('sites') ?>
+                </div>
+                <?php if ($accounts !== []): ?>
+                <div class="field">
+                    <span class="uf-pick__label" id="uf-accounts-label" title="<?= e(t('users.accounts_hint')) ?>"><?= e(t('users.accounts')) ?> <i data-lucide="info"></i></span>
+                    <details class="uf-pick" data-uf-pick="accounts">
+                        <summary class="input" aria-labelledby="uf-accounts-label uf-accounts-value"><span id="uf-accounts-value" data-uf-pick-label><?= e(t('users.all_accounts_button')) ?></span><i data-lucide="chevron-down"></i></summary>
+                        <div class="uf-pick__menu" role="group" aria-labelledby="uf-accounts-label">
+                            <label class="uf-pick__all"><input type="checkbox" data-uf-all="accounts[]"<?= $chosenAccounts === [] ? ' checked' : '' ?>><?= e(t('users.all_accounts_button')) ?></label>
+                            <?php foreach ($activeFirst($sites) as $s): if (!isset($accountsBySite[(int) $s['id']])) { continue; } ?>
+                                <div class="uf-pick__group" data-site="<?= e($s['id']) ?>">
+                                    <span class="uf-pick__site"><?= e($s['name']) ?></span>
+                                    <?php foreach ($activeFirst($accountsBySite[(int) $s['id']]['list']) as $a): ?>
+                                        <label<?= (int) $a['is_active'] === 1 ? '' : ' class="is-inactive"' ?>><input type="checkbox" name="accounts[]" value="<?= e($a['id']) ?>" data-name="<?= e($a['name']) ?>"<?= in_array((int) $a['id'], $chosenAccounts, true) ? ' checked' : '' ?>><?= e($a['name']) ?><?php if ((int) $a['is_active'] !== 1): ?><small><?= e(t('user_state.inactive')) ?></small><?php endif; ?></label>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </details>
                     <?= $err('accounts') ?>
-                </fieldset>
+                </div>
                 <?php endif; ?>
             </div>
         </section>

@@ -37,37 +37,68 @@
     if (locale) set('locale', locale.options[locale.selectedIndex].text);
   }
 
+  /** Rôle choisi dans la liste (null tant que rien n'est choisi). */
+  function chosenRole() {
+    var select = $('[data-uf-role]');
+    var option = select && select.options[select.selectedIndex];
+    return option && option.value ? option : null;
+  }
+
   function role() {
-    var checked = $('input[name="role"]:checked');
+    var checked = chosenRole();
     if (!checked) return;
-    set('role', checked.dataset.label);
+    set('role', checked.text);
+    $('[data-uf-role-hint]').textContent = checked.dataset.hint;
     var global = checked.dataset.global === '1';
     var box = $('[data-uf-global]'), body = $('[data-uf-scope-body]');
     if (box) box.hidden = !global;
-    if (body) body.classList.toggle('is-muted', global);
+    if (body) body.hidden = global;
     scope();
   }
 
+  // Périmètre : rien de coché = tous ; la première ligne de chaque liste l'affiche et le rétablit.
   function scope() {
-    var checked = $('input[name="role"]:checked');
-    if (checked && checked.dataset.global === '1') {
-      set('sites', d.tEverything);
-      set('accounts', d.tEverything);
-      return;
-    }
     var sites = $$('input[name="sites[]"]:checked');
     var siteIds = sites.map(function (s) { return s.value; });
-    // Caisses : seules celles des sites cochés restent proposées (aucun site coché = tous).
-    $$('.uf-acc-site').forEach(function (group) {
-      var off = siteIds.length > 0 && siteIds.indexOf(group.dataset.site) === -1;
-      group.classList.toggle('is-hidden', off);
-      if (off) group.querySelectorAll('input').forEach(function (i) { i.checked = false; });
+    // Caisses : seules celles des sites retenus restent proposées.
+    $$('.uf-pick__group').forEach(function (group) {
+      group.hidden = siteIds.length > 0 && siteIds.indexOf(group.dataset.site) === -1;
+      if (group.hidden) group.querySelectorAll('input').forEach(function (i) { i.checked = false; });
     });
     var accounts = $$('input[name="accounts[]"]:checked');
     var list = function (items) { return items.map(function (i) { return i.dataset.name; }).join(', '); };
-    set('sites', sites.length ? list(sites) : d.tAllSites);
-    set('accounts', accounts.length ? list(accounts) : d.tAllAccounts);
+    pick('sites', list(sites) || d.tPickSites, !sites.length);
+    pick('accounts', list(accounts) || d.tPickAccounts, !accounts.length);
+    var checked = chosenRole();
+    var global = checked && checked.dataset.global === '1';
+    set('sites', global ? d.tEverything : (list(sites) || d.tAllSites));
+    set('accounts', global ? d.tEverything : (list(accounts) || d.tAllAccounts));
   }
+
+  function pick(key, text, all) {
+    var box = $('[data-uf-pick="' + key + '"]');
+    if (!box) return;
+    var label = box.querySelector('[data-uf-pick-label]');
+    label.textContent = text;
+    label.title = text;
+    box.querySelector('[data-uf-all]').checked = all;
+  }
+
+  $$('[data-uf-all]').forEach(function (all) {
+    all.addEventListener('change', function () {
+      $$('input[name="' + all.dataset.ufAll + '"]').forEach(function (i) { i.checked = false; });
+      scope();
+    });
+  });
+  // Une liste ouverte se ferme au clic ailleurs ou avec Échap.
+  var picks = $$('[data-uf-pick]');
+  document.addEventListener('click', function (e) {
+    picks.forEach(function (p) { if (p.open && !p.contains(e.target)) p.open = false; });
+  });
+  form.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    picks.forEach(function (p) { if (p.open) { p.open = false; p.querySelector('summary').focus(); } });
+  });
 
   function strength(value) {
     if (!value) return null;
@@ -130,14 +161,9 @@
     else if (e.target.name === 'sites[]' || e.target.name === 'accounts[]') scope();
     else identity();
   });
-  $$('[data-uf-clear]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      $$('input[name="' + btn.dataset.ufClear + '"]').forEach(function (i) { i.checked = false; });
-      scope();
-    });
-  });
 
   identity();
   role();
+  scope();
   meter();
 })();

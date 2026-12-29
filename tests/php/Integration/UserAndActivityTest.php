@@ -56,6 +56,10 @@ final class UserAndActivityTest extends DatabaseTestCase
         ], ['Referer' => 'http://localhost/users/create']);
         self::assertSame(302, $response->status);
         $form = $this->http($session, 'GET', '/users/create')->body;
+        // Gestionnaire de stock et Consultation ne s'attribuent plus, mais restent sur la fiche de qui les a déjà.
+        self::assertStringContainsString('<option value="clerk"', $form);
+        self::assertStringNotContainsString('<option value="manager"', $form);
+        self::assertStringNotContainsString('<option value="viewer"', $form);
         self::assertStringContainsString('value="Double"', $form);
         self::assertStringContainsString('aria-invalid="true"', $form);
         self::assertStringNotContainsString(self::PASSWORD, $form);
@@ -70,6 +74,7 @@ final class UserAndActivityTest extends DatabaseTestCase
             }
         }
         self::assertSame(1, (int) $this->value('SELECT COUNT(*) FROM users'));
+        self::assertStringContainsString('<option value="manager" selected', $this->http($session, 'GET', '/users/' . $this->createUser('manager') . '/edit')->body);
     }
 
     public function testAdminCannotRemoveOwnRights(): void

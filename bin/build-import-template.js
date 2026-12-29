@@ -11,7 +11,7 @@ wb.creator = 'J-HESABU';
 
 const LISTS = {
   ouinon: ['Oui', 'Non'],
-  roles: ['Direction', 'Gestionnaire de stock', 'Magasinier', 'Consultation', 'Financier', 'Audit'],
+  roles: ['Direction', 'Magasinier', 'Financier', 'Audit'],
   types: ['Caisse', 'Mobile money', 'Banque'],
   langues: ['fr', 'en'],
   etats: ['Bon', 'Mauvais'],
@@ -84,7 +84,7 @@ line('Règles', 'À respecter', 1);
   ['Dates', 'Format jj/mm/aaaa.'],
   ['Montants', 'Dans la devise du logiciel, sans symbole.'],
   ['Actif', 'Vide = Oui.'],
-  ['Rôles', 'Direction : tout. Gestionnaire de stock : stock et catalogue. Magasinier : mouvements et livraisons, sans montant. Consultation : lecture. Financier : ventes et trésorerie. Audit : lecture et contrôle.'],
+  ['Rôles', 'Direction : tout. Magasinier : mouvements et livraisons, sans montant. Financier : ventes et trésorerie. Audit : lecture et contrôle.'],
   ['Hors de ce fichier', 'Mots de passe et transactions (ventes, factures, mouvements autres que le stock initial).'],
 ].forEach(([a, b]) => line(a, b));
 

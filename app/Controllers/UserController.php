@@ -45,7 +45,7 @@ final class UserController extends Controller
 
     public function create(Request $request): Response
     {
-        return $this->form(['role' => Role::Viewer->value, 'locale' => 'fr', 'is_active' => 1], null);
+        return $this->form(['locale' => 'fr', 'is_active' => 1], null);
     }
 
     public function store(Request $request): Response

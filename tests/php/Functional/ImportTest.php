@@ -136,7 +136,7 @@ final class ImportTest extends DatabaseTestCase
         self::assertSame(422, $this->http($session, 'POST', '/settings/import/run', [], $ajax)->status, 'Fichier avec erreurs : rien en attente');
 
         // Fichier corrigé : aperçu prêt, puis import en JSON.
-        $json = json_decode($this->upload($session, ['Catégories' => [['Épicerie', '']], 'Utilisateurs' => [['akabeya', '', 'Anne', 'Kabeya', 'Consultation', '', '']]], $ajax)->body, true);
+        $json = json_decode($this->upload($session, ['Catégories' => [['Épicerie', '']], 'Utilisateurs' => [['akabeya', '', 'Anne', 'Kabeya', 'Audit', '', '']]], $ajax)->body, true);
         self::assertTrue($json['ok']);
         $done = json_decode($this->http($session, 'POST', '/settings/import/run', [], $ajax)->body, true);
         self::assertTrue($done['committed']);
@@ -202,5 +202,15 @@ final class ImportTest extends DatabaseTestCase
         $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' . $rels . '</Relationships>');
         $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/>' . $types . '</Types>');
         $zip->close();
+    }
+
+    public function testRetiredRolesAreRefused(): void
+    {
+        $session = $this->sessionFor($this->createUser('admin'));
+        foreach (['Gestionnaire de stock', 'Consultation', 'manager', 'viewer'] as $role) {
+            $json = json_decode($this->upload($session, ['Utilisateurs' => [['akabeya', '', 'Anne', 'Kabeya', $role, '', '']]], ['X-Requested-With' => 'XMLHttpRequest'])->body, true);
+            self::assertFalse($json['ok'], $role);
+            self::assertSame('role', $json['preview']['Utilisateurs']['rows'][0]['messages'][0]['column'], $role);
+        }
     }
 }

@@ -90,7 +90,7 @@
 <h2>Se connecter</h2>
 <ol class="steps">
   <li>Ouvrez l'adresse du logiciel dans votre navigateur.</li>
-  <li><strong>Choisissez votre type de compte</strong> : Direction, Gestionnaire de stock, Magasinier, Consultation, Financier ou Audit.</li>
+  <li><strong>Choisissez votre type de compte</strong> : Direction, Magasinier, Financier ou Audit.</li>
   <li>Saisissez votre <strong>nom d'utilisateur</strong> (par exemple « cluca ») ou votre adresse e-mail, puis votre mot de passe, et validez. Le lien <strong>Changer</strong> revient au choix du type.</li>
   <li>Si le compte n'est pas du type choisi, la connexion est refusée : revenez en arrière et choisissez le bon type. Sinon, vous arrivez sur votre page d'accueil.</li>
 </ol>
@@ -126,27 +126,27 @@
 <h1><span class="n">3</span>Rôles et droits</h1>
 <p>Chaque utilisateur a un rôle. Le rôle décide de ce qu'il voit et de ce qu'il peut enregistrer.</p>
 <table class="roles">
-<tr><th>Action</th><th>Direction</th><th>Gestionnaire de stock</th><th>Magasinier</th><th>Financier</th><th>Consultation</th><th>Audit</th></tr>
-  <tr><td>Voir le tableau de bord, les articles, le stock, les mouvements et les bons de stock</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-  <tr><td>Voir les réservations et les livraisons</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-  <tr><td>Voir les prix, montants et factures</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-  <tr><td>Enregistrer une entrée, une sortie, un transfert, un déclassement</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-  <tr><td>Livrer, déposer un bon signé, enregistrer un retour</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-  <tr><td>Réserver, annuler une réservation</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td></tr>
-  <tr><td>Encaisser un paiement, modifier les montants d'une facture</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td></tr>
-  <tr><td>Voir les clients et leur compte</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td></tr>
-  <tr><td>Gérer les clients</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-  <tr><td>Créer et modifier les articles, faire un inventaire, une remise en état, gérer les fournisseurs</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-  <tr><td>Voir les coûts d'achat, la valeur du stock, les rapports</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td></tr>
-  <tr><td>Consulter le journal d'activité</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td></tr>
-  <tr><td>Gérer les dépôts, les catégories et les utilisateurs</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-  <tr><td>Voir la trésorerie : soldes, journal, clôtures, rapport des comptes</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td></tr>
-  <tr><td>Saisir une dépense, une recette, un virement ; clôturer la caisse</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td></tr>
-  <tr><td>Créer et paramétrer les comptes de trésorerie</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-  <tr><td>Auditer les mouvements (page Audit, rapport d'audit)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td></tr>
+<tr><th>Action</th><th>Direction</th><th>Magasinier</th><th>Financier</th><th>Audit</th></tr>
+  <tr><td>Voir le tableau de bord, les articles, le stock, les mouvements et les bons de stock</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td></tr>
+  <tr><td>Voir les réservations et les livraisons</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+  <tr><td>Voir les prix, montants et factures</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+  <tr><td>Enregistrer une entrée, une sortie, un transfert, un déclassement</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Livrer, déposer un bon signé, enregistrer un retour</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Réserver, annuler une réservation</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td></tr>
+  <tr><td>Encaisser un paiement, modifier les montants d'une facture</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td></tr>
+  <tr><td>Voir les clients et leur compte</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+  <tr><td>Gérer les clients</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Créer et modifier les articles, faire un inventaire, une remise en état, gérer les fournisseurs</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Voir les coûts d'achat, la valeur du stock, les rapports</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+  <tr><td>Consulter le journal d'activité</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td></tr>
+  <tr><td>Gérer les dépôts, les catégories et les utilisateurs</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Voir la trésorerie : soldes, journal, clôtures, rapport des comptes</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+  <tr><td>Saisir une dépense, une recette, un virement ; clôturer la caisse</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td></tr>
+  <tr><td>Créer et paramétrer les comptes de trésorerie</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Auditer les mouvements (page Audit, rapport d'audit)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td></tr>
 </table>
 <div class="note"><b>Magasinier</b>Le Magasinier travaille en quantités : il ne voit aucun prix, montant, coût ni paiement, nulle part dans le logiciel (listes, fiches, fenêtres d'aperçu, exports, graphiques). Il reçoit, sort, transfère et livre la marchandise.</div>
-<div class="note"><b>Audit</b>Le compte Audit voit tout, montants et coûts compris, mais n'enregistre rien. Il dispose de la page <strong>Audit des mouvements</strong> (chapitre 15). Ni la Direction ni le Gestionnaire de stock n'y ont accès : le contrôle reste indépendant de ceux qui pilotent et saisissent.</div>
+<div class="note"><b>Audit</b>Le compte Audit voit tout, montants et coûts compris, mais n'enregistre rien. Il dispose de la page <strong>Audit des mouvements</strong> (chapitre 15). La Direction n'y a pas accès : le contrôle reste indépendant de ceux qui pilotent et saisissent.</div>
 <div class="note"><b>Financier</b>Le Financier suit l'argent : prix, factures, paiements, comptes clients, rapports <strong>Réservations</strong> et <strong>Approvisionnement</strong>, et trésorerie. Il réserve et annule des réservations, encaisse et corrige les montants des factures, mais ne livre pas. Il n'a pas accès aux menus <strong>Articles &amp; stock</strong> et <strong>Mouvements</strong> (articles, stock, mouvements et bons de stock), ni aux rapports de stock (Bon état, Mauvais état, Mouvements) ; à la connexion, il arrive sur le tableau de bord de la trésorerie.</div>
 
 <!-- 4 -->
@@ -160,8 +160,8 @@
   <tr><td>Évolution des mouvements</td><td>Courbes des entrées, sorties et autres mouvements sur 7, 30 ou 90 jours, avec une moyenne mobile sur 7 jours. Les cartes au-dessus de la courbe donnent le total de chaque série et son évolution par rapport à la période précédente ; un clic sur une carte affiche ou masque sa courbe. Un clic sur un jour ouvre ses mouvements.</td><td>Tous</td></tr>
   <tr><td>Santé du stock</td><td>Anneau des articles en stock, en stock bas, en rupture et désactivés. Au survol, le centre affiche le nombre et le pourcentage ; un clic ouvre la liste des articles concernés dans une fenêtre.</td><td>Tous</td></tr>
   <tr><td>Stock par dépôt</td><td>Barres du disponible, du réservé et du mauvais état de chaque dépôt. La bascule <strong>Quantités / Valeur</strong> n'apparaît que pour ceux qui voient les coûts. Un clic sur un dépôt ouvre ses articles dans une fenêtre.</td><td>Tous</td></tr>
-  <tr><td>Valeur du stock</td><td>Courbe de la valeur du stock sur 30, 90 ou 180 jours, avec la valeur actuelle, la variation, le plus haut et le plus bas de la période. Un clic sur un jour ouvre les mouvements qui ont fait varier la valeur.</td><td>Direction, Gestionnaire, Audit</td></tr>
-  <tr><td>Ventes et encaissements</td><td>Courbes du réservé, du facturé et de l'encaissé, regroupées par semaine au-delà de 30 jours. Une carte <strong>Reste à encaisser</strong> s'affiche en orange s'il reste de l'argent à recevoir. Un clic sur un point ouvre, selon la courbe la plus proche : les réservations faites, les factures émises ou les factures encaissées ce jour-là (ou cette semaine-là).</td><td>Direction, Gestionnaire, Consultation, Audit</td></tr>
+  <tr><td>Valeur du stock</td><td>Courbe de la valeur du stock sur 30, 90 ou 180 jours, avec la valeur actuelle, la variation, le plus haut et le plus bas de la période. Un clic sur un jour ouvre les mouvements qui ont fait varier la valeur.</td><td>Direction, Audit</td></tr>
+  <tr><td>Ventes et encaissements</td><td>Courbes du réservé, du facturé et de l'encaissé, regroupées par semaine au-delà de 30 jours. Une carte <strong>Reste à encaisser</strong> s'affiche en orange s'il reste de l'argent à recevoir. Un clic sur un point ouvre, selon la courbe la plus proche : les réservations faites, les factures émises ou les factures encaissées ce jour-là (ou cette semaine-là).</td><td>Direction, Audit</td></tr>
 </table>
 <div class="note warn"><b>Lire les chiffres</b>La valeur passée du stock est <strong>estimée</strong> : elle est recalculée à partir des mouvements, au coût actuel de chaque article. Les quantités par dépôt additionnent toutes les unités (sacs, litres, pièces) : elles donnent un ordre de grandeur, pas un total physique.</div>
 <h2>Plus bas sur la page</h2>
@@ -204,7 +204,7 @@
 <figure><img src="img/article-commandes.png" alt=""><figcaption>Fiche d'un article : position de stock, prix et valeur, derniers mouvements, stock par site et dépôt (avec la marchandise en transit), réservations et commandes fournisseurs en cours.</figcaption></figure>
 <ul>
   <li><strong>Position de stock</strong> : bon état, réservé, non réservé, mauvais état. La jauge montre en vert le non réservé, en bleu le réservé ; le repère orange marque le seuil d'alerte.</li>
-  <li><strong>Prix et valeur</strong> : prix de vente, coût d'achat (coût moyen pondéré), marge unitaire, valeur du stock. Les coûts ne sont visibles que de la Direction, du Gestionnaire de stock et de l'Audit ; le Magasinier ne voit pas ce bloc.</li>
+  <li><strong>Prix et valeur</strong> : prix de vente, coût d'achat (coût moyen pondéré), marge unitaire, valeur du stock. Les coûts ne sont visibles que de la Direction et de l'Audit ; le Magasinier ne voit pas ce bloc.</li>
   <li><strong>Derniers mouvements</strong> : chaque ligne rappelle le numéro de son bon de stock ; un clic ouvre le bon.</li>
   <li><strong>Stock par site et dépôt</strong> : quand l'article est tenu dans plusieurs sites, une ligne de total par site précède ses dépôts.</li>
   <li><strong>Boutons</strong> : Entrée, Sortie, Réserver ; le menu « Plus » donne Transfert, Inventaire, Déclassement, Modifier, Désactiver.</li>
@@ -235,7 +235,7 @@
   <li>Vérifiez la sélection à droite, puis Enregistrer. Le logiciel crée le bon de stock de cette saisie et affiche sa fiche, prête à imprimer.</li>
 </ol>
 <div class="note warn"><b>Une vente ne se saisit pas ici</b>La sortie de stock d'une vente est créée automatiquement par la livraison d'une réservation. Une sortie manuelle avec le motif « Vente » est refusée, pour éviter de sortir deux fois la même marchandise.</div>
-<div class="note"><b>Coût d'achat</b>À chaque entrée d'achat, le coût unitaire saisi met à jour le coût moyen pondéré de l'article, qui sert à valoriser le stock. Le Magasinier saisit les quantités ; le coût est vu et renseigné par la Direction ou le Gestionnaire de stock.</div>
+<div class="note"><b>Coût d'achat</b>À chaque entrée d'achat, le coût unitaire saisi met à jour le coût moyen pondéré de l'article, qui sert à valoriser le stock. Le Magasinier saisit les quantités ; le coût est vu et renseigné par la Direction.</div>
 <h2>Transferts entre sites <span class="new">NOUVEAU</span></h2>
 <figure><img src="img/transfert.png" alt=""><figcaption>Un transfert en transit : le site d'arrivée contrôle les quantités reçues et valide ; tant que rien n'est reçu, l'expédition peut être annulée.</figcaption></figure>
 <p>Un transfert entre deux dépôts du même site se fait immédiatement. Entre deux sites, il se fait en deux temps, pour que la marchandise sur la route ne soit comptée nulle part par erreur.</p>
@@ -265,7 +265,7 @@
 <ul>
   <li>Le répertoire des bons se filtre par type, dépôt, fournisseur, justificatif et période. Il compte les bons qui n'ont pas encore de justificatif.</li>
   <li>Le justificatif est facultatif : PDF, JPG ou PNG, 8 Mo au plus, un seul fichier par bon (un nouveau dépôt remplace le précédent).</li>
-  <li>Les coûts et la valeur du bon n'apparaissent que sur un bon d'entrée, pour la Direction, le Gestionnaire de stock et l'Audit.</li>
+  <li>Les coûts et la valeur du bon n'apparaissent que sur un bon d'entrée, pour la Direction et l'Audit.</li>
 </ul>
 <div class="note warn"><b>Un bon ne se modifie pas</b>Une erreur se corrige par un bon inverse (une sortie pour annuler une entrée de trop) ou par un inventaire. La trace des deux opérations est conservée.</div>
 <div class="note"><b>Ventes</b>La livraison d'une réservation a déjà son bon de livraison, et un retour client son avoir : ces mouvements n'ont pas de bon de stock en plus.</div>
@@ -274,16 +274,16 @@
 <h1><span class="n">7</span>Clients et fournisseurs</h1>
 <h2>Clients</h2>
 <p>Les clients sont des entreprises. Chaque fiche porte le nom, le contact, le téléphone et l'adresse, repris sur les factures et les bons de livraison.</p>
-<p>La fiche client présente son compte : total facturé, total payé, solde restant dû, réservations et derniers paiements. La liste des clients affiche le solde de chacun. Les clients sont consultés par la Direction, le Gestionnaire de stock et le Financier.</p>
+<p>La fiche client présente son compte : total facturé, total payé, solde restant dû, réservations et derniers paiements. La liste des clients affiche le solde de chacun. Les clients sont consultés par la Direction et le Financier.</p>
 <h2>Fournisseurs</h2>
 <figure><img src="img/fournisseurs.png" alt=""><figcaption>Les fournisseurs, avec leurs entrées et ce qui leur reste dû.</figcaption></figure>
 <p>Les fournisseurs servent à rattacher les entrées d'achat. La liste indique pour chacun le nombre d'entrées, la date de la dernière et ce qui lui reste dû (marchandise reçue non payée). La fiche du fournisseur rappelle cette dette et mène à ses commandes à payer. Le rapport « Approvisionnements » détaille les achats par fournisseur.</p>
 <h2>Commandes fournisseurs <span class="new">NOUVEAU</span></h2>
 <figure><img src="img/cf-liste.png" alt=""><figcaption>Les commandes fournisseurs : à recevoir, en retard, montant commandé et dû aux fournisseurs.</figcaption></figure>
 <div class="grid2"><figure><img src="img/cf-nouvelle.png" alt=""><figcaption>Nouvelle commande : fournisseur, dépôt de livraison, articles avec quantité et coût.</figcaption></figure><figure><img src="img/cf-fiche.png" alt=""><figcaption>Fiche d'une commande en partie reçue : réception, paiement au fournisseur, clôture et suivi.</figcaption></figure></div>
-<p>Menu <b>Commandes fournisseurs</b>. La Direction et le Gestionnaire de stock passent la commande : fournisseur, dépôt de livraison, date prévue, articles avec quantité et coût unitaire. Le bon de commande s'imprime en PDF.</p>
+<p>Menu <b>Commandes fournisseurs</b>. La Direction passe la commande : fournisseur, dépôt de livraison, date prévue, articles avec quantité et coût unitaire. Le bon de commande s'imprime en PDF.</p>
 <ul>
-<li><b>Réceptionner</b> (Magasinier, Gestionnaire, Direction) : on saisit les quantités arrivées, même partielles. Elles entrent en stock en bon état, au coût de la commande, sur un bon d'entrée. La commande passe à « Reçue en partie », puis « Reçue ». On ne reçoit jamais plus que le reste commandé.</li>
+<li><b>Réceptionner</b> (Magasinier, Direction) : on saisit les quantités arrivées, même partielles. Elles entrent en stock en bon état, au coût de la commande, sur un bon d'entrée. La commande passe à « Reçue en partie », puis « Reçue ». On ne reçoit jamais plus que le reste commandé.</li>
 <li><b>Payer le fournisseur</b> (Direction, Financier) : la dépense sort d'un compte de trésorerie. Une avance est possible jusqu'au total commandé ; une fois la commande reçue, le paiement est limité à la valeur reçue.</li>
 <li><b>Annuler</b> une commande tant que rien n'est reçu ni payé, ou <b>Clôturer</b> une commande reçue en partie quand le reste n'est plus attendu.</li>
 </ul>
@@ -291,7 +291,7 @@
 
 <!-- 8 -->
 <h1><span class="n">8</span>Réservations</h1>
-<p>La réservation est le point de départ de toute vente. Elle met le stock de côté pour le client et crée aussitôt sa facture. Seuls la Direction et le Gestionnaire de stock réservent.</p>
+<p>La réservation est le point de départ de toute vente. Elle met le stock de côté pour le client et crée aussitôt sa facture. Seuls la Direction et le Financier réservent.</p>
 <h2>Créer une réservation</h2>
 <figure><img src="img/reservation-new.png" alt=""><figcaption>Nouvelle réservation : la recherche d'article montre, pour le dépôt choisi, le disponible, le stock réel et la quantité déjà réservée.</figcaption></figure>
 <ol class="steps">
@@ -327,7 +327,7 @@
 <p>La fiche facture reprend le bandeau de la réservation : chiffres clés, <b>parcours de la vente</b> et <b>prochaine étape</b>. Sous le document, les <b>bons de livraison</b> ont les mêmes boutons (<b>Bon</b>, <b>Faire signer</b>, <b>Bon signé</b>) : on peut faire signer un bon sans quitter la facture. Le Financier voit les bons et les bons signés, mais le dépôt reste réservé à ceux qui livrent.</p>
 <ul>
   <li><strong>Imprimer</strong> : le bouton PDF affiche la facture, prête à imprimer ou à envoyer, avec le logo et les cadres de signature (chapitre 12).</li>
-  <li><strong>Modifier les montants</strong> : la Direction, le Gestionnaire de stock et le Financier peuvent corriger la facture ligne par ligne (prix unitaire et remise). Les totaux, la TVA et le reste à payer sont recalculés.</li>
+  <li><strong>Modifier les montants</strong> : la Direction et le Financier peuvent corriger la facture ligne par ligne (prix unitaire et remise). Les totaux, la TVA et le reste à payer sont recalculés.</li>
   <li><strong>Répertoire</strong> : le menu Factures liste toutes les factures avec leur total, le payé, le reste à payer et l'échéance.</li>
 </ul>
 <table>
@@ -339,7 +339,7 @@
   <tr><td>Annulée</td><td>La réservation a été annulée.</td></tr>
 </table>
 <h2>Encaisser un paiement</h2>
-<p>L'encaissement est fait par la Direction, le Gestionnaire de stock ou le Financier.</p>
+<p>L'encaissement est fait par la Direction ou le Financier.</p>
 <ol class="steps">
   <li>Ouvrez la réservation ou sa facture.</li>
   <li>Dans le bloc Paiements, saisissez le montant (le reste à payer est proposé), le mode de paiement, la date et la référence du paiement.</li>
@@ -350,7 +350,7 @@
 
 <!-- 10 -->
 <h1><span class="n">10</span>Livraisons et bon signé</h1>
-<p>Une réservation peut être livrée en une fois ou en plusieurs. Chaque livraison produit son propre bon de livraison (BL-AAAA-0001) et sort la marchandise du stock. La livraison est faite par la Direction, le Gestionnaire de stock ou le Magasinier.</p>
+<p>Une réservation peut être livrée en une fois ou en plusieurs. Chaque livraison produit son propre bon de livraison (BL-AAAA-0001) et sort la marchandise du stock. La livraison est faite par la Direction ou le Magasinier.</p>
 <h2>Encaisser dans un autre site <span class="new">NOUVEAU</span></h2>
 <figure><img src="img/fact-encaissement.png" alt=""><figcaption>Facture confiée à la caisse de Lubumbashi : la carte Encaissement indique le compte qui encaisse ; on peut changer de compte ou reprendre la facture.</figcaption></figure>
 <p>Exemple : le client est livré à Lubumbashi mais paie à Kinshasa. Sur la fiche de la facture, carte <strong>Encaissement</strong>, le site de la facture choisit le compte qui encaissera (par exemple la Caisse 1 de Kinshasa ; les comptes sont groupés par site), ajoute une remarque, puis <strong>Confier la facture</strong>.</p>
@@ -415,7 +415,7 @@
 
 <!-- 13 -->
 <h1><span class="n">13</span>Rapports</h1>
-<p>Les rapports sont réservés à la Direction, au Gestionnaire de stock et à l'Audit. Le Financier n'a que les rapports Réservations et Approvisionnement ; dans ces rapports, une ligne n'ouvre pas la fiche article pour lui. Chacun se filtre (période, dépôt, catégorie selon le rapport) et s'exporte en Excel ou en PDF.</p>
+<p>Les rapports sont réservés à la Direction et à l'Audit. Le Financier n'a que les rapports Réservations et Approvisionnement ; dans ces rapports, une ligne n'ouvre pas la fiche article pour lui. Chacun se filtre (période, dépôt, catégorie selon le rapport) et s'exporte en Excel ou en PDF.</p>
 <table>
   <tr><th>Rapport</th><th>Ce qu'il montre</th></tr>
   <tr><td>Produits en bon état</td><td>Stock vendable de chaque article : ce qui est réservé et ce qui reste disponible, avec sa valeur.</td></tr>
@@ -445,8 +445,8 @@
 <p>Sous la liste des sites, la case <strong>Préfixer les numéros par le code du site</strong> fait porter aux nouveaux documents le code de leur site, avec un compteur par site : FAC-2026-0001 devient FAC-LSH-2026-0001. Cela vaut pour les réservations, factures, bons de livraison, avoirs, mouvements et bons de stock, transferts entre sites, mouvements et clôtures de trésorerie. Les numéros déjà attribués ne changent pas. Le code d'un site ne contient que des lettres et des chiffres (10 au plus) ; le changer démarre une nouvelle série pour ce site.</p>
 <h2>Utilisateurs</h2>
 <figure><img src="img/user-caisses.png" alt=""><figcaption>Fiche d'un utilisateur en quatre étapes (identité, connexion, rôle, périmètre), avec le récapitulatif qui suit la saisie.</figcaption></figure>
-<p>La Direction crée les comptes, attribue à chacun son rôle (chapitre 3 : Direction, Gestionnaire de stock, Magasinier, Financier, Consultation, Audit) et active ou désactive un compte. Chaque compte se connecte avec un <strong>nom d'utilisateur</strong> (3 à 60 caractères : lettres sans accent, chiffres, point, tiret ou souligné, par exemple « cluca ») ou avec son <strong>e-mail</strong> : l'un des deux suffit, et chacun est unique. Un compte désactivé ne peut plus se connecter ; son historique est conservé.</p>
-<p><strong>Sites accessibles</strong> : cochez sur la fiche de l'utilisateur les sites où il travaille. Il ne voit alors que le stock, les mouvements, les bons, les réservations, les factures et les livraisons des dépôts de ces sites, et ne saisit un mouvement ou une réservation que dans ces dépôts. Un transfert peut toutefois envoyer de la marchandise vers un dépôt d'un autre site. Aucun site coché : l'utilisateur voit tous les sites. La <strong>Direction</strong> et l'<strong>Audit</strong> voient toujours tous les sites.</p>
+<p>La Direction crée les comptes, attribue à chacun son rôle (chapitre 3 : Direction, Magasinier, Financier, Audit), choisi dans une liste déroulante, et active ou désactive un compte. Chaque compte se connecte avec un <strong>nom d'utilisateur</strong> (3 à 60 caractères : lettres sans accent, chiffres, point, tiret ou souligné, par exemple « cluca ») ou avec son <strong>e-mail</strong> : l'un des deux suffit, et chacun est unique. Un compte désactivé ne peut plus se connecter ; son historique est conservé.</p>
+<p><strong>Sites accessibles</strong> : dans la liste déroulante du bloc Périmètre, cochez les sites où l'utilisateur travaille. Il ne voit alors que le stock, les mouvements, les bons, les réservations, les factures et les livraisons des dépôts de ces sites, et ne saisit un mouvement ou une réservation que dans ces dépôts. Un transfert peut toutefois envoyer de la marchandise vers un dépôt d'un autre site. « Tous les sites » est coché par défaut. La liste <strong>Caisses tenues</strong> fonctionne de la même façon et ne propose que les caisses des sites cochés. La <strong>Direction</strong> et l'<strong>Audit</strong> voient toujours tous les sites.</p>
 <h2>Import des référentiels <span class="new">NOUVEAU</span></h2>
 <p>Pour démarrer vite, ou ajouter beaucoup de fiches d'un coup, la Direction encode les référentiels dans Excel puis les importe : <b>Administration › Import des référentiels</b>.</p>
 <ol>
@@ -529,7 +529,7 @@
 <p>Les boutons <strong>Rapport Excel</strong> et <strong>Rapport d'audit (PDF)</strong> produisent un rapport des filtres en cours : synthèse et périmètre, indice de conformité, tableau des contrôles, tableau des auteurs et règles appliquées. La piste d'audit s'exporte aussi seule, ligne par ligne.</p>
 <!-- 16 -->
 <h1><span class="n">16</span>Trésorerie <span class="new">NOUVEAU</span></h1>
-<p>Le menu <strong>Trésorerie</strong> suit l'argent de l'entreprise, compte par compte : <strong>Caisse principale</strong> (espèces), <strong>Mobile money</strong> et <strong>Banque</strong>. La Direction et le Financier y saisissent ; le Gestionnaire de stock et l'Audit consultent ; le Magasinier et la Consultation n'y ont pas accès.</p>
+<p>Le menu <strong>Trésorerie</strong> suit l'argent de l'entreprise, compte par compte : <strong>Caisse principale</strong> (espèces), <strong>Mobile money</strong> et <strong>Banque</strong>. La Direction et le Financier y saisissent ; l'Audit consulte ; le Magasinier n'y a pas accès.</p>
 <p>Le menu compte trois entrées : <strong>Tableau de bord</strong> (où en est-on ?), <strong>Comptes de trésorerie</strong> (le répertoire de tous les comptes) et <strong>Mouvements</strong> (l'historique). La <strong>Caisse du jour</strong> s'ouvre depuis le répertoire, la fiche d'une caisse ou le tableau de bord.</p>
 <h2>Le répertoire des comptes</h2>
 <p>Un tableau de tous les comptes : nature, numéro, solde, entrées et sorties du jour, nombre de mouvements et état (pour une caisse, son statut de clôture avec un bouton <strong>Caisse du jour</strong>). Il se filtre par nature et par état (actifs par défaut), se trie par colonne et se recherche par nom, code ou numéro. Au-dessus, les totaux suivent les filtres : solde total, espèces, mobile money, banque, entrées et sorties du jour, nombre de comptes. <strong>Excel</strong> et <strong>PDF</strong> exportent la liste filtrée avec ces totaux et les filtres appliqués. Un clic sur une ligne ouvre la fiche du compte. La Direction y ajoute un compte (bouton <strong>Ajouter un compte</strong>).</p>
@@ -633,7 +633,7 @@
   <tr><td>Une réservation livrée, même en partie, ne s'annule plus.</td><td>La marchandise est chez le client : on passe par un retour et un avoir.</td></tr>
   <tr><td>Un article qui a un historique se désactive, il ne se supprime pas.</td><td>Les mouvements et factures passés doivent rester lisibles.</td></tr>
   <tr><td>Un dépôt non vide ne se désactive pas.</td><td>Son stock deviendrait invisible.</td></tr>
-  <tr><td>Le Magasinier ne voit que des quantités.</td><td>Les prix, coûts et paiements restent à la Direction, au Gestionnaire et au Financier.</td></tr>
+  <tr><td>Le Magasinier ne voit que des quantités.</td><td>Les prix, coûts et paiements restent à la Direction et au Financier.</td></tr>
 </table>
 
 <!-- 18 -->
