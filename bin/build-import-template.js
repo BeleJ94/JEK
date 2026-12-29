@@ -39,7 +39,10 @@ const SHEETS = [
   ['Accès sites', 'Une ligne par utilisateur et par site qu\'il peut voir. Sans ligne : tous les sites.', [
     { h: 'Utilisateur', w: 18, req: 1, ref: ['Utilisateurs', 0, 1] }, { h: 'Nom complet', w: 26, look: ['Utilisateurs', 'name'] },
     { h: 'Site', w: 12, req: 1, ref: ['Sites', 0, 1] }, { h: 'Nom du site', w: 24, look: ['Sites', 2] }]],
-  ['Accès caisses', 'Une ligne par utilisateur et par caisse qu\'il tient (encaissements).', [
+  ['Accès dépôts', 'Pour les Magasiniers : une ligne par utilisateur et par dépôt. Sans ligne : tous les dépôts de ses sites.', [
+    { h: 'Utilisateur', w: 18, req: 1, ref: ['Utilisateurs', 0, 1] }, { h: 'Nom complet', w: 26, look: ['Utilisateurs', 'name'] },
+    { h: 'Dépôt', w: 12, req: 1, ref: ['Dépôts', 0, 1] }, { h: 'Nom du dépôt', w: 24, look: ['Dépôts', 2] }]],
+  ['Accès caisses', 'Une ligne par utilisateur et par caisse qu\'il tient (encaissements). Sans effet pour un Magasinier.', [
     { h: 'Utilisateur', w: 18, req: 1, ref: ['Utilisateurs', 0, 1] }, { h: 'Nom complet', w: 26, look: ['Utilisateurs', 'name'] },
     { h: 'Caisse', w: 12, req: 1, ref: ['Caisses', 0, 1] }, { h: 'Nom de la caisse', w: 26, look: ['Caisses', 2] }]],
   ['Articles', 'Référence unique. Catégorie issue de la feuille Catégories. Laisser la référence vide pour une numérotation automatique (ART-0001…).', [
@@ -70,7 +73,7 @@ const line = (a, b, bold) => { help.getCell('B' + r).value = a; help.getCell('C'
 line('Ordre', 'Feuille et liaisons', 1);
 const links = {
   'Sites': '—', 'Dépôts': 'Site → Sites', 'Catégories': '—', 'Caisses': 'Site → Sites', 'Utilisateurs': '—',
-  'Accès sites': 'Utilisateur → Utilisateurs ; Site → Sites', 'Accès caisses': 'Utilisateur → Utilisateurs ; Caisse → Caisses',
+  'Accès sites': 'Utilisateur → Utilisateurs ; Site → Sites', 'Accès dépôts': 'Utilisateur → Utilisateurs ; Dépôt → Dépôts', 'Accès caisses': 'Utilisateur → Utilisateurs ; Caisse → Caisses',
   'Articles': 'Catégorie → Catégories', 'Stock initial': 'Article → Articles ; Dépôt → Dépôts', 'Clients': '—', 'Fournisseurs': '—',
 };
 SHEETS.forEach(([name, intro], i) => line((i + 1) + '. ' + name, (links[name] !== '—' ? 'Liaisons : ' + links[name] + '. ' : '') + intro));

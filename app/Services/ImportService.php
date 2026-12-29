@@ -32,6 +32,7 @@ final class ImportService
         'Utilisateurs' => ['identifiant' => 'username', 'e-mail' => 'email', 'prénom' => 'first_name', 'nom' => 'last_name', 'rôle' => 'role',
             'langue' => 'locale', 'actif' => 'is_active'],
         'Accès sites' => ['utilisateur' => 'user', 'site' => 'site'],
+        'Accès dépôts' => ['utilisateur' => 'user', 'dépôt' => 'warehouse'],
         'Accès caisses' => ['utilisateur' => 'user', 'caisse' => 'account'],
         'Articles' => ['référence' => 'sku', 'désignation' => 'name', 'catégorie' => 'category', 'unité' => 'unit', 'code-barres' => 'barcode',
             'coût d\'achat' => 'cost', 'prix de vente' => 'price', 'tva' => 'tax_enabled', 'taux tva %' => 'tax_rate',
@@ -95,12 +96,12 @@ final class ImportService
         $this->stats = array_fill_keys(self::sheets(), ['created' => 0, 'updated' => 0, 'skipped' => 0]);
         $committed = false;
         try {
-            $this->db->transaction(function () use ($sheets, $commit): void {
+            $this->db->transaction(function () use ($sheets, $book, $commit): void {
                 $this->importSites($sheets['Sites']);
                 $this->importWarehouses($sheets['Dépôts']);
                 $this->importCategories($sheets['Catégories']);
                 $this->importAccounts($sheets['Caisses']);
-                $this->importUsers($sheets['Utilisateurs'], $sheets['Accès sites'], $sheets['Accès caisses']);
+                $this->importUsers($sheets['Utilisateurs'], $sheets['Accès sites'], $sheets['Accès caisses'], isset($book['Accès dépôts']) ? $sheets['Accès dépôts'] : null);
                 $this->importProducts($sheets['Articles']);
                 $this->importStock($sheets['Stock initial']);
                 $this->importParties('Clients', $sheets['Clients'], 'customers', fn (?int $id, array $d): int => $this->reference->saveCustomer($id, $d));
@@ -205,7 +206,8 @@ final class ImportService
         }
     }
 
-    private function importUsers(array $rows, array $siteRows, array $accountRows): void
+    /** $warehouseRows = null : modèle d'avant la feuille « Accès dépôts » ; les dépôts déjà attribués sont gardés. */
+    private function importUsers(array $rows, array $siteRows, array $accountRows, ?array $warehouseRows): void
     {
         // Accès : identifiant => sites / caisses (les codes inconnus sont signalés sur leur feuille).
         $sites = [];
@@ -222,6 +224,13 @@ final class ImportService
                 $accounts[mb_strtolower($r['data']['user'] ?? '')][] = $account;
             }
         }
+        $warehouses = [];
+        foreach ($warehouseRows ?? [] as $r) {
+            $warehouse = $this->link('Accès dépôts', $r['line'], 'warehouses', 'code', $r['data']['warehouse'] ?? '', 'warehouse', true);
+            if ($warehouse !== false && $warehouse !== null) {
+                $warehouses[mb_strtolower($r['data']['user'] ?? '')][] = $warehouse;
+            }
+        }
         $known = [];
         foreach ($rows as $r) {
             $d = $r['data'];
@@ -235,7 +244,10 @@ final class ImportService
             $id = $id !== null && $id !== false ? (int) $id : null;
             $input = ['username' => $d['username'] ?? '', 'email' => $d['email'] ?? '', 'first_name' => $d['first_name'] ?? '', 'last_name' => $d['last_name'] ?? '',
                 'role' => $role, 'locale' => ($d['locale'] ?? '') !== '' ? mb_strtolower($d['locale']) : 'fr', 'is_active' => $this->yes($d['is_active'] ?? '', true),
-                'sites' => $sites[$login] ?? [], 'accounts' => $accounts[$login] ?? []];
+                'sites' => $sites[$login] ?? [], 'accounts' => $accounts[$login] ?? [], 'warehouses' => $warehouses[$login] ?? []];
+            if ($warehouseRows === null && $id !== null) {
+                $input['warehouses'] = $this->keptWarehouses($id, $input['sites']);
+            }
             if ($id === null) {
                 $password = self::password();
                 $ok = $this->save('Utilisateurs', $r['line'], null, fn () => $this->users->create($input + ['password' => $password]));
@@ -246,13 +258,21 @@ final class ImportService
                 $this->save('Utilisateurs', $r['line'], $id, fn () => $this->users->update($id, $input + ['password' => '']));
             }
         }
-        foreach ([['Accès sites', $siteRows], ['Accès caisses', $accountRows]] as [$sheet, $list]) {
+        foreach ([['Accès sites', $siteRows], ['Accès dépôts', $warehouseRows ?? []], ['Accès caisses', $accountRows]] as [$sheet, $list]) {
             foreach ($list as $r) {
                 if (!isset($known[mb_strtolower($r['data']['user'] ?? '')])) {
                     $this->error($sheet, $r['line'], t('import.why_user', ['value' => $r['data']['user'] ?? '']), 'user', t('import.fix_user'));
                 }
             }
         }
+    }
+
+    /** Dépôts déjà attribués à l'utilisateur, sur les sites du fichier (aucun site = tous). @param list<int> $sites @return list<int> */
+    private function keptWarehouses(int $userId, array $sites): array
+    {
+        $rows = $this->db->fetchAll('SELECT w.id, w.site_id FROM user_warehouses uw JOIN warehouses w ON w.id = uw.warehouse_id WHERE uw.user_id = :u', ['u' => $userId]);
+
+        return array_values(array_map(static fn (array $w): int => (int) $w['id'], array_filter($rows, static fn (array $w): bool => $sites === [] || in_array((int) $w['site_id'], $sites, true))));
     }
 
     private function importProducts(array $rows): void

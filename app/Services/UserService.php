@@ -48,6 +48,7 @@ final class UserService
             $id = $this->users->create($data, password_hash((string) $data['password'], PASSWORD_DEFAULT));
             $this->users->setSites($id, $data['sites']);
             $this->users->setAccounts($id, $data['accounts']);
+            $this->users->setWarehouses($id, $data['warehouses']);
             unset($data['password']);
             $this->logger->log('create', 'user', $id, null, $data, (string) ($data['username'] ?? $data['email']));
 
@@ -66,9 +67,11 @@ final class UserService
             $before = $this->users->find($id) ?? throw HttpException::notFound();
             $before['sites'] = $this->users->siteIds($id);
             $before['accounts'] = $this->users->accountIds($id);
+            $before['warehouses'] = $this->users->warehouseIds($id);
             $this->users->update($id, $data);
             $this->users->setSites($id, $data['sites']);
             $this->users->setAccounts($id, $data['accounts']);
+            $this->users->setWarehouses($id, $data['warehouses']);
             if ($data['password'] !== null) {
                 $this->users->updatePassword($id, password_hash($data['password'], PASSWORD_DEFAULT));
             }
@@ -99,12 +102,14 @@ final class UserService
         }
         $data['sites'] = $this->sites($input['sites'] ?? [], $data['role']);
         $data['accounts'] = $this->accounts($input['accounts'] ?? [], $data['role'], $data['sites']);
+        $data['warehouses'] = $this->warehouses($input['warehouses'] ?? [], $data['role'], $data['sites']);
 
         return $data;
     }
 
     /**
-     * Caisses tenues : comptes existants, sur les sites de l'utilisateur s'il en a. Rien pour la Direction et l'Audit.
+     * Caisses tenues : comptes existants, sur les sites de l'utilisateur s'il en a. Rien pour la Direction et l'Audit
+     * (ils voient tout), ni pour le Magasinier (il n'a pas accès à la trésorerie ; il a des dépôts).
      * Aucune caisse cochée = tous les comptes de ses sites.
      *
      * @param list<int> $sites
@@ -112,18 +117,45 @@ final class UserService
      */
     private function accounts(mixed $input, string $role, array $sites): array
     {
-        if (in_array($role, [Role::Admin->value, Role::Audit->value], true) || !is_array($input)) {
+        if (in_array($role, [Role::Admin->value, Role::Audit->value, Role::Clerk->value], true) || !is_array($input)) {
             return [];
         }
-        $known = array_column($this->users->treasuryAccounts(), 'site_id', 'id');
+
+        return $this->ofSites($input, array_column($this->users->treasuryAccounts(), 'site_id', 'id'), $sites, 'accounts', t('users.error_account_site'));
+    }
+
+    /**
+     * Dépôts du Magasinier, sur ses sites s'il en a ; rien pour les autres rôles. Aucun dépôt coché = tous ceux de ses sites.
+     *
+     * @param list<int> $sites
+     * @return list<int>
+     */
+    private function warehouses(mixed $input, string $role, array $sites): array
+    {
+        if ($role !== Role::Clerk->value || !is_array($input)) {
+            return [];
+        }
+
+        return $this->ofSites($input, array_column($this->reference->warehouses(), 'site_id', 'id'), $sites, 'warehouses', t('users.error_warehouse_site'));
+    }
+
+    /**
+     * Identifiants connus et situés sur les sites retenus (aucun site = tous).
+     *
+     * @param array<int, int|string> $known identifiant => site
+     * @param list<int> $sites
+     * @return list<int>
+     */
+    private function ofSites(array $input, array $known, array $sites, string $field, string $siteError): array
+    {
         $ids = [];
         foreach ($input as $value) {
             $id = is_scalar($value) ? (int) $value : 0;
             if (!isset($known[$id])) {
-                throw Validator::fail('accounts', 'in');
+                throw Validator::fail($field, 'in');
             }
             if ($sites !== [] && !in_array((int) $known[$id], $sites, true)) {
-                throw ValidationException::withMessage('accounts', t('users.error_account_site'));
+                throw ValidationException::withMessage($field, $siteError);
             }
             $ids[$id] = $id;
         }

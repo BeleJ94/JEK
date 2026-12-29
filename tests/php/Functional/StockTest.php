@@ -395,6 +395,48 @@ final class StockTest extends DatabaseTestCase
         self::assertSame(422, $off->status);
     }
 
+    /** Magasinier relié à un dépôt : il ne voit et ne saisit que là, mais peut transférer vers un autre dépôt ; jamais de caisse. */
+    public function testClerkIsLimitedToTheirWarehouses(): void
+    {
+        $admin = $this->sessionFor($this->admin);
+        $product = $this->product(['name' => 'Ciment 50 kg']);
+        $this->move(['type' => 'in', 'product_id' => $product, 'quantity' => '10']);
+        $this->move(['type' => 'in', 'product_id' => $product, 'quantity' => '4', 'warehouse_id' => $this->second]);
+        $site = (int) $this->value('SELECT site_id FROM warehouses WHERE id = :w', ['w' => $this->second]);
+        $this->http($admin, 'POST', '/settings/sites', ['code' => 'LSH', 'name' => 'Lubumbashi', 'is_active' => '1']);
+        $other = (int) $this->value("SELECT id FROM sites WHERE code = 'LSH'");
+        $account = $this->db->insert("INSERT INTO treasury_accounts (site_id, code, name, kind, opening_balance, opened_on, balance) VALUES (:s, 'K1', 'Caisse K1', 'cash', 0, '2026-01-01', 0)", ['s' => $site]);
+
+        $clerk = $this->createUser('clerk', 'depot@test.local');
+        $base = ['first_name' => 'Dépôt', 'last_name' => 'Deux', 'email' => 'depot@test.local', 'role' => 'clerk', 'locale' => 'fr', 'is_active' => '1', 'warehouses' => [(string) $this->second]];
+        self::assertSame(422, $this->http($admin, 'POST', "/users/$clerk", ['sites' => [(string) $other]] + $base, self::AJAX)->status, 'Dépôt hors des sites cochés');
+        self::assertSame(422, $this->http($admin, 'POST', "/users/$clerk", ['warehouses' => ['99999']] + $base, self::AJAX)->status);
+        self::assertSame(302, $this->http($admin, 'POST', "/users/$clerk", $base + ['accounts' => [(string) $account]])->status);
+        self::assertSame($this->second, (int) $this->value('SELECT warehouse_id FROM user_warehouses WHERE user_id = :u', ['u' => $clerk]));
+        self::assertSame(0, (int) $this->value('SELECT COUNT(*) FROM user_accounts WHERE user_id = :u', ['u' => $clerk]), 'Pas de caisse pour un magasinier');
+        $form = $this->http($admin, 'GET', "/users/$clerk/edit")->body;
+        self::assertStringContainsString('<div class="field" data-uf-for="warehouses">', $form);
+        self::assertStringContainsString('<div class="field" data-uf-for="accounts" hidden>', $form);
+
+        $session = $this->sessionFor($clerk);
+        $data = json_decode($this->http($session, 'GET', '/products/data?draw=1&start=0&length=10')->body, true);
+        self::assertSame(4.0, (float) $data['data'][0]['quantity']);
+        self::assertSame(1, json_decode($this->http($session, 'GET', '/movements/data?draw=1&start=0&length=10')->body, true)['recordsTotal']);
+        self::assertSame(200, $this->http($session, 'GET', '/')->status);
+        try {
+            $this->move(['type' => 'out', 'product_id' => $product, 'quantity' => '1', 'reason' => 'loss'], $clerk);
+            self::fail('Sortie hors de ses dépôts acceptée');
+        } catch (ValidationException $e) {
+            self::assertArrayHasKey('warehouse_id', $e->errors);
+        }
+        $this->move(['type' => 'transfer', 'product_id' => $product, 'quantity' => '1', 'warehouse_id' => $this->second, 'to_warehouse_id' => 1], $clerk);
+        self::assertSame(11.0, $this->level($product));
+
+        // Devenu Financier : ses dépôts sont retirés.
+        self::assertSame(302, $this->http($admin, 'POST', "/users/$clerk", ['role' => 'finance'] + $base)->status);
+        self::assertSame(0, (int) $this->value('SELECT COUNT(*) FROM user_warehouses WHERE user_id = :u', ['u' => $clerk]));
+    }
+
     /**
      * Transfert entre sites en deux temps : l'expédition sort le stock (en transit), la réception l'entre au site
      * d'arrivée ; un manque exige une note et reste un écart ; une expédition annulée revient au dépôt d'origine.

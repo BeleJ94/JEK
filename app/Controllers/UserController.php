@@ -60,6 +60,7 @@ final class UserController extends Controller
         $user = $this->users->find($this->id($params)) ?? throw HttpException::notFound();
         $user['sites'] = $this->users->siteIds((int) $user['id']);
         $user['accounts'] = $this->users->accountIds((int) $user['id']);
+        $user['warehouses'] = $this->users->warehouseIds((int) $user['id']);
 
         return $this->form($user, (int) $user['id']);
     }
@@ -81,6 +82,7 @@ final class UserController extends Controller
             'minPassword' => UserService::MIN_PASSWORD,
             'sites' => $this->reference->sites(),
             'accounts' => $this->users->treasuryAccounts(),
+            'warehouses' => $this->reference->warehouses(),
         ]);
     }
 }

@@ -138,6 +138,21 @@ final class UserRepository extends Repository
         }
     }
 
+    /** @return list<int> dépôts d'un magasinier ; vide = tous ceux de ses sites */
+    public function warehouseIds(int $userId): array
+    {
+        return array_map('intval', array_column($this->db->fetchAll('SELECT warehouse_id FROM user_warehouses WHERE user_id = :u ORDER BY warehouse_id', ['u' => $userId]), 'warehouse_id'));
+    }
+
+    /** @param list<int> $warehouseIds */
+    public function setWarehouses(int $userId, array $warehouseIds): void
+    {
+        $this->db->execute('DELETE FROM user_warehouses WHERE user_id = :u', ['u' => $userId]);
+        foreach ($warehouseIds as $warehouseId) {
+            $this->db->execute('INSERT INTO user_warehouses (user_id, warehouse_id) VALUES (:u, :w)', ['u' => $userId, 'w' => $warehouseId]);
+        }
+    }
+
     /** @return list<array{id: int, name: string, site_id: int, site_name: string, is_active: int}> comptes proposés sur la fiche utilisateur */
     public function treasuryAccounts(): array
     {

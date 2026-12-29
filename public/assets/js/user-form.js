@@ -1,6 +1,6 @@
 /*
- * Fiche utilisateur : récapitulatif en direct, rôle global (Direction, Audit) qui replie le périmètre, caisses
- * limitées aux sites cochés, mot de passe (afficher, générer, robustesse) et nom d'utilisateur proposé à la création.
+ * Fiche utilisateur : récapitulatif en direct, rôle global (Direction, Audit) qui replie le périmètre, dépôts
+ * (Magasinier) ou caisses (autres rôles) limités aux sites cochés, mot de passe (afficher, générer, robustesse) et nom d'utilisateur proposé à la création.
  */
 (function () {
   'use strict';
@@ -53,6 +53,9 @@
     var box = $('[data-uf-global]'), body = $('[data-uf-scope-body]');
     if (box) box.hidden = !global;
     if (body) body.hidden = global;
+    // Magasinier : des dépôts, pas de caisse ; les autres rôles : l'inverse.
+    var clerk = checked.value === 'clerk';
+    $$('[data-uf-for]').forEach(function (el) { el.hidden = global || (el.dataset.ufFor === 'warehouses') !== clerk; });
     scope();
   }
 
@@ -60,19 +63,22 @@
   function scope() {
     var sites = $$('input[name="sites[]"]:checked');
     var siteIds = sites.map(function (s) { return s.value; });
-    // Caisses : seules celles des sites retenus restent proposées.
+    // Dépôts et caisses : seuls ceux des sites retenus restent proposés.
     $$('.uf-pick__group').forEach(function (group) {
       group.hidden = siteIds.length > 0 && siteIds.indexOf(group.dataset.site) === -1;
       if (group.hidden) group.querySelectorAll('input').forEach(function (i) { i.checked = false; });
     });
     var accounts = $$('input[name="accounts[]"]:checked');
+    var warehouses = $$('input[name="warehouses[]"]:checked');
     var list = function (items) { return items.map(function (i) { return i.dataset.name; }).join(', '); };
     pick('sites', list(sites) || d.tPickSites, !sites.length);
     pick('accounts', list(accounts) || d.tPickAccounts, !accounts.length);
+    pick('warehouses', list(warehouses) || d.tPickWarehouses, !warehouses.length);
     var checked = chosenRole();
     var global = checked && checked.dataset.global === '1';
     set('sites', global ? d.tEverything : (list(sites) || d.tAllSites));
     set('accounts', global ? d.tEverything : (list(accounts) || d.tAllAccounts));
+    set('warehouses', list(warehouses) || d.tAllWarehouses);
   }
 
   function pick(key, text, all) {
@@ -158,7 +164,7 @@
   });
   form.addEventListener('change', function (e) {
     if (e.target.name === 'role') role();
-    else if (e.target.name === 'sites[]' || e.target.name === 'accounts[]') scope();
+    else if (['sites[]', 'accounts[]', 'warehouses[]'].indexOf(e.target.name) !== -1) scope();
     else identity();
   });
 

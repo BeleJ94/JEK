@@ -13,6 +13,7 @@ use App\Domain\Role;
  *
  *  - sites autorisés : la Direction et l'Audit voient tous les sites ; les autres voient les sites qui leur sont
  *    affectés (user_sites), ou tous les sites s'ils n'en ont aucun ;
+ *  - dépôts du magasinier (user_warehouses) : s'il en a, il ne voit que ceux-là, et les sites où ils se trouvent ;
  *  - site choisi : le sélecteur du haut de page (session « site_id ») restreint l'affichage à un seul site autorisé.
  *
  * Les listes (stock, mouvements, bons, réservations, rapports, accueil) se lisent sur les dépôts du site choisi, ou de
@@ -28,6 +29,8 @@ final class SiteScope
     private ?array $allowed = null;
     /** @var ?list<int> caisses de l'utilisateur, null = tous les comptes de ses sites */
     private ?array $accounts = null;
+    /** @var ?list<int> dépôts de l'utilisateur, null = tous ceux de ses sites */
+    private ?array $warehouses = null;
     /** @var array<int, int> dépôt => site */
     private array $warehouseSites = [];
     /** @var ?array<int, array{id: int, code: string, name: string}> */
@@ -89,7 +92,7 @@ final class SiteScope
         return $this->warehousesOf($this->siteIds());
     }
 
-    /** @return ?list<int> dépôts des sites autorisés (null = tous) */
+    /** @return ?list<int> dépôts autorisés (null = tous) */
     public function allowedWarehouseIds(): ?array
     {
         return $this->warehousesOf($this->allowedSiteIds());
@@ -102,7 +105,7 @@ final class SiteScope
         return $allowed === null || in_array($siteId, $allowed, true);
     }
 
-    /** Le dépôt appartient à un site autorisé (fiches, saisies). */
+    /** Le dépôt fait partie des dépôts autorisés (fiches, saisies). */
     public function allowsWarehouse(int $warehouseId): bool
     {
         $allowed = $this->allowedWarehouseIds();
@@ -217,7 +220,8 @@ final class SiteScope
         }
         $this->load();
 
-        return array_keys(array_filter($this->warehouseSites, static fn (int $site): bool => in_array($site, $sites, true)));
+        return array_keys(array_filter($this->warehouseSites, fn (int $site, int $id): bool => in_array($site, $sites, true)
+            && ($this->warehouses === null || in_array($id, $this->warehouses, true)), ARRAY_FILTER_USE_BOTH));
     }
 
     private function load(): void
@@ -240,5 +244,12 @@ final class SiteScope
         $this->accounts = $accounts === [] ? null : $accounts;
         $sites = array_map('intval', array_column($this->db->fetchAll('SELECT site_id FROM user_sites WHERE user_id = :u ORDER BY site_id', ['u' => $user->id]), 'site_id'));
         $this->allowed = $sites === [] ? null : $sites;
+        $warehouses = array_map('intval', array_column($this->db->fetchAll('SELECT warehouse_id FROM user_warehouses WHERE user_id = :u ORDER BY warehouse_id', ['u' => $user->id]), 'warehouse_id'));
+        if ($warehouses !== []) {
+            $this->warehouses = $warehouses;
+            // Sites réduits à ceux de ses dépôts : le sélecteur ne propose pas un site où il n'a rien.
+            $of = array_values(array_unique(array_intersect_key($this->warehouseSites, array_flip($warehouses))));
+            $this->allowed = $this->allowed === null ? $of : array_values(array_intersect($this->allowed, $of));
+        }
     }
 }

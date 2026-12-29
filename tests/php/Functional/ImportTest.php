@@ -17,6 +17,7 @@ final class ImportTest extends DatabaseTestCase
         'Caisses' => ['Code *', 'Nom *', 'Type *', 'Site *', 'Nom du site', 'Numéro (compte, téléphone)', 'Solde d\'ouverture', 'Date d\'ouverture *', 'Actif'],
         'Utilisateurs' => ['Identifiant *', 'E-mail', 'Prénom *', 'Nom *', 'Rôle *', 'Langue', 'Actif'],
         'Accès sites' => ['Utilisateur *', 'Nom complet', 'Site *', 'Nom du site'],
+        'Accès dépôts' => ['Utilisateur *', 'Nom complet', 'Dépôt *', 'Nom du dépôt'],
         'Accès caisses' => ['Utilisateur *', 'Nom complet', 'Caisse *', 'Nom de la caisse'],
         'Articles' => ['Référence', 'Désignation *', 'Catégorie', 'Unité *', 'Code-barres', 'Coût d\'achat', 'Prix de vente', 'TVA', 'Taux TVA %', 'Seuil d\'alerte', 'Notes', 'Actif'],
         'Stock initial' => ['Article (référence) *', 'Désignation', 'Dépôt *', 'Nom du dépôt', 'Quantité *', 'Coût unitaire', 'État'],
@@ -55,6 +56,7 @@ final class ImportTest extends DatabaseTestCase
             'Caisses' => [['GC1', 'Caisse Goma', 'Caisse', 'GOM', '', '', '250', '01/12/2026', '']],
             'Utilisateurs' => [['mkasongo', 'm.kasongo@test.local', 'Marie', 'Kasongo', 'Financier', 'fr', ''], ['pmbala', '', 'Paul', 'Mbala', 'Magasinier', '', '']],
             'Accès sites' => [['mkasongo', '', 'GOM', '']],
+            'Accès dépôts' => [['pmbala', '', 'GOM-D1', '']],
             'Accès caisses' => [['mkasongo', '', 'GC1', '']],
             'Articles' => [['CIM-50', 'Ciment 50 kg', 'Ciments', 'sac', '', '8', '12', 'Non', '', '10', '', '']],
             'Stock initial' => [['CIM-50', '', 'GOM-D1', '', '40', '', 'Bon']],
@@ -79,6 +81,7 @@ final class ImportTest extends DatabaseTestCase
         self::assertSame([$site], array_map('intval', array_column($this->db->fetchAll('SELECT site_id FROM user_sites WHERE user_id = :u', ['u' => $user]), 'site_id')));
         self::assertSame((int) $account['id'], (int) $this->value('SELECT account_id FROM user_accounts WHERE user_id = :u', ['u' => $user]));
         self::assertSame('clerk', $this->value("SELECT role FROM users WHERE username = 'pmbala'"));
+        self::assertSame($warehouse, (int) $this->value("SELECT uw.warehouse_id FROM user_warehouses uw JOIN users u ON u.id = uw.user_id WHERE u.username = 'pmbala'"));
         $product = $this->row("SELECT p.*, c.name AS category FROM products p JOIN categories c ON c.id = p.category_id WHERE p.sku = 'CIM-50'");
         self::assertSame(['Ciments', 12.0, 10.0], [$product['category'], (float) $product['price'], (float) $product['alert_threshold']]);
         self::assertSame(40.0, (float) $this->value('SELECT quantity FROM stock_levels WHERE product_id = :p AND warehouse_id = :w', ['p' => $product['id'], 'w' => $warehouse]));
