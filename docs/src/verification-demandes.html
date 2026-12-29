@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>J-HESABU · Vérification de vos 17 demandes</title>
+<link rel="stylesheet" href="doc.css">
+<style>
+  @page { margin: 14mm 15mm 16mm; }
+  body { font-size: 9pt; line-height: 1.42; }
+  .top { display: flex; align-items: center; gap: 14px; border-bottom: 2px solid #0b3bc6; padding-bottom: 9px; margin-bottom: 11px; }
+  .top img { height: 13mm; } .top div { margin-left: auto; text-align: right; }
+  .top strong { display: block; font-size: 15pt; line-height: 1.2; color: #0b3bc6; } .top span { color: #6b7280; font-size: 8.5pt; }
+  h2.part { font-size: 13pt; margin: 0 0 8px; padding: 5px 10px; background: #0b3bc6; color: #fff; border-radius: 4px; }
+  h2.part.brk { break-before: page; }
+  h2.sub { font-size: 11pt; margin: 12px 0 4px; }
+  table { font-size: 8.5pt; margin: 4px 0 8px; } th { padding: 4px 7px; } td { padding: 3.6px 7px; }
+  .sum td:nth-child(1) { color: #0b3bc6; width: 32px; } .sum td:nth-child(2) { width: 43%; }
+  .ok { color: #15803d; font-weight: 600; } .chk { color: #b45309; font-weight: 600; }
+  .req { border: 1px solid #d5dbea; border-radius: 6px; padding: 8px 11px 9px; margin-bottom: 9px; break-inside: avoid; }
+  .req header { display: flex; align-items: center; gap: 9px; margin-bottom: 5px; }
+  .req header b { background: #eef2fd; color: #0b3bc6; border-radius: 4px; padding: 1px 7px; white-space: nowrap; }
+  .req header strong { font-size: 10.5pt; }
+  .cols.big { grid-template-columns: 1fr 92mm; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 16px; margin: 4px 0 8px; }
+  .grid div { display: flex; align-items: center; border-bottom: 1px solid #e5e7eb; padding: 4px 2px; } .grid b { color: #0b3bc6; width: 26px; }
+  .grid span { margin-left: auto; font-size: 8pt; color: #4b5563; } .grid i { display: inline-block; width: 10px; height: 10px; border: 1px solid #6b7280; border-radius: 2px; margin: 0 4px 0 9px; vertical-align: -1px; }
+  .cols { display: grid; grid-template-columns: 1fr 72mm; gap: 12px; align-items: center; } .cols.slim { grid-template-columns: 1fr 45mm; }
+  .req p { margin: 0 0 4px; } .path { color: #0b3bc6; font-weight: 600; }
+  .req ol { margin: 0 0 4px; padding-left: 17px; } .req li { margin-bottom: 1px; }
+  .res { background: #effaf3; border-left: 3px solid #16a34a; padding: 4px 8px; margin-top: 5px !important; }
+  .req img { display: block; width: 100%; border: 1px solid #e0e4ec; border-radius: 4px; }
+  .req img.wide { margin-top: 7px; } .req img.mid { width: 125mm; margin: 7px auto 0; }
+  .note { padding: 6px 11px; margin: 7px 0 9px; }
+  .lines div { border-bottom: 1px solid #c3c8d2; height: 7.5mm; }
+  .sign div { height: 28mm; }
+</style>
+</head>
+<body>
+<div class="top"><img src="../../public/assets/img/logo.png" alt="J-HESABU"><div><strong>Vérification de vos 17 demandes</strong><span>Où les trouver, comment les tester · 29 décembre 2026</span></div></div>
+
+<p>Vos 17 demandes ont été traitées. Ce document indique, pour chacune, <b>le chemin dans le menu</b>, <b>le test à faire</b> et <b>le résultat attendu</b>. Cochez vos résultats en dernière page et renvoyez-la-nous. Les captures montrent des données d'exemple.</p>
+
+<table class="sum">
+<tr><th>N°</th><th>Votre demande</th><th>Où la voir</th><th>État</th></tr>
+<tr><td>A1</td><td>Valeur totale du stock, bon et mauvais état</td><td>Tableau de bord</td><td class="ok">Fait</td></tr>
+<tr><td>A2</td><td>Se connecter tous au même moment</td><td>Page de connexion</td><td class="chk">À vérifier ensemble</td></tr>
+<tr><td>A3</td><td>Dépôts du magasinier, au lieu de la caisse</td><td>Administration › Utilisateurs</td><td class="ok">Fait</td></tr>
+<tr><td>A4</td><td>Date et quantité des approvisionnements</td><td>Rapports › Approvisionnements</td><td class="ok">Fait</td></tr>
+<tr><td>A5</td><td>Deuxième magasinier ou financier par site</td><td>Administration › Utilisateurs</td><td class="ok">Fait</td></tr>
+<tr><td>A6</td><td>Modifier son mot de passe</td><td>Icône clé, en haut à droite</td><td class="ok">Fait</td></tr>
+<tr><td>A7</td><td>Impression sur POS (ticket)</td><td>Administration › Impression</td><td class="chk">Fait, à essayer sur votre imprimante</td></tr>
+<tr><td>A8</td><td>Rapport détaillé par arrivage</td><td>Rapports › Approvisionnements</td><td class="ok">Fait</td></tr>
+<tr><td>F1</td><td>Le Financier ne voit que sa caisse</td><td>Trésorerie › Tableau de bord</td><td class="ok">Fait</td></tr>
+<tr><td>F2</td><td>Facture partielle avec le reste à payer</td><td>Réservations › fiche › Paiements</td><td class="ok">Fait</td></tr>
+<tr><td>F3</td><td>Le magasinier voit la facture payée</td><td>Livraisons › À livrer</td><td class="ok">Fait</td></tr>
+<tr><td>F4</td><td>Retirer « Livraisons » chez le Financier</td><td>Menu du Financier</td><td class="ok">Fait</td></tr>
+<tr><td>F5</td><td>Libellé « Vente » dans les recettes</td><td>Trésorerie › Tableau de bord › Recette</td><td class="ok">Fait</td></tr>
+<tr><td>F6</td><td>Franc congolais (CDF) et euro</td><td>Paiements, caisses, taux de change</td><td class="ok">Fait</td></tr>
+<tr><td>M1</td><td>Motif « Vente » dans les sorties</td><td>Tableau de bord › Sortie de stock</td><td class="ok">Fait</td></tr>
+<tr><td>M2</td><td>Pas de sortie sans reçu de caisse</td><td>Tableau de bord › Sortie de stock</td><td class="ok">Fait</td></tr>
+<tr><td>M3</td><td>Pas d'opération indépendante du magasinier</td><td>Mouvements › Demandes du dépôt</td><td class="ok">Fait</td></tr>
+</table>
+
+<h2 class="sub">Avant de commencer (Direction)</h2>
+<ol class="steps">
+<li><b>Coûts d'achat :</b> renseignez-les sur les articles qui n'en ont pas. Un article sans coût compte pour 0 $ dans la valeur du stock.</li>
+<li><b>Caisses :</b> rattachez la caisse en francs aux Financiers, et créez une caisse en euros si vous en encaissez.</li>
+<li><b>Dépôts :</b> choisissez le dépôt de chaque magasinier dans sa fiche utilisateur.</li>
+<li><b>Trois comptes :</b> prévoyez un compte Direction, un Financier et un Magasinier du même site.</li>
+</ol>
+<div class="note warn"><b>Les tests sont enregistrés pour de vrai</b>Créez un client « TEST », utilisez de petites quantités et notez les numéros obtenus. Si une rubrique n'apparaît pas dans la barre du haut, ouvrez « Plus ».</div>
+
+<h2 class="part brk">Direction (Admin)</h2>
+
+<section class="req"><header><b>A1</b><strong>Valeur totale du stock</strong></header>
+<div class="cols"><div>
+<p class="path">Tableau de bord › carte « Valeur du stock »</p>
+<ol><li>Lisez le total, puis le détail bon état et mauvais état.</li><li>Passez de USD à CDF ou EUR, en haut à droite.</li></ol>
+<p class="res">Total = bon état + mauvais état, dans la monnaie choisie.</p>
+</div><img src="img/verif-stock.png" alt=""></div></section>
+
+<section class="req"><header><b>A2</b><strong>Connexion de plusieurs personnes en même temps</strong></header>
+<p>Le logiciel ne limite pas le nombre de personnes connectées. Deux comptes ouverts dans le <b>même navigateur</b> se remplacent : c'est sans doute ce que vous avez constaté. Autre cause possible : cinq mots de passe erronés bloquent le compte 15 minutes.</p>
+<ol><li>Connectez deux comptes sur <b>deux ordinateurs</b>, ou dans deux navigateurs différents (Chrome et Edge).</li><li>Travaillez des deux côtés pendant quelques minutes.</li></ol>
+<p class="res">Les deux personnes restent connectées. Sinon, notez l'heure, les deux comptes et le message affiché.</p></section>
+
+<section class="req"><header><b>A3 · A5</b><strong>Dépôts du magasinier, et plusieurs personnes par site</strong></header>
+<div class="cols"><div>
+<p class="path">Administration › Utilisateurs › Nouvel utilisateur</p>
+<ol><li>Choisissez le rôle « Magasinier » : la liste « Dépôts » s'affiche, sans caisse.</li><li>Cochez son site et son dépôt, puis créez le compte.</li><li>Créez un deuxième magasinier sur le même site.</li><li>Faites de même avec le rôle « Financier » : la liste des caisses s'affiche.</li></ol>
+<p class="res">Le magasinier est rattaché à ses dépôts, le financier à ses caisses. Aucun nombre maximum par site.</p>
+</div><img src="img/verif-depots.png" alt=""></div></section>
+
+<section class="req"><header><b>A4 · A8</b><strong>Approvisionnements, arrivage par arrivage</strong></header>
+<p class="path">Rapports › Approvisionnements › vue « Détail »</p>
+<ol><li>Choisissez la période, et si besoin le fournisseur ou le dépôt.</li><li>Cliquez sur un bon d'entrée pour l'ouvrir. Exportez en Excel ou en PDF.</li></ol>
+<p class="res">Une ligne par arrivage : date, bon d'entrée, article, quantité, état, dépôt, fournisseur et montant. « Cumul par article » donne les totaux.</p>
+<img class="wide" src="img/verif-approvisionnement.png" alt=""></section>
+
+<section class="req"><header><b>A6</b><strong>Modifier son mot de passe</strong></header>
+<div class="cols slim"><div>
+<p class="path">Icône clé, en haut à droite › Mon mot de passe</p>
+<ol><li>Saisissez le mot de passe actuel, puis deux fois le nouveau (10 caractères au moins).</li><li>Déconnectez-vous, puis reconnectez-vous.</li></ol>
+<p class="res">Le nouveau mot de passe fonctionne, l'ancien est refusé. Chaque utilisateur peut le faire lui-même.</p>
+</div><img src="img/mot-de-passe.png" alt=""></div></section>
+
+<section class="req"><header><b>A7</b><strong>Impression sur POS</strong></header>
+<div class="cols slim"><div>
+<p class="path">Administration › Impression</p>
+<ol><li>Choisissez le format de chaque caisse et de chaque dépôt : A4, ticket 80 mm ou ticket 58 mm.</li><li>Cliquez sur « Ticket d'essai » et imprimez-le sur votre imprimante.</li><li>Encaissez un paiement : le reçu s'ouvre dans le format choisi.</li></ol>
+<p class="res">Le ticket sort entier, lisible, à la bonne largeur. L'essai sur votre matériel reste à faire : indiquez-nous le modèle en dernière page.</p>
+</div><img src="img/ticket.png" alt=""></div></section>
+
+<h2 class="part brk">Financier</h2>
+
+<section class="req"><header><b>F1 · F4</b><strong>Sa caisse seulement, et sans le menu Livraisons</strong></header>
+<div class="cols"><div>
+<p class="path">Trésorerie › Tableau de bord</p>
+<ol><li>Connectez-vous avec un compte Financier rattaché à une seule caisse.</li><li>Ouvrez aussi Comptes de trésorerie et Mouvements.</li></ol>
+<p class="res">Seule sa caisse apparaît, jamais celle d'un autre site. « Livraisons » n'est plus dans son menu.</p>
+</div><img src="img/verif-caisse.png" alt=""></div>
+<img class="wide" src="img/verif-menu-financier.png" alt=""></section>
+
+<section class="req"><header><b>F2</b><strong>Facture partielle avec le reste à payer</strong></header>
+<p class="path">Réservations › ouvrir la réservation du client TEST › Paiements</p>
+<ol><li>Saisissez un montant inférieur au total, puis cliquez sur « Encaisser ». Le reçu de caisse s'ouvre.</li><li>Dans la liste des paiements, cliquez sur l'icône document pour ouvrir la facture partielle.</li></ol>
+<p class="res">La facture partielle reprend le numéro d'origine, suivi de son rang (FAC-2026-0001-1, puis -2), et indique le reste à payer.</p>
+<img class="mid" src="img/facture-partielle.png" alt=""></section>
+
+<section class="req"><header><b>F5</b><strong>Catégorie « Vente » dans les recettes</strong></header>
+<div class="cols big"><div>
+<p class="path">Trésorerie › Tableau de bord › bouton « Recette »</p>
+<ol><li>Choisissez la catégorie « Vente », en tête de liste.</li><li>Cherchez le client ou son numéro de facture, puis enregistrez.</li></ol>
+<p class="res">L'argent entre en caisse, la dette du client baisse et son reçu est créé, en une seule saisie.</p>
+</div><img src="img/verif-recette.png" alt=""></div></section>
+
+<section class="req"><header><b>F6</b><strong>Franc congolais et euro</strong></header>
+<div class="cols"><div>
+<p class="path">Administration › Taux de change (Direction)<br>Réservations › fiche › Paiements (Financier)</p>
+<ol><li>La Direction saisit le taux du jour.</li><li>Le Financier choisit la monnaie du client : le montant se calcule seul.</li><li>Il encaisse en francs.</li></ol>
+<p class="res">Le montant entre dans la caisse de cette monnaie et réduit la dette en dollars, au taux affiché. Sans caisse dans une monnaie, celle-ci reste inactive.</p>
+</div><img src="img/paiement-francs.png" alt=""></div></section>
+
+<h2 class="part brk">Magasinier</h2>
+
+<section class="req"><header><b>F3</b><strong>Le magasinier voit ce qui est payé</strong></header>
+<p class="path">Livraisons › À livrer</p>
+<ol><li>Une fois la facture payée par le Financier, ouvrez cette liste avec le compte Magasinier du même site.</li><li>Cherchez le client par son nom, sa facture ou son reçu.</li></ol>
+<p class="res">La commande payée porte la mention « À livrer ». <b>L'impression n'est pas obligatoire</b> : le client peut donner son nom ou son numéro.</p>
+<img class="wide" src="img/verif-a-livrer.png" alt=""></section>
+
+<section class="req"><header><b>M1 · M2</b><strong>Sortie pour vente, seulement après paiement</strong></header>
+<p class="path">Tableau de bord › Sortie de stock › motif « Vente »</p>
+<ol><li>Cherchez le reçu de caisse (REC-…) ou le client, vérifiez la quantité, puis cliquez sur « Livrer ».</li><li>Essayez avec une commande non soldée.</li></ol>
+<p class="res">Commande payée : le stock baisse et le bon de livraison est créé. Commande non soldée : elle reste « En attente de paiement », sauf si le Financier a autorisé la livraison à crédit.</p>
+<img class="wide" style="width:90%;margin-inline:auto" src="img/verif-sortie.png" alt=""></section>
+
+<section class="req"><header><b>M3</b><strong>Pas d'opération indépendante</strong></header>
+<p class="path">Mouvements › Demandes du dépôt</p>
+<ol><li>Le magasinier demande une sortie sans vente (consommation interne, par exemple).</li><li>La Direction ouvre la même page, puis accepte ou refuse.</li></ol>
+<p class="res">Le stock ne bouge qu'après l'accord de la Direction. Un achat se reçoit depuis sa commande fournisseur.</p>
+<img class="wide" src="img/verif-demandes.png" alt=""></section>
+
+<h2 class="part brk">Votre retour</h2>
+<p>Cochez chaque point testé, puis renvoyez-nous cette page, avec une capture d'écran pour chaque point à revoir.</p>
+
+<div class="grid"><div><b>A1</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>A7</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>F5</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>A2</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>A8</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>F6</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>A3</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>F1</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>M1</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>A4</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>F2</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>M2</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>A5</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>F3</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>M3</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>A6</b><span><i></i>Conforme<i></i>À revoir</span></div><div><b>F4</b><span><i></i>Conforme<i></i>À revoir</span></div></div>
+
+<h2 class="sub">Détail des points à revoir</h2>
+<table><tr><th style="width:14%">N°</th><th>Ce que vous avez fait et ce que vous avez vu</th><th style="width:22%">Compte utilisé</th></tr>
+<tr><td style="height:11mm"></td><td></td><td></td></tr><tr><td style="height:11mm"></td><td></td><td></td></tr><tr><td style="height:11mm"></td><td></td><td></td></tr><tr><td style="height:11mm"></td><td></td><td></td></tr><tr><td style="height:11mm"></td><td></td><td></td></tr></table>
+
+<h2 class="sub">Deux questions pour vous</h2>
+<p><b>1. Impression POS.</b> Quel est le modèle de votre imprimante, la largeur du papier (80 ou 58 mm), et est-elle reliée à un ordinateur ou à un terminal Android ?</p>
+<div class="lines"><div></div><div></div></div>
+<p style="margin-top:12px"><b>2. Vente au comptoir.</b> Aujourd'hui, chaque vente passe par une réservation. Avez-vous besoin d'une vente rapide, sans réservation, pour les clients de passage ?</p>
+<div class="lines"><div></div><div></div></div>
+
+<h2 class="sub">Conclusion</h2>
+<div class="fill"><div>Testé par</div><div>Date des tests</div><div>Nombre de points conformes (sur 17)</div><div>Nombre de points à revoir</div></div>
+<div class="sign"><div>Pour le client : nom, date et signature</div><div>Pour BELEJ-CONSULTING : nom, date et signature</div></div>
+</body>
+</html>

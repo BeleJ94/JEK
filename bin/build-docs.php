@@ -11,6 +11,7 @@ $map = [
     'guide-utilisateur' => 'J-HESABU-Guide-utilisateur.pdf',
     'presentation' => 'J-HESABU-Presentation.pdf',
     'cahier-de-tests' => 'J-HESABU-Cahier-de-tests.pdf',
+    'verification-demandes' => 'J-HESABU-Verification-des-demandes.pdf',
 ];
 $filter = $argv[1] ?? '';
 
