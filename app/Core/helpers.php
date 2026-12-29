@@ -141,6 +141,33 @@ function format_money(mixed $value): string
     return $value === null || $value === '' ? '' : format_number($value, 2) . ' ' . currency_symbol();
 }
 
+/** Montant dans la monnaie d'un compte ou d'un paiement (USD, CDF, EUR). */
+function format_currency(mixed $value, ?string $code): string
+{
+    if ($value === null || $value === '' || $code === null || !isset(\App\Domain\Currency::FOREIGN[$code])) {
+        return format_money($value);
+    }
+
+    return format_number($value, \App\Domain\Currency::decimals($code)) . ' ' . \App\Domain\Currency::symbol($code);
+}
+
+/** Somme reçue et taux appliqué d'un paiement en francs ou en euros : « 28 000 FC · 1 $ = 2 800 FC » ; vide en dollars. */
+function payment_currency_note(array $payment): string
+{
+    $code = (string) ($payment['currency'] ?? '');
+
+    return !isset(\App\Domain\Currency::FOREIGN[$code]) || ($payment['received'] ?? null) === null ? ''
+        : format_currency($payment['received'], $code) . ' · ' . \App\Domain\Currency::sentence($code, (float) $payment['rate']);
+}
+
+/** Nom d'un compte de trésorerie, avec sa monnaie si ce n'est pas le dollar. */
+function account_label(array $account): string
+{
+    $code = (string) ($account['currency'] ?? '');
+
+    return $account['name'] . (isset(\App\Domain\Currency::FOREIGN[$code]) ? ' (' . \App\Domain\Currency::symbol($code) . ')' : '');
+}
+
 /** Valeur de stock (en dollars) affichée dans la monnaie choisie par l'utilisateur (App\Services\StockCurrency). */
 function format_stock_value(mixed $usd): string
 {

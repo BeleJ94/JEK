@@ -57,7 +57,7 @@ $today = date('Y-m-d');
                 <select id="tr-account" name="account_id" class="input" data-filter>
                     <option value=""><?= e(t('treasury.all_accounts')) ?></option>
                     <?php foreach ($accounts as $a): ?>
-                        <option value="<?= e($a['id']) ?>"<?= $sel($filters['account_id'], $a['id']) ?>><?= e($a['name']) ?></option>
+                        <option value="<?= e($a['id']) ?>"<?= $sel($filters['account_id'], $a['id']) ?>><?= e(account_label($a)) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>

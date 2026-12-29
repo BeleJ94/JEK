@@ -100,7 +100,8 @@
     ttc = Math.round(ttc * 100) / 100;
     var taxAmount = Math.round((ttc - net) * 100) / 100;
     var paid = number(deposit);
-    paid = isFinite(paid) ? paid : 0;
+    form.dataset.fxDue = String(ttc);
+    paid = isFinite(paid) ? (window.JEK.fx ? window.JEK.fx.payUsd(form) : paid) : 0;
     total('gross').textContent = money(gross);
     total('discount').textContent = gross - net > 0 ? '− ' + money(gross - net) : money(0);
     total('net').textContent = money(net);
@@ -226,8 +227,12 @@
   });
 
   form.querySelector('[data-res-pay-all]').addEventListener('click', function () {
-    deposit.value = localNumber(form.dataset.total || '0');
+    var due = Number(form.dataset.total || 0);
+    var currency = form.querySelector('[data-fx-currency]');
+    var day = form.querySelector('[name="reserved_on"]').value;
+    deposit.value = localNumber(currency && window.JEK.fx ? Core.fxFromUsd(window.JEK.fx.table(), currency.value, due, day, true) : due);
     refresh();
+    if (window.JEK.fx) window.JEK.fx.refresh(form);
   });
 
   form.addEventListener('input', function (e) { if (e.target !== search) refresh(); });

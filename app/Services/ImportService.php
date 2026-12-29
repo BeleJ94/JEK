@@ -27,7 +27,7 @@ final class ImportService
         'Sites' => ['code' => 'code', 'nom' => 'name', 'ville' => 'city', 'adresse' => 'address', 'actif' => 'is_active'],
         'Dépôts' => ['code' => 'code', 'nom' => 'name', 'site' => 'site', 'ville' => 'city', 'actif' => 'is_active'],
         'Catégories' => ['nom' => 'name', 'actif' => 'is_active'],
-        'Caisses' => ['code' => 'code', 'nom' => 'name', 'type' => 'kind', 'site' => 'site', 'numéro (compte, téléphone)' => 'number',
+        'Caisses' => ['code' => 'code', 'nom' => 'name', 'type' => 'kind', 'monnaie' => 'currency', 'site' => 'site', 'numéro (compte, téléphone)' => 'number',
             'solde d\'ouverture' => 'opening_balance', 'date d\'ouverture' => 'opened_on', 'actif' => 'is_active'],
         'Utilisateurs' => ['identifiant' => 'username', 'e-mail' => 'email', 'prénom' => 'first_name', 'nom' => 'last_name', 'rôle' => 'role',
             'langue' => 'locale', 'actif' => 'is_active'],
@@ -47,6 +47,9 @@ final class ImportService
         'direction' => 'admin', 'magasinier' => 'clerk', 'financier' => 'finance', 'audit' => 'audit',
     ];
     private const KINDS = ['caisse' => 'cash', 'mobile money' => 'mobile', 'banque' => 'bank', 'cash' => 'cash', 'mobile' => 'mobile', 'bank' => 'bank'];
+
+    /** Monnaie d'une caisse, telle qu'on l'écrit ; vide : dollar (ou monnaie déjà fixée). */
+    private const CURRENCIES = ['usd' => 'USD', '$' => 'USD', 'dollar' => 'USD', 'cdf' => 'CDF', 'fc' => 'CDF', 'franc' => 'CDF', 'eur' => 'EUR', '€' => 'EUR', 'euro' => 'EUR'];
 
     /** @var list<string> */
     private array $errors = [];
@@ -201,7 +204,7 @@ final class ImportService
             $kind = self::KINDS[mb_strtolower($d['kind'] ?? '')] ?? ($d['kind'] ?? '');
             $id = $this->idBy('treasury_accounts', 'code', mb_strtoupper($d['code'] ?? ''));
             $this->save('Caisses', $r['line'], $id, fn () => $this->treasury->saveAccount($id, ['code' => $d['code'] ?? '', 'name' => $d['name'] ?? '',
-                'kind' => $kind, 'site_id' => $site, 'number' => $d['number'] ?? '', 'opening_balance' => $this->num($d['opening_balance'] ?? ''),
+                'kind' => $kind, 'currency' => self::CURRENCIES[mb_strtolower($d['currency'] ?? '')] ?? ($d['currency'] ?? ''), 'site_id' => $site, 'number' => $d['number'] ?? '', 'opening_balance' => $this->num($d['opening_balance'] ?? ''),
                 'opened_on' => ($d['opened_on'] ?? '') !== '' ? XlsxReader::toDate($d['opened_on']) : '', 'is_active' => $this->yes($d['is_active'] ?? '', true)]));
         }
     }

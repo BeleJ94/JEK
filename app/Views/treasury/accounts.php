@@ -5,7 +5,7 @@
  * et exports Excel / PDF qui reprennent ces totaux. Une ligne ouvre la fiche du compte ; une caisse a son bouton Caisse du jour.
  * La Direction ajoute un compte (fenêtre) et le modifie depuis sa fiche.
  *
- * @var list<array> $accounts  @var bool $canEdit  @var bool $canManage
+ * @var list<array> $accounts  @var \App\Domain\RateTable $rates  @var bool $canEdit  @var bool $canManage
  */
 use App\Domain\Treasury;
 
@@ -13,7 +13,12 @@ $view->share('pageScripts', ['js/reports.js', 'js/treasury.js']);
 $icons = ['cash' => 'banknote', 'mobile' => 'smartphone', 'bank' => 'landmark'];
 $adding = old('_form') === 'new';
 $active = array_filter($accounts, static fn (array $a): bool => (bool) $a['is_active']);
-$total = array_sum(array_map(static fn (array $a): float => (float) $a['balance'], $active));
+$total = array_sum(array_map(static fn (array $a): float => (float) $a['balance_usd'], $active));
+// Monnaies proposées : le dollar et celles qui ont un taux.
+$currencyOptions = [];
+foreach (['USD', ...$rates->codes()] as $code) {
+    $currencyOptions[$code] = t('currency.' . $code);
+}
 ?>
 <div class="page-header">
     <div class="page-title">
@@ -79,6 +84,8 @@ $total = array_sum(array_map(static fn (array $a): float => (float) $a['balance'
             <?= $view->partial('partials/field', ['name' => 'name', 'labelKey' => 'fields.name', 'required' => true, 'value' => $adding ? old('name') : '', 'attrs' => ['maxlength' => 80]]) ?>
             <?= $view->partial('partials/field', ['name' => 'kind', 'labelKey' => 'treasury.kind', 'type' => 'select', 'required' => true, 'value' => $adding ? old('kind') : 'bank',
                 'options' => array_combine(Treasury::KINDS, array_map(static fn (string $k): string => t('treasury_kind.' . $k), Treasury::KINDS))]) ?>
+            <?= $view->partial('partials/field', ['name' => 'currency', 'labelKey' => 'fields.currency', 'type' => 'select', 'required' => true, 'value' => $adding ? old('currency') : 'USD',
+                'options' => $currencyOptions, 'hint' => count($currencyOptions) === 1 ? t('treasury.currency_hint_rate') : t('treasury.currency_hint')]) ?>
             <?= $view->partial('partials/field', ['name' => 'number', 'labelKey' => 'treasury.account_number', 'value' => $adding ? old('number') : '', 'attrs' => ['maxlength' => 60]]) ?>
             <?= $view->partial('partials/field', ['name' => 'opening_balance', 'labelKey' => 'treasury.opening_balance', 'type' => 'number', 'value' => $adding ? old('opening_balance') : '0', 'attrs' => ['min' => 0, 'step' => '0.01']]) ?>
             <?= $view->partial('partials/field', ['name' => 'opened_on', 'labelKey' => 'treasury.opened_on', 'type' => 'date', 'value' => $adding ? old('opened_on') : date('Y-m-d'), 'attrs' => ['max' => date('Y-m-d')]]) ?>

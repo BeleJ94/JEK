@@ -242,3 +242,19 @@ test('valeurs du stock : converties dans la monnaie choisie, à l\'écran et dan
   }
   assert.equal(Tables.cellText(col('value'), row).replace(/\s/g, ' '), '25,00 $');
 });
+
+test('monnaies : taux du jour, conversion et arrondi comme sur le serveur', () => {
+  const table = { CDF: { perUsd: true, rates: [['2026-02-01', 2500], ['2026-01-01', 2800]] }, EUR: { perUsd: false, rates: [['2026-01-01', 1.25]] } };
+  const plain = (s) => s.replace(/[\u00a0\u202f]/g, ' ');
+  assert.equal(Core.fxRate(table, 'CDF', '2026-01-31'), 2800);
+  assert.equal(Core.fxRate(table, 'CDF', '2026-02-01'), 2500);
+  assert.equal(Core.fxRate(table, 'CDF', '2025-12-31'), null);
+  assert.equal(Core.fxToUsd(table, 'CDF', 140000, '2026-01-15'), 50);
+  assert.equal(Core.fxFromUsd(table, 'CDF', 3.33, '2026-01-15', true), 9324);
+  assert.equal(Core.fxFromUsd(table, 'EUR', 10, '2026-01-15'), 8);
+  assert.equal(Core.fxFromUsd(table, 'USD', 10, '2026-01-15'), 10);
+  assert.equal(plain(Core.formatCurrency(140000, 'CDF', 'fr')), '140 000 FC');
+  assert.equal(plain(Core.formatCurrency(12.5, 'USD', 'fr')), '12,50 $');
+  assert.equal(plain(Core.fxSentence(table, 'CDF', 2800, 'fr')), '1 $ = 2 800 FC');
+  assert.equal(plain(Core.fxSentence(table, 'EUR', 1.25, 'fr')), '1 € = 1,25 $');
+});

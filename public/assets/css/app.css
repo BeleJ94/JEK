@@ -3470,6 +3470,7 @@ table[data-table="products"] .qty--out { color: var(--st-danger); }
 .row-actions .btn { padding: 0 8px; }
 .input-unit { display: inline-flex; align-items: center; min-width: 44px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface-alt); color: var(--text-muted); font-size: .875rem; white-space: nowrap; }
 .input-unit:empty { display: none; }
+.input.input--currency { flex: 0 0 auto; width: auto; min-width: 64px; }
 .inline-new { margin: var(--space-4) 0 0; padding-top: var(--space-4); border-top: 1px dashed var(--border); }
 
 /* À réapprovisionner (accueil) */
@@ -3661,7 +3662,8 @@ table[data-table="products"] .qty--out { color: var(--st-danger); }
 .sd-foot__notes { padding: 12px 14px; display: grid; gap: 10px; }
 .sd-foot__notes .field { gap: 2px; }
 .sd-foot__notes textarea.input { resize: vertical; }
-.sd-deposit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 8px 12px; align-items: end; }
+.sd-deposit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 8px 12px; align-items: start; }
+.sd-deposit > .btn { margin-top: 23px; }
 .sd-totals { padding: 12px 14px; margin: 0; }
 .sd-totals dl { margin: 0; }
 .sd-totals div, .sd-totals dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: .875rem; }
@@ -3803,8 +3805,8 @@ a.pf-fig:hover .pf-fig__value { color: var(--accent); }
 .st-sites { margin-bottom: var(--space-4); }
 .st-row select.input { padding-right: 22px; }
 .st-list--cat .st-row { grid-template-columns: minmax(0, 1fr) 56px 40px 28px; }
-.st-list--acc .st-row { grid-template-columns: 84px minmax(0, 1.4fr) minmax(0, .8fr) minmax(0, .9fr) minmax(0, 1.1fr) 130px 40px 28px; }
-.st-list--acc .st-row--new { grid-template-columns: 84px minmax(0, 1.4fr) minmax(0, .8fr) minmax(0, .9fr) minmax(0, 1.1fr) 130px 68px; }
+.st-list--acc .st-row { grid-template-columns: 84px minmax(0, 1.4fr) minmax(0, .8fr) 88px minmax(0, .9fr) minmax(0, 1.1fr) 130px 56px 40px; }
+.st-list--acc .st-row--new { grid-template-columns: 84px minmax(0, 1.4fr) minmax(0, .8fr) 88px minmax(0, .9fr) minmax(0, 1.1fr) 130px 104px; }
 .st-text { padding-left: 9px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st-row--head { padding: 0 0 5px; font-size: .6563rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--text-muted); }
 .st-row--head span:not(.num) { padding-left: 9px; }

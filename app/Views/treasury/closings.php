@@ -11,7 +11,7 @@
  */
 use App\Domain\Treasury;
 
-$view->share('pageScripts', ['js/treasury.js']);
+$view->share('pageScripts', ['js/currency.js', 'js/treasury.js']);
 $today = date('Y-m-d');
 if ($account === null): ?>
 <div class="page-header"><div class="page-title"><span class="page-title__icon"><i data-lucide="banknote"></i></span><div><h1><?= e(t('treasury.closings')) ?></h1></div></div></div>
@@ -41,13 +41,17 @@ if ($closed) {
 } else {
     $hint = ['info', 'info', t('treasury.hint_open')];
 }
-$money = static fn (float $v): string => format_money($v);
+// Tout se lit et se compte dans la monnaie de la caisse.
+$currency = (string) $account['currency'];
+$money = static fn (float $v): string => format_currency($v, $currency);
+$noteCurrency = $currency === \App\Domain\Currency::REFERENCE ? currency_code() : $currency;
+$step = \App\Domain\Currency::decimals($currency) === 0 ? '1' : '0.01';
 ?>
-<div class="fx-head cash-head" data-cashbook data-book="<?= e(json_encode(['account' => $account['name'], 'day' => $day] + $book)) ?>" data-expected="<?= e($expected) ?>">
+<div class="fx-head cash-head" data-cashbook data-book="<?= e(json_encode(['account' => account_label($account), 'currency' => $currency, 'day' => $day] + $book)) ?>" data-expected="<?= e($expected) ?>">
     <div class="fx-head__top">
         <span class="page-title__icon"><i data-lucide="banknote"></i></span>
         <div>
-            <h1 class="fx-head__title"><?= e($account['name']) ?></h1>
+            <h1 class="fx-head__title"><?= e(account_label($account)) ?></h1>
             <div class="fx-head__meta">
                 <span><?= e(ucfirst(format_date($day))) ?></span>
                 <?php if ($closed): ?>
@@ -62,7 +66,7 @@ $money = static fn (float $v): string => format_money($v);
         <form class="fx-head__actions" method="get" action="<?= e(url('/treasury/closings')) ?>">
             <?php if (count($accounts) > 1): ?>
                 <select name="account_id" class="input input--sm" data-autosubmit aria-label="<?= e(t('treasury.account')) ?>">
-                    <?php foreach ($accounts as $a): ?><option value="<?= e($a['id']) ?>"<?= (int) $a['id'] === $id ? ' selected' : '' ?>><?= e($a['name']) ?></option><?php endforeach; ?>
+                    <?php foreach ($accounts as $a): ?><option value="<?= e($a['id']) ?>"<?= (int) $a['id'] === $id ? ' selected' : '' ?>><?= e(account_label($a)) ?></option><?php endforeach; ?>
                 </select>
             <?php else: ?><input type="hidden" name="account_id" value="<?= e($id) ?>"><?php endif; ?>
             <span class="fx-nav">
@@ -148,11 +152,11 @@ $money = static fn (float $v): string => format_money($v);
                     <div class="cash-close__body">
                         <div class="tr-sum"><span><?= e(t('treasury.expected')) ?></span><strong><?= e($money($expected)) ?></strong></div>
                         <label for="cl-counted" class="cash-close__label"><?= e(t('treasury.counted_question')) ?></label>
-                        <input id="cl-counted" type="number" name="counted" min="0" step="0.01" inputmode="decimal" class="input cash-close__amount" value="<?= e(old('counted')) ?>" placeholder="0" data-count-amount<?= $hasCount ? ' readonly' : '' ?>>
+                        <input id="cl-counted" type="number" name="counted" min="0" step="<?= e($step) ?>" inputmode="decimal" class="input cash-close__amount" value="<?= e(old('counted')) ?>" placeholder="0" data-count-amount<?= $hasCount ? ' readonly' : '' ?>>
                         <details class="cash-notes-box" data-count-notes-box<?= $hasCount ? ' open' : '' ?>>
-                            <summary><?= e(t('treasury.count_by_notes')) ?> <small class="muted">(<?= e(currency_code()) ?>)</small></summary>
+                            <summary><?= e(t('treasury.count_by_notes')) ?> <small class="muted">(<?= e($noteCurrency) ?>)</small></summary>
                             <div class="tr-notes">
-                                <?php foreach (Treasury::denominations(currency_code()) as $value): $key = Treasury::denominationKey($value); $domId = str_replace('.', '-', $key); ?>
+                                <?php foreach (Treasury::denominations($noteCurrency) as $value): $key = Treasury::denominationKey($value); $domId = str_replace('.', '-', $key); ?>
                                     <label for="dn-<?= e($domId) ?>"><?= e(format_number($value, $value < 1 ? 2 : 0)) ?></label>
                                     <input id="dn-<?= e($domId) ?>" type="number" min="0" step="1" inputmode="numeric" class="input" name="denominations[<?= e($key) ?>]" value="<?= e($counts[$key] ?? '') ?>" data-denomination="<?= e($key) ?>" placeholder="0">
                                     <output data-line-total>—</output>
@@ -228,12 +232,13 @@ $money = static fn (float $v): string => format_money($v);
     </dialog>
     <?php endforeach; ?>
 <?php endif; ?>
-<?php if ($canWrite && $targets !== []): $mine = $dialog === 'transfer'; $targetOptions = ['' => t('treasury.choose_account')]; foreach ($targets as $tg) { $targetOptions[$tg['id']] = $tg['name']; } ?>
+<?php if ($canWrite && $targets !== []): $mine = $dialog === 'transfer'; $targetOptions = ['' => t('treasury.choose_account')]; foreach ($targets as $tg) { $targetOptions[$tg['id']] = account_label($tg); } ?>
 <dialog class="fx-dialog" id="dlg-transfer"<?= $mine ? ' data-open-on-load' : '' ?>>
     <div class="fx-dialog__head"><h2><?= e(t('treasury.add_transfer')) ?> — <?= e(format_date($day)) ?></h2>
         <button type="button" class="btn btn--sm" data-dialog-close aria-label="<?= e(t('common.cancel')) ?>"><i data-lucide="x"></i></button></div>
-    <form method="post" action="<?= e(url('/treasury')) ?>" autocomplete="off">
+    <form method="post" action="<?= e(url('/treasury')) ?>" autocomplete="off" data-fx-transfer data-fx-accounts="<?= e(json_encode([$id => $currency] + array_column($targets, 'currency', 'id'))) ?>">
         <?= csrf_field() ?>
+        <?= $view->partial('partials/fx_rates', ['rates' => $rates]) ?>
         <input type="hidden" name="type" value="transfer">
         <input type="hidden" name="account_id" value="<?= e($id) ?>">
         <input type="hidden" name="moved_on" value="<?= e($day) ?>">
@@ -242,6 +247,7 @@ $money = static fn (float $v): string => format_money($v);
         <div class="form-grid">
             <?= $view->partial('partials/field', ['name' => 'amount', 'labelKey' => 'treasury.amount', 'type' => 'number', 'required' => true, 'value' => $mine ? old('amount') : '', 'attrs' => ['min' => '0.01', 'step' => '0.01', 'inputmode' => 'decimal']]) ?>
             <?= $view->partial('partials/field', ['name' => 'to_account_id', 'labelKey' => 'treasury.to_account', 'type' => 'select', 'required' => true, 'options' => $targetOptions, 'value' => $mine ? old('to_account_id') : (count($targets) === 1 ? (string) $targets[0]['id'] : '')]) ?>
+            <?= $view->partial('treasury/received_field', ['value' => $mine ? old('received') : '']) ?>
             <?= $view->partial('partials/field', ['name' => 'label', 'labelKey' => 'treasury.label', 'class' => 'span-2', 'value' => $mine ? old('label') : '', 'attrs' => ['maxlength' => 160, 'placeholder' => t('treasury.transfer_placeholder')]]) ?>
             <?= $view->partial('partials/field', ['name' => 'document', 'labelKey' => 'treasury.document', 'value' => $mine ? old('document') : '', 'attrs' => ['maxlength' => 60]]) ?>
         </div>

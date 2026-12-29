@@ -15,9 +15,10 @@
   var t = window.JEK.t;
   var locale = window.JEK.locale;
   var esc = Core.escapeHtml;
-  var money = function (v) { return Core.formatMoney(v, locale); };
+  // code : monnaie du compte ; en dollars sans elle.
+  var money = function (v, code) { return Core.formatCurrency(v, code, locale); };
   var date = function (v) { return v ? Core.formatDate(v, locale) : '—'; };
-  var signedMoney = function (v) { var n = Number(v); return (n < 0 ? '−' : '+') + money(Math.abs(n)); };
+  var signedMoney = function (v, code) { var n = Number(v); return (n < 0 ? '−' : '+') + money(Math.abs(n), code); };
   var TYPE_TONE = { 'in': 'success', out: 'warning', transfer_in: 'info', transfer_out: 'info', adjust: 'neutral' };
   function icons() { if (window.lucide) window.lucide.createIcons(); }
   function readJson(selector) {
@@ -48,6 +49,11 @@
     if (m.reservation_reference) related.push(t('js.treasury_reservation') + ' ' + m.reservation_reference);
     if (m.linked_reference) related.push(t('js.treasury_linked', { ref: m.linked_reference, account: m.linked_account || '' }));
     if (m.closing_reference) related.push(t('js.treasury_closing') + ' ' + m.closing_reference);
+    var cur = m.currency;
+    // Compte en francs ou en euros : équivalent en dollars et taux de ce mouvement ; change : ce qui est entré ou sorti en face.
+    var foreign = [];
+    if (m.rate) foreign.push([t('js.treasury_in_dollars'), money(Math.abs(Number(m.amount_usd))) + ' · ' + Core.fxSentence({}, cur, Number(m.rate), locale)]);
+    if (m.linked_currency && m.linked_currency !== cur) foreign.push([t('js.treasury_exchange'), money(Math.abs(Number(m.linked_amount)), m.linked_currency) + ' · ' + (m.linked_account || '')]);
     var facts = [
       [t('js.date'), date(m.moved_on)],
       [t('js.treasury_account'), m.account_name + ' (' + m.account_code + ')'],
@@ -58,7 +64,7 @@
       [t('fields.document'), m.document || '—'],
       [t('js.treasury_related'), related.join(' · ') || '—'],
       [t('js.user'), (m.user_name || '—') + ' · ' + Core.formatDate(m.created_at, locale, true)]
-    ];
+    ].concat(foreign);
     var proof = hasProof
       ? '<p class="tr-proof tr-proof--ok"><i data-lucide="paperclip"></i><a href="' + esc(proofUrl) + '" target="_blank" rel="noopener">' + esc(m.proof_name) + '</a>'
         + '<small class="muted">' + esc(Core.formatDate(m.proof_at, locale, true)) + '</small></p>'
@@ -68,9 +74,9 @@
         + '<input type="file" accept="image/*,application/pdf" hidden data-proof-input></label><small class="muted">' + esc(t('js.treasury_proof_hint')) + '</small>';
     }
     var body = P.tiles([
-      [t('js.treasury_amount'), signedMoney(m.amount), Number(m.amount) < 0 ? 'danger' : 'success'],
-      [t('js.treasury_balance_before'), money(m.balance_before), ''],
-      [t('js.treasury_balance_after'), money(m.balance_after), '']
+      [t('js.treasury_amount'), signedMoney(m.amount, cur), Number(m.amount) < 0 ? 'danger' : 'success'],
+      [t('js.treasury_balance_before'), money(m.balance_before, cur), ''],
+      [t('js.treasury_balance_after'), money(m.balance_after, cur), '']
     ]) + P.section(t('js.treasury_details'), P.facts(facts)) + P.section(t('js.treasury_proof'), proof);
 
     window.JEK.openSheet({
@@ -79,7 +85,7 @@
       href: m.reservation_id ? Core.fillUrl(root.dataset.reservationUrl, { id: m.reservation_id }) : null,
       sheet: function () {
         return { title: t('js.treasury_sheet_title') + ' ' + m.reference, subtitle: m.account_name,
-          sections: [{ title: t('js.treasury_details'), facts: [[t('js.treasury_amount'), signedMoney(m.amount)], [t('js.treasury_balance_before'), money(m.balance_before)], [t('js.treasury_balance_after'), money(m.balance_after)]]
+          sections: [{ title: t('js.treasury_details'), facts: [[t('js.treasury_amount'), signedMoney(m.amount, cur)], [t('js.treasury_balance_before'), money(m.balance_before, cur)], [t('js.treasury_balance_after'), money(m.balance_after, cur)]]
             .concat(facts).concat([[t('js.treasury_proof'), hasProof ? m.proof_name : t('js.treasury_proof_none')]]) }] };
       },
       onOpen: function (popup) {
@@ -108,12 +114,13 @@
     var account = entry.querySelector('[data-balance-for]');
     var amount = entry.elements.amount;
     var hint = account && account.closest('.field').querySelector('.hint');
+    var currencies = JSON.parse(entry.dataset.fxAccounts || '{}');
     var showBalance = function () {
       if (!hint) return;
       var b = balances[account.value];
       if (b === undefined) { hint.textContent = ''; return; }
       var after = account.dataset.balanceFor === 'in' ? b + Number(amount.value || 0) : b - Number(amount.value || 0);
-      hint.textContent = t('js.treasury_balance_hint', { balance: money(b), after: money(after) });
+      hint.textContent = t('js.treasury_balance_hint', { balance: money(b, currencies[account.value]), after: money(after, currencies[account.value]) });
       hint.classList.toggle('text-danger', after < 0);
     };
     $(account).on('change', showBalance);
@@ -238,7 +245,7 @@
         var inSum = 0, outSum = 0;
         d.movements.forEach(function (m) {
           if (m.amount > 0) inSum += m.amount; else outSum -= m.amount;
-          rows.push(row(['<strong>' + esc(m.reference) + '</strong><span class="cell-id__sub">' + esc(m.account) + '</span>', esc(m.label || t('treasury_category.' + m.category)) + '<span class="cell-id__sub">' + esc(t('treasury_category.' + m.category)) + '</span>', amt(m.amount)]));
+          rows.push(row(['<strong>' + esc(m.reference) + '</strong><span class="cell-id__sub">' + esc(m.account) + '</span>', esc(m.label || t('treasury_category.' + m.category)) + '<span class="cell-id__sub">' + esc(t('treasury_category.' + m.category)) + (m.native ? ' · ' + esc(m.native) : '') + '</span>', amt(m.amount)]));
         });
         d.receipts.forEach(function (r) {
           inSum += r.amount;
@@ -325,6 +332,8 @@
   if (cashbook) {
     var book = JSON.parse(cashbook.dataset.book);
     var expected = Number(cashbook.dataset.expected);
+    var unit = book.currency;
+    var cents = unit === 'CDF' ? 0 : 2;
     var countForm = document.querySelector('[data-count-form]');
     var countedNow = null;
     if (countForm) {
@@ -340,9 +349,9 @@
           var line = n * Number(input.dataset.denomination);
           total = Math.round((total + line) * 100) / 100;
           var out = input.nextElementSibling;
-          if (out) out.textContent = n ? money(line) : '—';
+          if (out) out.textContent = n ? money(line, unit) : '—';
         });
-        if (byNotes) amountInput.value = total.toFixed(2);
+        if (byNotes) amountInput.value = total.toFixed(cents);
         amountInput.readOnly = byNotes;
         var touched = amountInput.value !== '';
         if (!byNotes) total = Math.max(0, Number(amountInput.value) || 0);
@@ -350,7 +359,7 @@
         var gapEl = countForm.querySelector('[data-count-gap]');
         var row = countForm.querySelector('[data-count-gap-row]');
         var diff = Math.round((total - expected) * 100) / 100;
-        gapEl.textContent = !touched ? '—' : (diff === 0 ? t('js.treasury_gap_none') : signedMoney(diff) + ' — ' + t(diff > 0 ? 'js.treasury_gap_over' : 'js.treasury_gap_short'));
+        gapEl.textContent = !touched ? '—' : (diff === 0 ? t('js.treasury_gap_none') : signedMoney(diff, unit) + ' — ' + t(diff > 0 ? 'js.treasury_gap_over' : 'js.treasury_gap_short'));
         row.className = 'tr-sum' + (!touched ? '' : (diff === 0 ? ' tr-sum--good' : ' tr-sum--bad'));
         countForm.querySelector('[data-count-submit]').disabled = !touched;
         if (notesRow) notesRow.hidden = !(touched && diff !== 0) && !notesRow.querySelector('input').value;
@@ -359,19 +368,19 @@
       recount();
     }
     $(document).on('click', '[data-daybook-print]', function () {
-      var facts = [[t('js.treasury_opening'), money(book.opening)], [t('js.treasury_in'), money(book['in'])], [t('js.treasury_out'), money(book.out)], [t('js.treasury_expected'), money(book.expected)]];
-      if (countedNow !== null) facts.push([t('js.treasury_counted'), money(countedNow)], [t('js.treasury_gap'), signedMoney(countedNow - book.expected)]);
+      var facts = [[t('js.treasury_opening'), money(book.opening, unit)], [t('js.treasury_in'), money(book['in'], unit)], [t('js.treasury_out'), money(book.out, unit)], [t('js.treasury_expected'), money(book.expected, unit)]];
+      if (countedNow !== null) facts.push([t('js.treasury_counted'), money(countedNow, unit)], [t('js.treasury_gap'), signedMoney(countedNow - book.expected, unit)]);
       var sections = [
         { title: t('js.treasury_summary'), facts: facts },
         { title: t('js.treasury_movements'), headers: [t('fields.reference'), t('js.treasury_category'), t('js.treasury_label'), t('js.treasury_amount')],
-          rows: book.movements.map(function (m) { return [m.reference, t('treasury_category.' + m.category), m.label || '', signedMoney(m.amount)]; }) }
+          rows: book.movements.map(function (m) { return [m.reference, t('treasury_category.' + m.category), m.label || '', signedMoney(m.amount, unit)]; }) }
       ];
       if (countForm) {
         var lines = [];
         countForm.querySelectorAll('[data-denomination]').forEach(function (input) {
           var n = parseInt(input.value, 10) || 0;
           var v = Number(input.dataset.denomination);
-          if (n) lines.push([Core.formatNumber(v, locale, v < 1 ? 2 : 0), String(n), money(n * v)]);
+          if (n) lines.push([Core.formatNumber(v, locale, v < 1 ? 2 : 0), String(n), money(n * v, unit)]);
         });
         if (lines.length) sections.push({ title: t('js.treasury_count'), headers: [t('js.treasury_note'), t('js.treasury_quantity'), t('js.treasury_amount')], rows: lines });
       }
@@ -397,13 +406,26 @@
   }
   var settleDialog = document.getElementById('dlg-settle');
   if (settleDialog) {
+    // Montant dans la monnaie du compte choisi : celui de l'échéance, converti au taux du jour si elle est dans une autre.
+    var settleAmount = function () {
+      var f = settleDialog.querySelector('form');
+      if (!f.dataset.plan) return;
+      var s = JSON.parse(f.dataset.plan);
+      var code = JSON.parse(f.dataset.fxAccounts || '{}')[f.elements.account_id.value] || s.currency;
+      var day = f.elements.moved_on.value;
+      var rates = window.JEK.fx.table();
+      f.elements.amount.value = code === s.currency ? s.amount : Core.fxFromUsd(rates, code, Core.fxToUsd(rates, s.currency, s.amount, day), day);
+      f.querySelector('label[for="' + f.elements.amount.id + '"]').textContent = t('js.treasury_amount') + ' (' + Core.currencySymbolOf(code) + ')';
+    };
+    $(settleDialog).on('change', '[name="account_id"], [name="moved_on"]', settleAmount);
     $(document).on('click', '[data-settle]', function () {
       var s = JSON.parse(this.dataset.settle);
       var f = settleDialog.querySelector('form');
       f.action = s.url;
       f.querySelector('[data-settle-action]').value = s.url;
-      f.elements.amount.value = s.amount;
+      f.dataset.plan = JSON.stringify(s);
       if (s.account_id) f.elements.account_id.value = s.account_id;
+      settleAmount();
       settleDialog.querySelector('[data-settle-title]').textContent = t('js.treasury_settle_title', { label: s.label });
       openDialog(settleDialog);
     });
@@ -417,32 +439,34 @@
       var sum = function (k) { return r.statement.reduce(function (s, a) { return s + Number(a[k]); }, 0); };
       var f = r.forecast;
       var res = r.result;
+      var cur = r.currency; // monnaie du compte choisi ; dollars pour l'ensemble
       // Écart en % de la période précédente (absent si elle était nulle).
       var pct = function (d, base) {
         if (!Number(base)) return '';
         var p = Math.round(d / Math.abs(base) * 1000) / 10;
         return ' (' + (p > 0 ? '+' : (p < 0 ? '−' : '')) + Core.formatNumber(Math.abs(p), locale, 1) + ' %)';
       };
-      var sgn = function (v) { var n = Number(v); return (n > 0 ? '+' : (n < 0 ? '−' : '')) + money(Math.abs(n)); };
+      var sgn = function (v) { var n = Number(v); return (n > 0 ? '+' : (n < 0 ? '−' : '')) + money(Math.abs(n), cur); };
       window.JEK.exportSheet({ sheet: {
         title: t('js.treasury_report_title'),
         subtitle: t('js.treasury_report_period', { from: date(r.from), to: date(r.to) }),
         sections: [
-          { title: t('js.treasury_summary'), facts: [[t('js.treasury_opening'), money(res.flow.opening)], [t('js.treasury_in'), money(res.flow['in'])], [t('js.treasury_out'), money(res.flow.out)], [t('js.treasury_closing_balance'), money(res.flow.closing)]] },
+          { title: t('js.treasury_summary'), facts: [[t('js.treasury_opening'), money(res.flow.opening, cur)], [t('js.treasury_in'), money(res.flow['in'], cur)], [t('js.treasury_out'), money(res.flow.out, cur)]]
+            .concat(Number(res.flow.exchange) ? [[t('js.treasury_exchange_gap'), sgn(res.flow.exchange)]] : []).concat([[t('js.treasury_closing_balance'), money(res.flow.closing, cur)]]) },
           { title: t('js.treasury_result_title'), facts: [
             [t('js.treasury_net_result'), sgn(res.net)],
-            [t('js.treasury_in_excl'), money(res['in'])],
-            [t('js.treasury_out_excl'), money(res.out)],
+            [t('js.treasury_in_excl'), money(res['in'], cur)],
+            [t('js.treasury_out_excl'), money(res.out, cur)],
             [t('js.treasury_previous_period', { from: date(res.previous.from), to: date(res.previous.to) }), sgn(res.previous.net)],
-            [t('js.treasury_previous_in_out'), '+' + money(res.previous['in']) + ' / −' + money(res.previous.out)],
+            [t('js.treasury_previous_in_out'), '+' + money(res.previous['in'], cur) + ' / −' + money(res.previous.out, cur)],
             [t('js.treasury_delta'), sgn(res.delta) + pct(res.delta, res.previous.net)]
           ] },
           { title: t('js.treasury_statement'), headers: [t('js.treasury_account'), t('js.treasury_kind'), t('js.treasury_opening'), t('js.treasury_in'), t('js.treasury_out'), t('js.treasury_closing_balance'), t('js.treasury_count')],
-            rows: r.statement.map(function (a) { return [a.name + ' (' + a.code + ')', r.kinds[a.kind] || a.kind, money(a.opening), money(a['in']), money(a.out), money(a.closing), String(a.count)]; }) },
+            rows: r.statement.map(function (a) { return [a.name + ' (' + a.code + ')', r.kinds[a.kind] || a.kind, money(a.opening, a.currency), money(a['in'], a.currency), money(a.out, a.currency), money(a.closing, a.currency), String(a.count)]; }) },
           { title: t('js.treasury_by_category_in') + (r.account ? ' — ' + r.account : ''), headers: [t('js.treasury_category'), t('js.treasury_amount')],
-            rows: r['in'].length ? r['in'].map(function (c) { return [c[0], money(c[1])]; }) : [[t('js.treasury_nothing'), '']] },
+            rows: r['in'].length ? r['in'].map(function (c) { return [c[0], money(c[1], cur)]; }) : [[t('js.treasury_nothing'), '']] },
           { title: t('js.treasury_by_category_out') + (r.account ? ' — ' + r.account : ''), headers: [t('js.treasury_category'), t('js.treasury_amount')],
-            rows: r.out.length ? r.out.map(function (c) { return [c[0], money(c[1])]; }) : [[t('js.treasury_nothing'), '']] },
+            rows: r.out.length ? r.out.map(function (c) { return [c[0], money(c[1], cur)]; }) : [[t('js.treasury_nothing'), '']] },
           { title: t('js.treasury_forecast'), facts: [[t('js.treasury_forecast_overdue'), money(f.overdue)], [t('js.treasury_forecast_week'), money(f.week)], [t('js.treasury_forecast_month'), money(f.month)], [t('js.treasury_forecast_later'), money(f.later)], [t('js.treasury_forecast_total'), money(f.total)]] }
         ]
       } }, this.dataset.treasuryReport, this);

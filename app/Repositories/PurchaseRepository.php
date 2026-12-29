@@ -147,7 +147,7 @@ final class PurchaseRepository extends Repository
     public function payments(int $id): array
     {
         $rows = $this->db->fetchAll(
-            "SELECT m.id, m.reference, m.moved_on, -m.amount AS amount, m.document, a.id AS account_id, a.name AS account_name
+            "SELECT m.id, m.reference, m.moved_on, -m.amount_usd AS amount, -m.amount AS received, m.rate, a.currency, m.document, a.id AS account_id, a.name AS account_name
                FROM treasury_movements m JOIN treasury_accounts a ON a.id = m.account_id WHERE m.purchase_order_id = :id ORDER BY m.id",
             ['id' => $id]
         );

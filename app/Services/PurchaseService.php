@@ -186,7 +186,7 @@ final class PurchaseService
         });
     }
 
-    /** Paiement au fournisseur : account_id, amount, moved_on, document. */
+    /** Paiement au fournisseur : account_id, amount (dans la monnaie du compte ; la commande reste en dollars), moved_on, document. */
     public function pay(int $id, array $input): int
     {
         $data = Validator::validate($input, ['account_id' => 'required|int', 'amount' => 'required|numeric|min:0.01|max:999999999', 'document' => 'string|max:60']);
@@ -201,12 +201,10 @@ final class PurchaseService
                 throw ValidationException::withMessage('amount', t('purchases.error_cancelled'));
             }
             $cap = round((in_array($o['status'], ['received', 'closed'], true) ? (float) $o['received_value'] : (float) $o['total']) - (float) $o['paid_amount'], 2);
-            $amount = round((float) $data['amount'], 2);
-            if ($amount > $cap) {
-                throw ValidationException::withMessage('amount', t('purchases.error_pay_max', ['amount' => format_money(max(0.0, $cap))]));
-            }
+            $money = $this->treasury->receive((float) $data['amount'], max(0.0, $cap), $this->treasury->currencyOf((int) $data['account_id']), $day, 'amount', 'purchases.error_pay_max', 'amount');
+            $amount = $money['usd'];
             $supplier = $this->suppliers->find((int) $o['supplier_id']);
-            $movement = $this->treasury->recordSupplierPayment((int) $data['account_id'], $amount, $day, [
+            $movement = $this->treasury->recordSupplierPayment((int) $data['account_id'], $money, $day, [
                 'label' => t('purchases.payment_label', ['ref' => $o['reference']]), 'counterpart' => $supplier['name'] ?? null,
                 'document' => $data['document'], 'supplier_id' => (int) $o['supplier_id'], 'purchase_order_id' => $id,
             ]);

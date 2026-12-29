@@ -13,6 +13,7 @@ const LISTS = {
   ouinon: ['Oui', 'Non'],
   roles: ['Direction', 'Magasinier', 'Financier', 'Audit'],
   types: ['Caisse', 'Mobile money', 'Banque'],
+  monnaies: ['USD', 'CDF', 'EUR'],
   langues: ['fr', 'en'],
   etats: ['Bon', 'Mauvais'],
 };
@@ -29,8 +30,9 @@ const SHEETS = [
     { h: 'Nom du site', w: 24, look: ['Sites', 2] }, { h: 'Ville', w: 18 }, { h: 'Actif', w: 9, list: 'ouinon' }]],
   ['Catégories', 'Catégories d\'articles (nom unique).', [
     { h: 'Nom', w: 30, req: 1, key: 1 }, { h: 'Actif', w: 9, list: 'ouinon' }]],
-  ['Caisses', 'Comptes de trésorerie : caisses, mobile money, banques. Chacun rattaché à un site.', [
+  ['Caisses', 'Comptes de trésorerie : caisses, mobile money, banques. Chacun rattaché à un site, dans une seule monnaie (le taux de change doit déjà être saisi pour CDF et EUR).', [
     { h: 'Code', w: 12, req: 1, hint: 'Ex. CA1', key: 1 }, { h: 'Nom', w: 28, req: 1 }, { h: 'Type', w: 15, req: 1, list: 'types' },
+    { h: 'Monnaie', w: 11, list: 'monnaies', hint: 'Vide : USD' },
     { h: 'Site', w: 12, req: 1, ref: ['Sites', 0, 1] }, { h: 'Nom du site', w: 24, look: ['Sites', 2] }, { h: 'Numéro (compte, téléphone)', w: 24 },
     { h: 'Solde d\'ouverture', w: 16, fmt: '#,##0.00', num: 1 }, { h: 'Date d\'ouverture', w: 15, req: 1, fmt: 'dd/mm/yyyy', date: 1 }, { h: 'Actif', w: 9, list: 'ouinon' }]],
   ['Utilisateurs', 'Les mots de passe ne figurent pas dans ce fichier : ils sont attribués à la création des comptes.', [
@@ -83,9 +85,9 @@ line('Règles', 'À respecter', 1);
   ['Colonnes en bleu (*)', 'Obligatoires.'],
   ['Colonnes grises', 'Calculées automatiquement (nom lié) : ne rien saisir. « ⚠ introuvable » signale un code absent de la feuille liée.'],
   ['Codes', 'Uniques dans leur feuille ; un doublon passe en rouge. Lettres et chiffres, sans espace.'],
-  ['Listes déroulantes', 'Oui/Non, rôles, types de caisse, langues, états, et toutes les liaisons : choisir dans la liste.'],
+  ['Listes déroulantes', 'Oui/Non, rôles, types de caisse, monnaies, langues, états, et toutes les liaisons : choisir dans la liste.'],
   ['Dates', 'Format jj/mm/aaaa.'],
-  ['Montants', 'Dans la devise du logiciel, sans symbole.'],
+  ['Montants', 'En dollars, sans symbole. Seul le solde d\'ouverture d\'une caisse est dans la monnaie de cette caisse.'],
   ['Actif', 'Vide = Oui.'],
   ['Rôles', 'Direction : tout. Magasinier : mouvements et livraisons, sans montant. Financier : ventes et trésorerie. Audit : lecture et contrôle.'],
   ['Hors de ce fichier', 'Mots de passe et transactions (ventes, factures, mouvements autres que le stock initial).'],

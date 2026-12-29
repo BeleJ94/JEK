@@ -66,7 +66,7 @@ final class CustomerRepository extends Repository
     public function payments(int $id, int $limit = 15): array
     {
         return $this->db->fetchAll(
-            'SELECT y.paid_on, y.amount, y.method, y.reference, r.id AS reservation_id, r.reference AS reservation_reference, i.reference AS invoice_reference
+            'SELECT y.paid_on, y.amount, y.currency, y.received, y.rate, y.method, y.reference, r.id AS reservation_id, r.reference AS reservation_reference, i.reference AS invoice_reference
                FROM reservation_payments y JOIN reservations r ON r.id = y.reservation_id LEFT JOIN invoices i ON i.reservation_id = r.id
               WHERE r.customer_id = :id ORDER BY y.paid_on DESC, y.id DESC LIMIT ' . max(1, $limit),
             ['id' => $id]

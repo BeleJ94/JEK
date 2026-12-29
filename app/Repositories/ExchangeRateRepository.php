@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Domain\Currency;
+use App\Domain\RateTable;
+
 /** Taux de change (exchange_rates) : jamais modifiés, un nouveau taux s'ajoute. */
 final class ExchangeRateRepository extends Repository
 {
@@ -14,6 +17,21 @@ final class ExchangeRateRepository extends Repository
             'SELECT id, currency, rate, effective_on, created_at FROM exchange_rates WHERE currency = :c AND effective_on <= :d ORDER BY effective_on DESC, id DESC LIMIT 1',
             ['c' => $currency, 'd' => $day]
         );
+    }
+
+    /** Tous les taux ; vide si l'application n'est pas réglée sur le dollar, dont ils partent. */
+    public function table(): RateTable
+    {
+        $rates = [];
+        if (currency_code() === Currency::REFERENCE) {
+            foreach ($this->db->fetchAll('SELECT currency, effective_on, rate FROM exchange_rates ORDER BY effective_on DESC, id DESC') as $r) {
+                if (isset(Currency::FOREIGN[$r['currency']])) {
+                    $rates[$r['currency']][] = [(string) $r['effective_on'], (float) $r['rate']];
+                }
+            }
+        }
+
+        return new RateTable($rates);
     }
 
     /** Derniers taux d'une monnaie, du plus récent au plus ancien, avec leur auteur. */

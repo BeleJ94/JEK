@@ -89,6 +89,9 @@ final class InvoiceController extends Controller
             'isOrigin' => $isOrigin,
             'isCollector' => $isCollector,
             'collectTargets' => $targets,
+            // Facture confiée : monnaie du compte qui l'a reçue ; sinon, celles des comptes du site.
+            'currencies' => $isCollector ? [(string) ($this->treasury->account((int) $invoice['collect_account_id'])['currency'] ?? 'USD')] : $this->treasury->paymentCurrencies((int) $invoice['origin_site_id']),
+            'rates' => $this->treasury->rates(),
         ]);
     }
 
@@ -187,7 +190,7 @@ final class InvoiceController extends Controller
             'head' => ['#', t('fields.product_id'), t('fields.quantity'), t('invoices.amount_net')],
             'lines' => $rows,
             'payments' => ['title' => t('invoices.payments'), 'rows' => array_map(static fn (array $p): array => [
-                format_date($p['paid_on']), t('payment_method.' . $p['method']) . ($p['reference'] ? ' · ' . $p['reference'] : ''), format_money($p['amount']),
+                format_date($p['paid_on']), SalesDocuments::paymentLabel($p), format_money($p['amount']),
             ], $payments)],
             'notes' => array_values(array_filter([$r['notes'], t('invoices.pdf_note', ['warehouse' => $r['warehouse_name']])])),
             'totals' => $summary,

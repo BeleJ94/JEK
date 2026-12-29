@@ -71,20 +71,26 @@ final class Validator
             'string' => is_string($value) ? null : 'string',
             'array' => is_array($value) ? null : 'array',
             'int' => is_scalar($value) && preg_match('/^-?\d+$/', (string) $value) ? null : 'int',
-            'numeric' => is_scalar($value) && is_numeric(str_replace(',', '.', (string) $value)) ? null : 'numeric',
+            'numeric' => is_scalar($value) && is_numeric(self::number($value)) ? null : 'numeric',
             'email' => is_string($value) && filter_var($value, FILTER_VALIDATE_EMAIL) ? null : 'email',
             'date' => is_string($value) && self::isDate($value, 'Y-m-d') ? null : 'date',
             'datetime' => is_string($value) && (self::isDate($value, 'Y-m-d\TH:i') || self::isDate($value, 'Y-m-d H:i')
                 || self::isDate($value, 'Y-m-d H:i:s')) ? null : 'datetime',
             'in' => is_scalar($value) && in_array((string) $value, explode(',', (string) $arg), true) ? null : 'in',
             'min' => $numeric
-                ? ((float) str_replace(',', '.', (string) $value) >= (float) $arg ? null : 'min_value')
+                ? ((float) self::number($value) >= (float) $arg ? null : 'min_value')
                 : (mb_strlen((string) $value) >= (int) $arg ? null : 'min_length'),
             'max' => $numeric
-                ? ((float) str_replace(',', '.', (string) $value) <= (float) $arg ? null : 'max_value')
+                ? ((float) self::number($value) <= (float) $arg ? null : 'max_value')
                 : (mb_strlen((string) $value) <= (int) $arg ? null : 'max_length'),
             default => throw new \InvalidArgumentException("Règle inconnue : $rule"),
         };
+    }
+
+    /** Nombre tel qu'on l'écrit (« 28 000,50 ») ramené à une écriture que PHP lit. */
+    private static function number(mixed $value): string
+    {
+        return str_replace(',', '.', (string) preg_replace('/(?<=\d)[ \x{00A0}\x{202F}](?=\d)/u', '', (string) $value));
     }
 
     private static function cast(mixed $value, array $rules): mixed
@@ -93,7 +99,7 @@ final class Validator
             return (int) $value;
         }
         if (in_array('numeric', $rules, true)) {
-            return (float) str_replace(',', '.', (string) $value);
+            return (float) self::number($value);
         }
         if (in_array('datetime', $rules, true)) {
             return date('Y-m-d H:i:s', (int) strtotime(str_replace('T', ' ', (string) $value)));

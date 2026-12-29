@@ -75,7 +75,8 @@ $id = (int) $customer['id'];
                     <?php foreach ($payments as $p): ?>
                         <li>
                             <span><strong><?= e(format_date($p['paid_on'])) ?></strong>
-                                <small class="muted"><a href="<?= e(url('/reservations/' . $p['reservation_id'])) ?>"><?= e($p['invoice_reference'] ?? $p['reservation_reference']) ?></a> · <?= e(t('payment_method.' . $p['method'])) ?><?= $p['reference'] ? ' · ' . e($p['reference']) : '' ?></small></span>
+                                <small class="muted"><a href="<?= e(url('/reservations/' . $p['reservation_id'])) ?>"><?= e($p['invoice_reference'] ?? $p['reservation_reference']) ?></a> · <?= e(t('payment_method.' . $p['method'])) ?><?= $p['reference'] ? ' · ' . e($p['reference']) : '' ?></small><?php if (($note = payment_currency_note($p)) !== ''): ?>
+                                <small class="muted"><?= e($note) ?></small><?php endif; ?></span>
                             <strong class="nowrap"><?= e(format_money($p['amount'])) ?></strong>
                         </li>
                     <?php endforeach; ?>

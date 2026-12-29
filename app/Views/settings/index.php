@@ -36,12 +36,12 @@ $kinds = ['cash' => t('treasury_kind.cash'), 'mobile' => t('treasury_kind.mobile
             <?php foreach ($kinds as $k => $label): ?>
             <div class="pf-fig">
                 <span class="pf-fig__label"><?= e($label) ?></span>
-                <span class="pf-fig__value"><?= e(format_money(array_sum(array_map(static fn (array $a): float => $a['kind'] === $k ? (float) $a['balance'] : 0.0, $accounts)))) ?></span>
+                <span class="pf-fig__value"><?= e(format_money(array_sum(array_map(static fn (array $a): float => $a['kind'] === $k ? (float) $a['balance_usd'] : 0.0, $accounts)))) ?></span>
             </div>
             <?php endforeach; ?>
             <div class="pf-fig">
                 <span class="pf-fig__label"><?= e(t('settings.kpi_balance')) ?></span>
-                <span class="pf-fig__value"><?= e(format_money(array_sum(array_map(static fn (array $a): float => (float) $a['balance'], $accounts)))) ?></span>
+                <span class="pf-fig__value"><?= e(format_money(array_sum(array_map(static fn (array $a): float => (float) $a['balance_usd'], $accounts)))) ?></span>
             </div>
             <?php else: ?>
             <?php if ($tab === 'sites'): ?>
@@ -199,7 +199,7 @@ $kinds = ['cash' => t('treasury_kind.cash'), 'mobile' => t('treasury_kind.mobile
             <a class="small" href="<?= e(url('/treasury/accounts')) ?>"><?= e(t('settings.accounts_treasury')) ?></a></div>
         <div class="st-list st-list--acc">
             <div class="st-row st-row--head">
-                <span><?= e(t('fields.code')) ?></span><span><?= e(t('fields.name')) ?></span><span><?= e(t('treasury.kind')) ?></span><span><?= e(t('fields.site_id')) ?></span><span><?= e(t('treasury.account_number')) ?></span>
+                <span><?= e(t('fields.code')) ?></span><span><?= e(t('fields.name')) ?></span><span><?= e(t('treasury.kind')) ?></span><span><?= e(t('fields.currency')) ?></span><span><?= e(t('fields.site_id')) ?></span><span><?= e(t('treasury.account_number')) ?></span>
                 <span class="num"><?= e(t('treasury.balance')) ?></span><span><?= e(t('fields.is_active')) ?></span><span></span>
             </div>
             <?php foreach ($accounts as $a): ?>
@@ -209,9 +209,10 @@ $kinds = ['cash' => t('treasury_kind.cash'), 'mobile' => t('treasury_kind.mobile
                     <input name="code" class="input st-code" value="<?= e($a['code']) ?>" maxlength="10" required aria-label="<?= e(t('fields.code')) ?>">
                     <input name="name" class="input" value="<?= e($a['name']) ?>" maxlength="80" required aria-label="<?= e(t('fields.name')) ?>">
                     <span class="st-text"><?= e($kinds[$a['kind']] ?? $a['kind']) ?></span>
+                    <span class="st-text"><?= e($a['currency']) ?></span>
                     <span class="st-text"><?= e($a['site_name']) ?></span>
                     <input name="number" class="input" value="<?= e($a['number']) ?>" maxlength="60" placeholder="—" aria-label="<?= e(t('treasury.account_number')) ?>">
-                    <a class="num nowrap" href="<?= e(url('/treasury/accounts/' . $a['id'])) ?>"><strong><?= e(format_money($a['balance'])) ?></strong></a>
+                    <a class="num nowrap" href="<?= e(url('/treasury/accounts/' . $a['id'])) ?>"><strong><?= e(format_currency($a['balance'], $a['currency'])) ?></strong></a>
                     <span><input type="hidden" name="is_active" value="0"><input type="checkbox" class="st-switch" name="is_active" value="1"<?= (int) $a['is_active'] === 1 ? ' checked' : '' ?> aria-label="<?= e(t('fields.is_active')) ?>"></span>
                     <button type="submit" class="st-save" title="<?= e(t('common.save')) ?>" aria-label="<?= e(t('common.save') . ' · ' . $a['name']) ?>"><i data-lucide="check"></i></button>
                 </form>
@@ -224,6 +225,9 @@ $kinds = ['cash' => t('treasury_kind.cash'), 'mobile' => t('treasury_kind.mobile
                 <input name="name" class="input" maxlength="80" required placeholder="<?= e(t('settings.new_account')) ?>" aria-label="<?= e(t('fields.name')) ?>">
                 <select name="kind" class="input" required aria-label="<?= e(t('treasury.kind')) ?>">
                     <?php foreach ($kinds as $k => $label): ?><option value="<?= e($k) ?>"><?= e($label) ?></option><?php endforeach; ?>
+                </select>
+                <select name="currency" class="input" required aria-label="<?= e(t('fields.currency')) ?>" title="<?= e(t('treasury.currency_hint_rate')) ?>">
+                    <?php foreach (['USD', ...$rates->codes()] as $code): ?><option value="<?= e($code) ?>"><?= e($code) ?></option><?php endforeach; ?>
                 </select>
                 <select name="site_id" class="input" required aria-label="<?= e(t('fields.site_id')) ?>">
                     <?php foreach ($sites as $s): ?><?php if ((int) $s['is_active'] === 1): ?><option value="<?= e($s['id']) ?>"><?= e($s['name']) ?></option><?php endif; ?><?php endforeach; ?>

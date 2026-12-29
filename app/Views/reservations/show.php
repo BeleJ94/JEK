@@ -9,7 +9,7 @@
  * @var bool $canManage réserver, annuler  @var bool $canDeliver livrer, retour  @var bool $canPay  @var bool $canInvoice  @var bool $canCredit autoriser la livraison à crédit
  * @var bool $amounts sans ce droit (magasinier), la fiche ne montre que les quantités : ni prix, ni totaux, ni paiements, ni avoirs
  */
-$view->share('pageScripts', ['js/live-page.js', 'js/invoice.js']);
+$view->share('pageScripts', ['js/live-page.js', 'js/invoice.js', 'js/currency.js']);
 $returned = array_sum(array_map(static fn (array $l): float => (float) $l['returned_quantity'], $lines));
 $returnable = array_sum(array_map(static fn (array $l): float => max(0.0, (float) $l['returnable']), $lines));
 $docs = [];
@@ -234,7 +234,7 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, '.', '
         <?php if ($amounts): ?>
         <section class="card sd-side" id="sd-payments">
             <h2><i data-lucide="hand-coins"></i><?= e(t('invoices.payments')) ?> <span class="badge badge--muted"><?= e(count($payments)) ?></span></h2>
-            <?= $view->partial('reservations/payments', ['r' => $r, 'payments' => $payments, 'balance' => $balance, 'canPay' => $canPay && !$cancelled && $balance > 0, 'invoiceId' => null]) ?>
+            <?= $view->partial('reservations/payments', ['r' => $r, 'payments' => $payments, 'balance' => $balance, 'canPay' => $canPay && !$cancelled && $balance > 0, 'invoiceId' => null, 'currencies' => $currencies, 'rates' => $rates]) ?>
         </section>
         <?php endif; ?>
 

@@ -13,16 +13,16 @@ use App\Domain\Treasury;
 $view->share('pageScripts', ['js/treasury.js']);
 $p = $position;
 $today = date('Y-m-d');
-$fmt = static function (?float $v): string {
+$fmt = static function (?float $v, string $currency = 'USD'): string {
     if ($v === null || abs($v) < 0.005) {
         return '<span class="muted">·</span>';
     }
 
-    return '<span class="' . ($v > 0 ? 'pos' : 'neg') . '">' . ($v > 0 ? '+' : '−') . e(format_money(abs($v))) . '</span>';
+    return '<span class="' . ($v > 0 ? 'pos' : 'neg') . '">' . ($v > 0 ? '+' : '−') . e(format_currency(abs($v), $currency)) . '</span>';
 };
 $dayLabel = static fn (string $d): string => format_date($d);
-$cell = static function (string $day, ?float $v, ?int $accountId, ?string $category) use ($fmt, $today): string {
-    $html = $fmt($v);
+$cell = static function (string $day, ?float $v, ?int $accountId, ?string $category, string $currency = 'USD') use ($fmt, $today): string {
+    $html = $fmt($v, $currency);
     if ($v === null || abs($v) < 0.005) {
         return $html;
     }
@@ -51,7 +51,7 @@ foreach ($p['days'] as $d) {
     $cells = array_merge(array_map(static fn (array $a): float => (float) ($a['cells'][$d] ?? 0), $groups), [(float) ($p['unassigned']['cells'][$d] ?? 0)]);
     foreach ($groups as $a) {
         foreach ($a['rows'] as $rowCells) {
-            $v = (float) ($rowCells[$d] ?? 0);
+            $v = (float) ($rowCells[$d] ?? 0) * $a['factor'];
             if ($v > 0) {
                 $in += $v;
             } else {
@@ -125,15 +125,15 @@ $hidden = count(array_filter($empty));
             <tbody>
             <?php foreach ($groups as $i => $a): ?>
                 <tr class="fx-tree__group" data-tree-group="a<?= e($i) ?>" aria-expanded="false" tabindex="0">
-                    <td><?= e($a['code'] . ' — ' . $a['name']) ?></td>
-                    <td><?= e(format_money($a['opening'])) ?></td>
-                    <?php foreach ($p['days'] as $d): ?><td class="<?= e($cls($d)) ?>"><?= $cell($d, $a['cells'][$d] ?? null, $a['id'], null) ?></td><?php endforeach; ?>
-                    <td><strong><?= e(format_money($a['closing'])) ?></strong></td>
+                    <td><?= e($a['code'] . ' — ' . account_label($a)) ?></td>
+                    <td><?= e(format_currency($a['opening'], $a['currency'])) ?></td>
+                    <?php foreach ($p['days'] as $d): ?><td class="<?= e($cls($d)) ?>"><?= $cell($d, $a['cells'][$d] ?? null, $a['id'], null, $a['currency']) ?></td><?php endforeach; ?>
+                    <td><strong><?= e(format_currency($a['closing'], $a['currency'])) ?></strong></td>
                 </tr>
                 <?php foreach ($a['rows'] as $cat => $cells): ?>
                     <tr class="fx-tree__child" data-tree-child="a<?= e($i) ?>" hidden>
                         <td><?= e(t('treasury_category.' . $cat)) ?></td><td></td>
-                        <?php foreach ($p['days'] as $d): ?><td class="<?= e($cls($d)) ?>"><?= $cell($d, $cells[$d] ?? null, $a['id'], $cat) ?></td><?php endforeach; ?>
+                        <?php foreach ($p['days'] as $d): ?><td class="<?= e($cls($d)) ?>"><?= $cell($d, $cells[$d] ?? null, $a['id'], $cat, $a['currency']) ?></td><?php endforeach; ?>
                         <td></td>
                     </tr>
                 <?php endforeach; ?>

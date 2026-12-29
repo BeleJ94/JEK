@@ -7,12 +7,16 @@ namespace App\Repositories;
 use App\Core\DataTableRequest;
 use App\Core\Database;
 use App\Security\SiteScope;
+use App\Domain\Currency;
+use App\Domain\RateTable;
 use App\Domain\Treasury;
 
 /**
  * Comptes de trésorerie, mouvements, clôtures de caisse et rapports. Écritures dans la transaction de TreasuryService.
  * Chaque compte et chaque échéance appartient à un site : les listes et rapports se lisent sur les sites affichés
  * (sélecteur du haut), les fiches sur les sites autorisés (SiteScope).
+ * Un compte se lit dans sa monnaie ; dès que plusieurs comptes s'additionnent, c'est en dollars (champs *_usd) : une somme
+ * échangée compte pour son équivalent du jour où elle a bougé, un solde pour sa valeur au taux du jour demandé.
  */
 final class TreasuryRepository extends Repository
 {
@@ -22,15 +26,15 @@ final class TreasuryRepository extends Repository
         'account_name' => 'a.name',
         'type' => 'm.type',
         'category' => 'm.category',
-        'amount' => 'm.amount',
+        'amount' => 'm.amount_usd',
         'balance_after' => 'm.balance_after',
         'user_name' => 'u.last_name',
     ];
 
     /** Répertoire des comptes : tri fait en PHP sur les champs calculés (peu de lignes). */
     public const ACCOUNT_SORTABLE = [
-        'name' => 'name', 'kind' => 'kind', 'number' => 'number', 'balance' => 'balance',
-        'today_in' => 'today_in', 'today_out' => 'today_out', 'movements' => 'movements',
+        'name' => 'name', 'kind' => 'kind', 'number' => 'number', 'balance' => 'balance_usd', 'balance_usd' => 'balance_usd',
+        'today_in' => 'today_in_usd', 'today_out' => 'today_out_usd', 'movements' => 'movements',
     ];
 
     public const CLOSING_SORTABLE = [
@@ -43,12 +47,12 @@ final class TreasuryRepository extends Repository
         'user_name' => 'u.last_name',
     ];
 
-    private const SELECT = "m.id, m.reference, m.account_id, m.type, m.category, m.amount, m.balance_after,
+    private const SELECT = "m.id, m.reference, m.account_id, m.type, m.category, m.amount, m.amount_usd, m.rate, m.balance_after,
         ROUND(m.balance_after - m.amount, 2) AS balance_before, m.moved_on, m.label, m.counterpart, m.document,
         m.supplier_id, m.reservation_id, m.payment_id, m.linked_id, m.closing_id, m.created_at,
         (m.proof_file IS NOT NULL) AS has_proof, m.proof_name, m.proof_at,
-        a.code AS account_code, a.name AS account_name, a.kind AS account_kind, a.site_id AS account_site_id, st.name AS account_site, s.name AS supplier_name, r.reference AS reservation_reference,
-        l.reference AS linked_reference, la.name AS linked_account, lst.name AS linked_site, (la.site_id <> a.site_id) AS cross_site, cc.reference AS closing_reference,
+        a.code AS account_code, a.name AS account_name, a.kind AS account_kind, a.currency, a.site_id AS account_site_id, st.name AS account_site, s.name AS supplier_name, r.reference AS reservation_reference,
+        l.reference AS linked_reference, l.amount AS linked_amount, la.name AS linked_account, la.currency AS linked_currency, lst.name AS linked_site, (la.site_id <> a.site_id) AS cross_site, cc.reference AS closing_reference,
         CONCAT(u.first_name, ' ', u.last_name) AS user_name";
 
     private const FROM = 'treasury_movements m
@@ -65,6 +69,11 @@ final class TreasuryRepository extends Repository
     public function __construct(Database $db, private readonly SiteScope $scope)
     {
         parent::__construct($db);
+    }
+
+    public function rates(): RateTable
+    {
+        return (new ExchangeRateRepository($this->db))->table();
     }
 
     /** Condition « le compte de cette colonne est sur un site affiché ». */
@@ -92,11 +101,12 @@ final class TreasuryRepository extends Repository
 
     // ------------------------------------------------------------------ Comptes
 
-    /** @return list<array> comptes, actifs d'abord, avec les entrées et sorties du jour */
+    /** @return list<array> comptes, actifs d'abord, avec les entrées et sorties du jour ; *_usd : en dollars, au taux du jour pour le solde */
     public function accounts(bool $activeOnly = false): array
     {
-        return $this->db->fetchAll(
+        $rows = $this->db->fetchAll(
             'SELECT a.*, COALESCE(SUM(IF(m.amount > 0, m.amount, 0)), 0) AS today_in, COALESCE(SUM(IF(m.amount < 0, -m.amount, 0)), 0) AS today_out,
+                    COALESCE(SUM(IF(m.amount > 0, m.amount_usd, 0)), 0) AS today_in_usd, COALESCE(SUM(IF(m.amount < 0, -m.amount_usd, 0)), 0) AS today_out_usd,
                     (SELECT MAX(c.closed_on) FROM cash_closings c WHERE c.account_id = a.id) AS last_closing,
                     (SELECT COUNT(*) FROM treasury_movements x WHERE x.account_id = a.id) AS movements, st.name AS site_name, st.code AS site_code
                FROM treasury_accounts a JOIN sites st ON st.id = a.site_id
@@ -104,6 +114,9 @@ final class TreasuryRepository extends Repository
               WHERE ' . $this->own('a') . ($activeOnly ? ' AND a.is_active = 1' : '') . '
               GROUP BY a.id ORDER BY a.is_active DESC, FIELD(a.kind, \'cash\', \'mobile\', \'bank\'), a.name'
         );
+        $rates = $this->rates();
+
+        return array_map(static fn (array $a): array => $a + ['balance_usd' => $rates->usd($a['currency'], (float) $a['balance'], date('Y-m-d'))], $rows);
     }
 
     public function account(int $id): ?array
@@ -116,11 +129,11 @@ final class TreasuryRepository extends Repository
      * Comptes actifs qui peuvent recevoir un virement ou une facture à encaisser : ceux de tous les sites ; pour un
      * utilisateur relié à des caisses (Financier), seulement les siennes.
      *
-     * @return list<array{id: int, name: string, code: string, site_id: int, site_name: string}>
+     * @return list<array{id: int, name: string, code: string, currency: string, site_id: int, site_name: string}>
      */
     public function transferTargets(): array
     {
-        return $this->db->fetchAll('SELECT a.id, a.name, a.code, a.site_id, st.name AS site_name FROM treasury_accounts a JOIN sites st ON st.id = a.site_id
+        return $this->db->fetchAll('SELECT a.id, a.name, a.code, a.currency, a.site_id, st.name AS site_name FROM treasury_accounts a JOIN sites st ON st.id = a.site_id
             WHERE a.is_active = 1 AND ' . $this->scope->accountSql('a.id') . ' ORDER BY st.name, FIELD(a.kind, \'cash\', \'mobile\', \'bank\'), a.name');
     }
 
@@ -129,13 +142,31 @@ final class TreasuryRepository extends Repository
         return $this->db->fetchOne('SELECT * FROM treasury_accounts WHERE id = :id FOR UPDATE', ['id' => $id]);
     }
 
-    /** Compte actif d'une nature, de préférence sur le site donné (encaissement automatique d'un paiement client). */
+    /** Compte actif en dollars d'une nature, de préférence sur le site donné (encaissement automatique d'un paiement client). */
     public function defaultAccount(string $kind, ?int $siteId = null): ?array
     {
         return $this->db->fetchOne(
-            "SELECT * FROM treasury_accounts WHERE is_active = 1 ORDER BY site_id = :s DESC, " . $this->scope->accountSql('id') . " DESC, kind = :k DESC, kind = 'cash' DESC, id LIMIT 1",
+            "SELECT * FROM treasury_accounts WHERE is_active = 1 AND currency = 'USD' ORDER BY site_id = :s DESC, " . $this->scope->accountSql('id') . " DESC, kind = :k DESC, kind = 'cash' DESC, id LIMIT 1",
             ['k' => $kind, 's' => $siteId ?? 0]
         );
+    }
+
+    /** Compte en francs ou en euros du site, tenu par l'utilisateur, qui reçoit un paiement dans cette monnaie. */
+    public function foreignAccount(string $currency, string $kind, ?int $siteId): ?array
+    {
+        return $this->db->fetchOne(
+            "SELECT * FROM treasury_accounts WHERE is_active = 1 AND currency = :c AND site_id = :s AND " . $this->scope->accountSql('id') . " ORDER BY kind = :k DESC, kind = 'cash' DESC, id LIMIT 1",
+            ['c' => $currency, 'k' => $kind, 's' => $siteId ?? 0]
+        );
+    }
+
+    /** Monnaies dans lesquelles un client peut payer : le dollar, et celles des comptes de ce site (null : de mes sites). @return list<string> */
+    public function paymentCurrencies(?int $siteId): array
+    {
+        $rows = $this->db->fetchAll("SELECT DISTINCT a.currency FROM treasury_accounts a WHERE a.is_active = 1 AND a.currency <> 'USD' AND " . $this->own('a', true)
+            . ($siteId !== null ? ' AND a.site_id = :s' : ''), $siteId !== null ? ['s' => $siteId] : []);
+
+        return array_values(array_intersect(Currency::codes(), [Currency::REFERENCE, ...array_column($rows, 'currency')]));
     }
 
     /** Site d'une réservation (site de son dépôt) : ses paiements entrent dans un compte de ce site. */
@@ -164,8 +195,8 @@ final class TreasuryRepository extends Repository
     public function createAccount(array $a): int
     {
         return $this->db->insert(
-            'INSERT INTO treasury_accounts (site_id, code, name, kind, number, opening_balance, opened_on, balance, is_active)
-             VALUES (:site_id, :code, :name, :kind, :number, :opening_balance, :opened_on, :opening_balance2, :is_active)',
+            'INSERT INTO treasury_accounts (site_id, code, name, kind, currency, number, opening_balance, opened_on, balance, is_active)
+             VALUES (:site_id, :code, :name, :kind, :currency, :number, :opening_balance, :opened_on, :opening_balance2, :is_active)',
             $a + ['opening_balance2' => $a['opening_balance']]
         );
     }
@@ -185,12 +216,12 @@ final class TreasuryRepository extends Repository
 
     public function insertMovement(array $m): int
     {
-        $m += ['label' => null, 'counterpart' => null, 'document' => null, 'supplier_id' => null, 'purchase_order_id' => null, 'reservation_id' => null, 'payment_id' => null, 'linked_id' => null, 'closing_id' => null];
+        $m += ['rate' => null, 'label' => null, 'counterpart' => null, 'document' => null, 'supplier_id' => null, 'purchase_order_id' => null, 'reservation_id' => null, 'payment_id' => null, 'linked_id' => null, 'closing_id' => null];
 
         return $this->db->insert(
-            'INSERT INTO treasury_movements (reference, account_id, type, category, amount, balance_after, moved_on, label, counterpart, document,
+            'INSERT INTO treasury_movements (reference, account_id, type, category, amount, amount_usd, rate, balance_after, moved_on, label, counterpart, document,
                                              supplier_id, purchase_order_id, reservation_id, payment_id, linked_id, closing_id, created_by)
-             VALUES (:reference, :account_id, :type, :category, :amount, :balance_after, :moved_on, :label, :counterpart, :document,
+             VALUES (:reference, :account_id, :type, :category, :amount, :amount_usd, :rate, :balance_after, :moved_on, :label, :counterpart, :document,
                      :supplier_id, :purchase_order_id, :reservation_id, :payment_id, :linked_id, :closing_id, :created_by)',
             $m
         );
@@ -221,16 +252,25 @@ final class TreasuryRepository extends Repository
         return $this->paginate($dt, self::SELECT, self::FROM, [], [], $where, $params, ['m.reference', 'm.label', 'm.counterpart', 'm.document', 'r.reference', 's.name']);
     }
 
-    /** @return array{count: int, in: float, out: float, net: float} totaux des mouvements filtrés */
+    /** @return array{count: int, in: float, out: float, net: float, currency: string} totaux des mouvements filtrés : dans la monnaie du compte choisi, sinon en dollars */
     public function totals(array $filters): array
     {
         [$where, $params] = $this->conditions($filters);
-        $row = $this->db->fetchOne('SELECT COUNT(*) AS n, COALESCE(SUM(IF(m.amount > 0, m.amount, 0)), 0) AS i, COALESCE(SUM(IF(m.amount < 0, -m.amount, 0)), 0) AS o
-            FROM ' . self::FROM . ' WHERE ' . implode(' AND ', $where ?: ['1=1']), $params) ?? [];
+        [$currency, $col] = $this->unit((int) ($filters['account_id'] ?? 0));
+        $row = $this->db->fetchOne("SELECT COUNT(*) AS n, COALESCE(SUM(IF(m.amount > 0, $col, 0)), 0) AS i, COALESCE(SUM(IF(m.amount < 0, -$col, 0)), 0) AS o
+            FROM " . self::FROM . ' WHERE ' . implode(' AND ', $where ?: ['1=1']), $params) ?? [];
         $in = round((float) ($row['i'] ?? 0), 2);
         $out = round((float) ($row['o'] ?? 0), 2);
 
-        return ['count' => (int) ($row['n'] ?? 0), 'in' => $in, 'out' => $out, 'net' => round($in - $out, 2)];
+        return ['count' => (int) ($row['n'] ?? 0), 'in' => $in, 'out' => $out, 'net' => round($in - $out, 2), 'currency' => $currency];
+    }
+
+    /** Monnaie et colonne à additionner : celles du compte s'il y en a un, sinon les dollars. @return array{0: string, 1: string} */
+    private function unit(int $accountId): array
+    {
+        $currency = $accountId > 0 ? (string) $this->db->fetchValue('SELECT currency FROM treasury_accounts WHERE id = :id', ['id' => $accountId]) : '';
+
+        return isset(Currency::FOREIGN[$currency]) ? [$currency, 'm.amount'] : [Currency::REFERENCE, 'm.amount_usd'];
     }
 
     /** Solde d'un compte à la fin d'une journée (ouverture + mouvements datés jusqu'à ce jour). */
@@ -243,24 +283,34 @@ final class TreasuryRepository extends Repository
         ), 2);
     }
 
-    /** Solde total jour par jour sur $days jours (courbe de la page Trésorerie). @return list<array{day: string, balance: float}> */
+    /** Solde total en dollars, jour par jour (au taux de chaque jour), sur $days jours (courbe de la page Trésorerie). @return list<array{day: string, balance: float}> */
     public function dailyBalances(int $days): array
     {
         $start = date('Y-m-d', strtotime('-' . ($days - 1) . ' days'));
-        $base = (float) $this->db->fetchValue(
-            'SELECT COALESCE(SUM(opening_balance), 0) + COALESCE((SELECT SUM(amount) FROM treasury_movements WHERE moved_on < :s AND ' . $this->inSites('account_id') . '), 0)
-               FROM treasury_accounts WHERE ' . $this->scope->siteSql('site_id') . ' AND ' . $this->scope->accountSql('id'),
+        // Solde par monnaie, puis valeur en dollars au taux de chaque jour.
+        $balances = [];
+        foreach ($this->db->fetchAll(
+            'SELECT a.currency, SUM(a.opening_balance + COALESCE((SELECT SUM(m.amount) FROM treasury_movements m WHERE m.account_id = a.id AND m.moved_on < :s), 0)) AS b
+               FROM treasury_accounts a WHERE ' . $this->own('a') . ' GROUP BY a.currency',
             ['s' => $start]
-        );
-        $changes = [];
-        foreach ($this->db->fetchAll('SELECT moved_on AS d, SUM(amount) AS a FROM treasury_movements WHERE moved_on >= :s AND ' . $this->inSites('account_id') . ' GROUP BY moved_on', ['s' => $start]) as $r) {
-            $changes[(string) $r['d']] = (float) $r['a'];
+        ) as $r) {
+            $balances[(string) $r['currency']] = (float) $r['b'];
         }
+        $changes = [];
+        foreach ($this->db->fetchAll('SELECT m.moved_on AS d, a.currency, SUM(m.amount) AS a FROM treasury_movements m JOIN treasury_accounts a ON a.id = m.account_id
+            WHERE m.moved_on >= :s AND ' . $this->own('a') . ' GROUP BY m.moved_on, a.currency', ['s' => $start]) as $r) {
+            $changes[(string) $r['d']][(string) $r['currency']] = (float) $r['a'];
+        }
+        $rates = $this->rates();
         $out = [];
         for ($i = 0; $i < $days; $i++) {
             $day = date('Y-m-d', strtotime("$start +$i days"));
-            $base += $changes[$day] ?? 0.0;
-            $out[] = ['day' => $day, 'balance' => round($base, 2)];
+            $total = 0.0;
+            foreach ($balances as $currency => $balance) {
+                $balances[$currency] = round($balance + ($changes[$day][$currency] ?? 0.0), 2);
+                $total += $rates->usd($currency, $balances[$currency], $day);
+            }
+            $out[] = ['day' => $day, 'balance' => round($total, 2)];
         }
 
         return $out;
@@ -308,7 +358,7 @@ final class TreasuryRepository extends Repository
         }
 
         return $this->paginate($dt, "c.id, c.reference, c.account_id, c.closed_on, c.expected, c.counted, c.difference, c.notes, c.created_at,
-                a.name AS account_name, CONCAT(u.first_name, ' ', u.last_name) AS user_name",
+                a.name AS account_name, a.currency, CONCAT(u.first_name, ' ', u.last_name) AS user_name",
             'cash_closings c JOIN treasury_accounts a ON a.id = c.account_id LEFT JOIN users u ON u.id = c.created_by',
             [], [], $where, $params, ['c.reference', 'c.notes', 'a.name']);
     }
@@ -364,36 +414,46 @@ final class TreasuryRepository extends Repository
     // ------------------------------------------------------------------ Rapports
 
     /**
-     * Relevé de chaque compte sur la période : solde de début, entrées, sorties, solde de fin.
+     * Relevé de chaque compte sur la période, dans sa monnaie : solde de début, entrées, sorties, solde de fin ; et les mêmes
+     * en dollars (*_usd) : soldes au taux du jour, entrées et sorties au taux où elles ont été faites. L'écart entre les deux,
+     * quand un taux a changé, est l'écart de change.
      *
-     * @return list<array{id: int, code: string, name: string, kind: string, opening: float, in: float, out: float, closing: float, count: int}>
+     * @return list<array{id: int, code: string, name: string, kind: string, currency: string, opening: float, in: float, out: float, closing: float, opening_usd: float, in_usd: float, out_usd: float, closing_usd: float, count: int}>
      */
     public function statement(string $from, string $to): array
     {
         $rows = $this->db->fetchAll(
-            'SELECT a.id, a.code, a.name, a.kind,
+            'SELECT a.id, a.code, a.name, a.kind, a.currency,
                     a.opening_balance + COALESCE(SUM(IF(m.moved_on < :f1, m.amount, 0)), 0) AS opening,
                     COALESCE(SUM(IF(m.moved_on BETWEEN :f2 AND :t1 AND m.amount > 0, m.amount, 0)), 0) AS `in`,
                     COALESCE(SUM(IF(m.moved_on BETWEEN :f3 AND :t2 AND m.amount < 0, -m.amount, 0)), 0) AS `out`,
+                    COALESCE(SUM(IF(m.moved_on BETWEEN :f5 AND :t4 AND m.amount > 0, m.amount_usd, 0)), 0) AS in_usd,
+                    COALESCE(SUM(IF(m.moved_on BETWEEN :f6 AND :t5 AND m.amount < 0, -m.amount_usd, 0)), 0) AS out_usd,
                     COALESCE(SUM(IF(m.moved_on BETWEEN :f4 AND :t3, 1, 0)), 0) AS n
                FROM treasury_accounts a LEFT JOIN treasury_movements m ON m.account_id = a.id
               WHERE ' . $this->own('a') . '
               GROUP BY a.id ORDER BY FIELD(a.kind, \'cash\', \'mobile\', \'bank\'), a.name',
-            ['f1' => $from, 'f2' => $from, 'f3' => $from, 'f4' => $from, 't1' => $to, 't2' => $to, 't3' => $to]
+            ['f1' => $from, 'f2' => $from, 'f3' => $from, 'f4' => $from, 'f5' => $from, 'f6' => $from, 't1' => $to, 't2' => $to, 't3' => $to, 't4' => $to, 't5' => $to]
         );
+        $rates = $this->rates();
+        $before = date('Y-m-d', strtotime("$from -1 day"));
 
-        return array_map(static function (array $r): array {
+        return array_map(static function (array $r) use ($rates, $before, $to): array {
             $opening = round((float) $r['opening'], 2);
             $in = round((float) $r['in'], 2);
             $out = round((float) $r['out'], 2);
 
-            return ['id' => (int) $r['id'], 'code' => $r['code'], 'name' => $r['name'], 'kind' => $r['kind'], 'opening' => $opening, 'in' => $in, 'out' => $out,
-                'closing' => round($opening + $in - $out, 2), 'count' => (int) $r['n']];
+            $closing = round($opening + $in - $out, 2);
+
+            return ['id' => (int) $r['id'], 'code' => $r['code'], 'name' => $r['name'], 'kind' => $r['kind'], 'currency' => $r['currency'], 'opening' => $opening, 'in' => $in, 'out' => $out,
+                'closing' => $closing, 'opening_usd' => $rates->usd($r['currency'], $opening, $before), 'in_usd' => round((float) $r['in_usd'], 2),
+                'out_usd' => round((float) $r['out_usd'], 2), 'closing_usd' => $rates->usd($r['currency'], $closing, $to), 'count' => (int) $r['n']];
         }, $rows);
     }
 
     /**
-     * Entrées et sorties par catégorie et par mois (virements internes exclus : ils ne font que déplacer l'argent).
+     * Entrées et sorties par catégorie et par mois (virements internes exclus : ils ne font que déplacer l'argent), dans la
+     * monnaie du compte choisi, sinon en dollars.
      *
      * @return list<array{category: string, month: string, in: float, out: float}>
      */
@@ -401,6 +461,7 @@ final class TreasuryRepository extends Repository
     {
         $params = ['f' => $from, 't' => $to];
         $account = ' AND ' . $this->inSites('m.account_id');
+        [, $col] = $this->unit((int) $accountId);
         if ($accountId) {
             $account .= ' AND m.account_id = :a';
             $params['a'] = $accountId;
@@ -409,7 +470,7 @@ final class TreasuryRepository extends Repository
         return array_map(static fn (array $r): array => ['category' => (string) $r['category'], 'month' => (string) $r['month'],
             'in' => round((float) $r['i'], 2), 'out' => round((float) $r['o'], 2)],
             $this->db->fetchAll(
-                "SELECT m.category, DATE_FORMAT(m.moved_on, '%Y-%m') AS month, SUM(IF(m.amount > 0, m.amount, 0)) AS i, SUM(IF(m.amount < 0, -m.amount, 0)) AS o
+                "SELECT m.category, DATE_FORMAT(m.moved_on, '%Y-%m') AS month, SUM(IF(m.amount > 0, $col, 0)) AS i, SUM(IF(m.amount < 0, -$col, 0)) AS o
                    FROM treasury_movements m
                   WHERE m.moved_on BETWEEN :f AND :t AND m.type NOT IN ('transfer_in', 'transfer_out')$account
                   GROUP BY m.category, month ORDER BY month, m.category",
@@ -459,20 +520,21 @@ final class TreasuryRepository extends Repository
      * État de chaque caisse active : dernière clôture, jours écoulés sans clôture depuis (aujourd'hui exclu ; null pour une
      * caisse jamais clôturée, la clôture étant facultative), écarts du mois en cours.
      *
-     * @return list<array{id: int, name: string, last_closing: ?string, open_days: ?int, month_gap: float, month_closings: int}>
+     * @return list<array{id: int, name: string, last_closing: ?string, open_days: ?int, month_gap: float, month_gap_usd: float, month_closings: int}>
      */
     public function cashStatus(): array
     {
         $rows = $this->db->fetchAll(
-            "SELECT a.id, a.name, a.opened_on, MAX(c.closed_on) AS last_closing,
+            "SELECT a.id, a.name, a.currency, a.opened_on, MAX(c.closed_on) AS last_closing,
                     COALESCE(SUM(IF(c.closed_on >= DATE_FORMAT(CURDATE(), '%Y-%m-01'), c.difference, 0)), 0) AS month_gap,
                     COALESCE(SUM(IF(c.closed_on >= DATE_FORMAT(CURDATE(), '%Y-%m-01'), 1, 0)), 0) AS month_closings
                FROM treasury_accounts a LEFT JOIN cash_closings c ON c.account_id = a.id
               WHERE a.kind = 'cash' AND a.is_active = 1 AND " . $this->own('a') . " GROUP BY a.id ORDER BY a.name"
         );
         $yesterday = strtotime('yesterday');
+        $rates = $this->rates();
 
-        return array_map(static function (array $r) use ($yesterday): array {
+        return array_map(static function (array $r) use ($yesterday, $rates): array {
             // Jours à clôturer : du lendemain de la dernière clôture jusqu'à hier.
             $open = null;
             if ($r['last_closing']) {
@@ -481,7 +543,7 @@ final class TreasuryRepository extends Repository
             }
 
             return ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'last_closing' => $r['last_closing'], 'open_days' => $open,
-                'month_gap' => round((float) $r['month_gap'], 2), 'month_closings' => (int) $r['month_closings']];
+                'month_gap' => round((float) $r['month_gap'], 2), 'month_gap_usd' => $rates->usd($r['currency'], (float) $r['month_gap'], date('Y-m-d')), 'month_closings' => (int) $r['month_closings']];
         }, $rows);
     }
 
@@ -489,7 +551,7 @@ final class TreasuryRepository extends Repository
     public function missingProofs(int $graceDays): array
     {
         $row = $this->db->fetchOne(
-            "SELECT COUNT(*) AS n, COALESCE(SUM(-amount), 0) AS a, COALESCE(SUM(moved_on < CURDATE() - INTERVAL $graceDays DAY), 0) AS late
+            "SELECT COUNT(*) AS n, COALESCE(SUM(-amount_usd), 0) AS a, COALESCE(SUM(moved_on < CURDATE() - INTERVAL $graceDays DAY), 0) AS late
                FROM treasury_movements WHERE type = 'out' AND proof_file IS NULL AND " . $this->inSites('account_id')
         ) ?? [];
 
@@ -497,7 +559,7 @@ final class TreasuryRepository extends Repository
     }
 
     /**
-     * Prévision jour par jour sur $days jours à partir de demain : entrées attendues (reste à payer des factures
+     * Prévision en dollars, jour par jour sur $days jours à partir de demain : entrées attendues (reste à payer des factures
      * à échéance ce jour) et échéancier non réglé. @return list<array{day: string, in: float, out: float}>
      */
     public function dailyForecast(int $days): array
@@ -510,7 +572,7 @@ final class TreasuryRepository extends Repository
         }
         foreach ($this->openPlanned($end) as $p) {
             $day = max($p['due_on'], $start);
-            $flows[$day][$p['direction']] = ($flows[$day][$p['direction']] ?? 0) + (float) $p['amount'];
+            $flows[$day][$p['direction']] = ($flows[$day][$p['direction']] ?? 0) + $p['amount_usd'];
         }
         $out = [];
         for ($i = 1; $i <= $days; $i++) {
@@ -544,7 +606,7 @@ final class TreasuryRepository extends Repository
                   WHERE r.status <> 'cancelled' AND r.total > r.paid_amount AND i.due_on = :d AND " . $this->scope->sql('r.warehouse_id') . ' ORDER BY amount DESC',
                 ['d' => $day]
             ),
-            'planned' => $this->db->fetchAll('SELECT ' . self::PLANNED_SELECT . ' WHERE p.movement_id IS NULL AND ' . $this->ownPlanned() . ' AND ' . ($first ? 'p.due_on <= :d' : 'p.due_on = :d') . ' ORDER BY p.due_on, p.id', ['d' => $day]),
+            'planned' => $this->inDollars($this->db->fetchAll('SELECT ' . self::PLANNED_SELECT . ' WHERE p.movement_id IS NULL AND ' . $this->ownPlanned() . ' AND ' . ($first ? 'p.due_on <= :d' : 'p.due_on = :d') . ' ORDER BY p.due_on, p.id', ['d' => $day])),
         ];
     }
 
@@ -564,10 +626,18 @@ final class TreasuryRepository extends Repository
         FROM treasury_planned p JOIN sites ps ON ps.id = p.site_id LEFT JOIN treasury_accounts a ON a.id = p.account_id
         LEFT JOIN treasury_movements m ON m.id = p.movement_id LEFT JOIN users u ON u.id = p.created_by";
 
+    /** Ajoute amount_usd aux échéances : leur montant en dollars, au taux d'aujourd'hui. */
+    private function inDollars(array $planned): array
+    {
+        $rates = $this->rates();
+
+        return array_map(static fn (array $p): array => $p + ['amount_usd' => $rates->usd($p['currency'], (float) $p['amount'], date('Y-m-d'))], $planned);
+    }
+
     /** Échéances non réglées jusqu'à $to (les retards compris). @return list<array> */
     public function openPlanned(string $to): array
     {
-        return $this->db->fetchAll('SELECT ' . self::PLANNED_SELECT . ' WHERE p.movement_id IS NULL AND p.due_on <= :t AND ' . $this->ownPlanned() . ' ORDER BY p.due_on, p.id', ['t' => $to]);
+        return $this->inDollars($this->db->fetchAll('SELECT ' . self::PLANNED_SELECT . ' WHERE p.movement_id IS NULL AND p.due_on <= :t AND ' . $this->ownPlanned() . ' ORDER BY p.due_on, p.id', ['t' => $to]));
     }
 
     /** @param string $status open | settled @return list<array> */
@@ -581,7 +651,7 @@ final class TreasuryRepository extends Repository
             $params['dir'] = $direction;
         }
 
-        return $this->db->fetchAll('SELECT ' . self::PLANNED_SELECT . " WHERE $where ORDER BY " . ($status === 'settled' ? 'p.settled_on DESC, p.id DESC' : 'p.due_on, p.id'), $params);
+        return $this->inDollars($this->db->fetchAll('SELECT ' . self::PLANNED_SELECT . " WHERE $where ORDER BY " . ($status === 'settled' ? 'p.settled_on DESC, p.id DESC' : 'p.due_on, p.id'), $params));
     }
 
     public function findPlanned(int $id): ?array
@@ -592,8 +662,8 @@ final class TreasuryRepository extends Repository
     public function insertPlanned(array $p): int
     {
         return $this->db->insert(
-            'INSERT INTO treasury_planned (site_id, direction, category, label, counterpart, amount, due_on, account_id, recurrence, created_by)
-             VALUES (:site_id, :direction, :category, :label, :counterpart, :amount, :due_on, :account_id, :recurrence, :created_by)',
+            'INSERT INTO treasury_planned (site_id, direction, category, label, counterpart, amount, currency, due_on, account_id, recurrence, created_by)
+             VALUES (:site_id, :direction, :category, :label, :counterpart, :amount, :currency, :due_on, :account_id, :recurrence, :created_by)',
             $p
         );
     }
@@ -613,7 +683,8 @@ final class TreasuryRepository extends Repository
     /**
      * Position sur $days jours à partir d'aujourd'hui. Aujourd'hui : mouvements réels, plus les échéances en retard ;
      * jours suivants : échéancier et factures à échéance. Par compte, détaillé par catégorie ; ce qui n'a pas de compte
-     * (encaissements clients attendus, échéances sans compte) est regroupé à part.
+     * (encaissements clients attendus, échéances sans compte) est regroupé à part, en dollars. Chaque compte est dans sa
+     * monnaie ; factor : dollars pour une unité, au taux d'aujourd'hui, qui sert à tous les totaux.
      *
      * @return array{days: list<string>, accounts: list<array>, unassigned: array, totals: array<string, float>, opening: float, closing: float, overdue_receipts: float}
      */
@@ -625,9 +696,11 @@ final class TreasuryRepository extends Repository
         for ($i = 0; $i < $days; $i++) {
             $dayList[] = date('Y-m-d', strtotime("+$i days"));
         }
+        $rates = $this->rates();
         $accounts = [];
         foreach ($this->accounts(true) as $a) {
-            $accounts[(int) $a['id']] = ['id' => (int) $a['id'], 'code' => $a['code'], 'name' => $a['name'], 'kind' => $a['kind'],
+            $accounts[(int) $a['id']] = ['id' => (int) $a['id'], 'code' => $a['code'], 'name' => $a['name'], 'kind' => $a['kind'], 'currency' => $a['currency'],
+                'factor' => $rates->factor($a['currency'], $today),
                 'opening' => round((float) $a['balance'] - (float) $a['today_in'] + (float) $a['today_out'], 2), 'cells' => [], 'rows' => []];
         }
         $unassigned = ['cells' => [], 'rows' => []];
@@ -642,11 +715,11 @@ final class TreasuryRepository extends Repository
         }
         foreach ($this->openPlanned($end) as $p) {
             $day = max((string) $p['due_on'], $today);
-            $amount = $p['direction'] === 'out' ? -(float) $p['amount'] : (float) $p['amount'];
+            $sign = $p['direction'] === 'out' ? -1 : 1;
             if ($p['account_id'] !== null && isset($accounts[(int) $p['account_id']])) {
-                $add($accounts[(int) $p['account_id']], (string) $p['category'], $day, $amount);
+                $add($accounts[(int) $p['account_id']], (string) $p['category'], $day, $sign * (float) $p['amount']);
             } else {
-                $add($unassigned, (string) $p['category'], $day, $amount);
+                $add($unassigned, (string) $p['category'], $day, $sign * $p['amount_usd']);
             }
         }
         foreach ($this->expectedReceipts($today, $end) as $r) {
@@ -654,13 +727,13 @@ final class TreasuryRepository extends Repository
         }
         $totals = [];
         foreach ($dayList as $d) {
-            $totals[$d] = round(array_sum(array_map(static fn (array $a): float => $a['cells'][$d] ?? 0.0, $accounts)) + ($unassigned['cells'][$d] ?? 0), 2);
+            $totals[$d] = round(array_sum(array_map(static fn (array $a): float => ($a['cells'][$d] ?? 0.0) * $a['factor'], $accounts)) + ($unassigned['cells'][$d] ?? 0), 2);
         }
         foreach ($accounts as &$a) {
             $a['closing'] = round($a['opening'] + array_sum($a['cells']), 2);
         }
         unset($a);
-        $opening = round(array_sum(array_column($accounts, 'opening')), 2);
+        $opening = round(array_sum(array_map(static fn (array $a): float => $a['opening'] * $a['factor'], $accounts)), 2);
         $overdue = (float) $this->db->fetchValue(
             "SELECT COALESCE(SUM(r.total - r.paid_amount), 0) FROM reservations r JOIN invoices i ON i.reservation_id = r.id
               WHERE r.status <> 'cancelled' AND r.total > r.paid_amount AND i.due_on < CURDATE() AND " . $this->scope->sql('r.warehouse_id')
@@ -673,7 +746,7 @@ final class TreasuryRepository extends Repository
     // ------------------------------------------------------------------ Soldes entre sites
 
     /**
-     * Ce que chaque site doit aux autres, sur une période (bornes facultatives) :
+     * Ce que chaque site doit aux autres, en dollars, sur une période (bornes facultatives) :
      *  - encaissement pour un autre site : un compte du site B reçoit le paiement d'une facture du site A → B doit à A ;
      *  - virement entre sites : A envoie de l'argent à B → B doit à A (un virement de B vers A règle donc la dette) ;
      *  - marchandise reçue d'un autre site (au coût) : donnée à titre d'information, hors solde.
@@ -702,7 +775,7 @@ final class TreasuryRepository extends Repository
         $ops = [];
         // debtor : site qui doit ; creditor : site à qui il doit.
         $params = [];
-        foreach ($this->db->fetchAll("SELECT m.id, m.reference, m.moved_on, m.amount, a.site_id AS debtor, w.site_id AS creditor, i.id AS invoice_id, i.reference AS invoice, a.id AS account_id, a.name AS account
+        foreach ($this->db->fetchAll("SELECT m.id, m.reference, m.moved_on, m.amount_usd AS amount, a.site_id AS debtor, w.site_id AS creditor, i.id AS invoice_id, i.reference AS invoice, a.id AS account_id, a.name AS account
                FROM treasury_movements m JOIN treasury_accounts a ON a.id = m.account_id JOIN reservations r ON r.id = m.reservation_id
                JOIN warehouses w ON w.id = r.warehouse_id LEFT JOIN invoices i ON i.reservation_id = r.id
               WHERE m.category = 'customer_payment' AND a.site_id <> w.site_id" . $period('m.moved_on') . ' ORDER BY m.moved_on, m.id', $params) as $r) {
@@ -714,7 +787,7 @@ final class TreasuryRepository extends Repository
                 'debtor' => (int) $r['debtor'], 'creditor' => (int) $r['creditor'], 'amount' => round((float) $r['amount'], 2)];
         }
         $params = [];
-        foreach ($this->db->fetchAll("SELECT m.id, m.reference, m.moved_on, -m.amount AS amount, a.site_id AS sender, la.site_id AS receiver, a.name AS from_account, la.name AS to_account,
+        foreach ($this->db->fetchAll("SELECT m.id, m.reference, m.moved_on, -m.amount_usd AS amount, a.site_id AS sender, la.site_id AS receiver, a.name AS from_account, la.name AS to_account,
                     a.id AS from_id, la.id AS to_id, l.id AS in_id
                FROM treasury_movements m JOIN treasury_accounts a ON a.id = m.account_id
                JOIN treasury_movements l ON l.id = m.linked_id JOIN treasury_accounts la ON la.id = l.account_id
@@ -779,10 +852,10 @@ final class TreasuryRepository extends Repository
         return ['pairs' => $pairs, 'operations' => array_reverse($ops)];
     }
 
-    /** Compte actif d'un site pour recevoir un règlement : caisse d'abord. */
+    /** Compte actif en dollars d'un site, pour un règlement entre sites : caisse d'abord. */
     public function siteAccount(int $siteId): ?int
     {
-        $v = $this->db->fetchValue("SELECT id FROM treasury_accounts WHERE site_id = :s AND is_active = 1 ORDER BY FIELD(kind, 'cash', 'mobile', 'bank'), id LIMIT 1", ['s' => $siteId]);
+        $v = $this->db->fetchValue("SELECT id FROM treasury_accounts WHERE site_id = :s AND is_active = 1 AND currency = 'USD' ORDER BY FIELD(kind, 'cash', 'mobile', 'bank'), id LIMIT 1", ['s' => $siteId]);
 
         return $v !== null && $v !== false ? (int) $v : null;
     }

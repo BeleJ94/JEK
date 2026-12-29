@@ -81,6 +81,54 @@
     return out === '' ? '' : out + ' ' + currencySymbol;
   }
 
+  // Monnaies des caisses et des paiements (App\Domain\Currency) ; le dollar garde le symbole de l'application.
+  var FOREIGN = { CDF: { symbol: 'FC', decimals: 0 }, EUR: { symbol: '€', decimals: 2 } };
+
+  function currencySymbolOf(code) {
+    return FOREIGN[code] ? FOREIGN[code].symbol : currencySymbol;
+  }
+
+  function formatCurrency(value, code, locale) {
+    if (!FOREIGN[code]) return formatMoney(value, locale);
+    var out = formatNumber(value, locale, FOREIGN[code].decimals);
+    return out === '' ? '' : out + ' ' + FOREIGN[code].symbol;
+  }
+
+  /** Taux d'une monnaie un jour donné : le premier de la liste (du plus récent au plus ancien) déjà en vigueur, ou null. */
+  function fxRate(table, code, day) {
+    var list = (table[code] || {}).rates || [];
+    for (var i = 0; i < list.length; i++) if (list[i][0] <= day) return Number(list[i][1]);
+    return null;
+  }
+
+  function fxPerUsd(table, code, day) {
+    var rate = fxRate(table, code, day);
+    return rate ? (table[code].perUsd ? rate : 1 / rate) : 0;
+  }
+
+  function fxToUsd(table, code, amount, day) {
+    if (!FOREIGN[code]) return Math.round(amount * 100) / 100;
+    var per = fxPerUsd(table, code, day);
+    return per ? Math.round(amount / per * 100) / 100 : 0;
+  }
+
+  /** up : arrondi au-dessus, pour couvrir tout le montant dû. */
+  function fxFromUsd(table, code, usd, day, up) {
+    if (!FOREIGN[code]) return Math.round(usd * 100) / 100;
+    var unit = Math.pow(10, FOREIGN[code].decimals);
+    var scaled = Math.round(usd * fxPerUsd(table, code, day) * unit * 10000) / 10000;
+    return (up ? Math.ceil(scaled) : Math.round(scaled)) / unit;
+  }
+
+  /** « 1 $ = 2 800 FC » ou « 1 € = 1,08 $ ». */
+  function fxSentence(table, code, rate, locale) {
+    var perUsd = table[code] ? table[code].perUsd : code === 'CDF';
+    var rounded = Math.round(rate * (perUsd ? 100 : 10000)) / (perUsd ? 100 : 10000);
+    var digits = Math.max(perUsd ? 0 : 2, (String(rounded).split('.')[1] || '').length);
+    var number = formatNumber(rounded, locale, digits);
+    return perUsd ? '1 ' + currencySymbol + ' = ' + number + ' ' + currencySymbolOf(code) : '1 ' + currencySymbolOf(code) + ' = ' + number + ' ' + currencySymbol;
+  }
+
   // Valeurs du stock : calculées en dollars, affichées dans la monnaie choisie (facteur, symbole, décimales du serveur).
   var stockCurrency = null;
 
@@ -167,6 +215,12 @@
     formatMoney: formatMoney,
     setCurrency: setCurrency,
     currency: currency,
+    currencySymbolOf: currencySymbolOf,
+    formatCurrency: formatCurrency,
+    fxRate: fxRate,
+    fxToUsd: fxToUsd,
+    fxFromUsd: fxFromUsd,
+    fxSentence: fxSentence,
     setStockCurrency: setStockCurrency,
     stockValue: stockValue,
     formatStockAmount: formatStockAmount,

@@ -252,7 +252,7 @@ final class ReservationRepository extends Repository
 
             return $p + ['partial' => $partial];
         }, $this->db->fetchAll(
-            "SELECT y.id, y.paid_on, y.amount, y.method, y.reference, CONCAT(u.first_name, ' ', u.last_name) AS user_name
+            "SELECT y.id, y.paid_on, y.amount, y.currency, y.received, y.rate, y.method, y.reference, CONCAT(u.first_name, ' ', u.last_name) AS user_name
                FROM reservation_payments y LEFT JOIN users u ON u.id = y.created_by WHERE y.reservation_id = :id ORDER BY y.paid_on, y.id",
             ['id' => $id]
         ));
@@ -392,12 +392,12 @@ final class ReservationRepository extends Repository
         $this->db->execute('UPDATE reservation_lines SET delivered_quantity = delivered_quantity + :q WHERE id = :id', ['q' => $quantity, 'id' => $lineId]);
     }
 
-    /** Enregistre un versement et tient à jour le montant payé ; la réservation est soldée ($settledOn) quand il ne reste rien à payer. */
-    public function insertPayment(int $reservationId, string $paidOn, float $amount, string $method, ?string $reference, ?int $userId, ?string $settledOn): int
+    /** Enregistre un versement ($amount : en dollars ; $money : somme reçue, sa monnaie et le taux) et tient à jour le montant payé ; la réservation est soldée ($settledOn) quand il ne reste rien à payer. */
+    public function insertPayment(int $reservationId, string $paidOn, float $amount, string $method, ?string $reference, ?int $userId, ?string $settledOn, array $money): int
     {
         $id = $this->db->insert(
-            'INSERT INTO reservation_payments (reservation_id, paid_on, amount, method, reference, created_by) VALUES (:r, :d, :a, :m, :ref, :u)',
-            ['r' => $reservationId, 'd' => $paidOn, 'a' => $amount, 'm' => $method, 'ref' => $reference, 'u' => $userId]
+            'INSERT INTO reservation_payments (reservation_id, paid_on, amount, currency, received, rate, method, reference, created_by) VALUES (:r, :d, :a, :c, :rec, :rate, :m, :ref, :u)',
+            ['c' => $money['currency'], 'rec' => $money['received'], 'rate' => $money['rate'], 'r' => $reservationId, 'd' => $paidOn, 'a' => $amount, 'm' => $method, 'ref' => $reference, 'u' => $userId]
         );
         $this->db->execute('UPDATE reservations SET paid_amount = paid_amount + :a, paid_on = :s WHERE id = :id', ['a' => $amount, 's' => $settledOn, 'id' => $reservationId]);
 

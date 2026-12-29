@@ -8,7 +8,7 @@
  * @var bool $canDeliver livrer et déposer les bons signés (site d'origine)
  * @var ?string $payUrl  @var bool $isOrigin site de la facture  @var bool $isCollector site du compte qui l'a reçue  @var list<array> $collectTargets comptes proposés
  */
-$view->share('pageScripts', ['js/live-page.js', 'js/invoice.js']);
+$view->share('pageScripts', ['js/live-page.js', 'js/invoice.js', 'js/currency.js']);
 $tone = ['paid' => 'success', 'partial' => 'warning', 'due' => 'info', 'late' => 'danger', 'cancelled' => 'muted'][$state];
 $num = static fn (mixed $n): string => rtrim(rtrim(number_format((float) $n, 2, '.', ''), '0'), '.');
 $balance = max(0.0, $totals['balance']);
@@ -157,7 +157,7 @@ foreach ($credits as $c) {
                 <?php
                 $options = ['' => t('treasury.choose_account')];
                 foreach ($collectTargets as $a) {
-                    $options[$a['site_name']][$a['id']] = $a['name'];
+                    $options[$a['site_name']][$a['id']] = account_label($a);
                 }
                 ?>
                 <form method="post" action="<?= e(url('/invoices/' . $invoice['id'] . '/collect')) ?>" class="sd-payform" data-confirm-title="<?= e(t('invoices.collect_send')) ?>" data-confirm="<?= e(t('invoices.collect_confirm')) ?>">
@@ -178,7 +178,7 @@ foreach ($credits as $c) {
         <?= $view->partial('partials/credit_delivery', ['r' => $r, 'canCredit' => $canCredit, 'invoiceId' => (int) $invoice['id']]) ?>
         <section class="card sd-side" id="sd-payments">
             <h2><i data-lucide="hand-coins"></i><?= e(t('invoices.payments')) ?> <span class="badge badge--muted"><?= e(count($payments)) ?></span></h2>
-            <?= $view->partial('reservations/payments', ['r' => $r, 'payments' => $payments, 'balance' => $balance, 'canPay' => $canPay && $r['status'] !== 'cancelled' && $balance > 0, 'invoiceId' => (int) $invoice['id'], 'payUrl' => $payUrl]) ?>
+            <?= $view->partial('reservations/payments', ['r' => $r, 'payments' => $payments, 'balance' => $balance, 'canPay' => $canPay && $r['status'] !== 'cancelled' && $balance > 0, 'invoiceId' => (int) $invoice['id'], 'payUrl' => $payUrl, 'currencies' => $currencies, 'rates' => $rates]) ?>
         </section>
         <?php if ($credits !== []): ?>
         <section class="card sd-side">

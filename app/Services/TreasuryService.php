@@ -8,6 +8,7 @@ use App\Core\Database;
 use App\Core\HttpException;
 use App\Core\ValidationException;
 use App\Core\Validator;
+use App\Domain\Currency;
 use App\Domain\Treasury;
 use App\Repositories\StockRepository;
 use App\Repositories\TreasuryRepository;
@@ -21,11 +22,19 @@ use App\Security\SiteScope;
  * - une journée de caisse clôturée est verrouillée : plus aucun mouvement daté de ce jour ou d'avant sur ce compte ;
  * - pas de date future ;
  * - chaque compte appartient à un site : on ne sort de l'argent que d'un compte de ses sites, mais un virement peut aller
- *   vers le compte d'un autre site (le site qui reçoit voit l'entrée dans son journal).
+ *   vers le compte d'un autre site (le site qui reçoit voit l'entrée dans son journal) ;
+ * - un compte a une seule monnaie ; chaque mouvement garde son équivalent en dollars au taux du jour où il est fait, et un
+ *   change est un virement entre deux monnaies (somme sortie, somme reçue).
  */
 final class TreasuryService
 {
     private const LOCK = 'jek_treasury_ref';
+
+    /** Paiement en francs ou en euros : dépassement toléré, en dollars (arrondi de la monnaie remise). */
+    private const ROUNDING = 0.05;
+
+    /** Change : écart maximal entre le taux appliqué et le taux du jour (garde-fou contre une faute de frappe). */
+    private const EXCHANGE_GAP = 0.2;
 
     /** Autre dossier de rangement des justificatifs (tests) ; null : storage/treasury. */
     public static ?string $storage = null;
@@ -48,19 +57,73 @@ final class TreasuryService
 
     /**
      * Encaissement automatique d'un paiement client (appelé par ReservationService, dans sa transaction),
-     * sur le compte qui correspond au mode de paiement. Sans compte actif, rien n'est enregistré.
+     * sur le compte qui correspond au mode de paiement. Sans compte actif en dollars, rien n'est enregistré ; un paiement en
+     * francs ou en euros demande un compte dans cette monnaie. $money : résultat de receive().
+     *
+     * @param array{usd: float, currency: string, received: float, rate: ?float} $money
      */
-    public function recordCustomerPayment(int $paymentId, int $reservationId, string $reservationRef, ?string $customer, string $method, float $amount, string $paidOn, ?string $paymentRef, ?int $accountId = null): void
+    public function recordCustomerPayment(int $paymentId, int $reservationId, string $reservationRef, ?string $customer, string $method, array $money, string $paidOn, ?string $paymentRef, ?int $accountId = null): void
     {
         // Facture confiée à un compte pour encaissement : l'argent entre dans ce compte.
-        $account = $accountId !== null ? $this->treasury->lockAccount($accountId) : $this->treasury->defaultAccount(Treasury::kindForMethod($method), $this->treasury->reservationSite($reservationId));
+        $kind = Treasury::kindForMethod($method);
+        $site = $this->treasury->reservationSite($reservationId);
+        $foreign = $money['currency'] !== Currency::REFERENCE;
+        $account = $accountId !== null ? $this->treasury->lockAccount($accountId)
+            : ($foreign ? $this->treasury->foreignAccount($money['currency'], $kind, $site) : $this->treasury->defaultAccount($kind, $site));
         if ($account === null) {
+            if ($foreign) {
+                throw ValidationException::withMessage('currency', t('treasury.error_no_currency_account', ['currency' => Currency::symbol($money['currency'])]));
+            }
+
             return;
         }
-        $this->write((int) $account['id'], Treasury::IN, Treasury::CUSTOMER_PAYMENT, $amount, $paidOn, [
+        $this->write((int) $account['id'], Treasury::IN, Treasury::CUSTOMER_PAYMENT, $money['received'], $paidOn, [
+            '_usd' => $money['usd'], 'rate' => $money['rate'],
             'label' => $reservationRef . ($paymentRef ? ' · ' . $paymentRef : ''), 'counterpart' => $customer,
             'reservation_id' => $reservationId, 'payment_id' => $paymentId, '_field' => 'paid_on',
         ], false);
+    }
+
+    /**
+     * Somme remise pour régler un montant dû en dollars : ce qui en est déduit, au taux du jour du paiement. Sans somme
+     * saisie, tout le montant dû. Un léger dépassement dû à l'arrondi de la monnaie règle exactement le montant dû.
+     *
+     * @return array{usd: float, currency: string, received: float, rate: ?float}
+     */
+    public function receive(?float $amount, float $due, string $currency, string $day, string $field = 'amount', string $error = 'reservations.error_amount', string $param = 'balance'): array
+    {
+        $rate = $this->rate($currency, $day, $field);
+        $full = Currency::fromUsd($currency, $due, $rate, true);
+        $received = $amount === null ? $full : Currency::round($currency, $amount);
+        $usd = Currency::toUsd($currency, $received, $rate);
+        if ($currency !== Currency::REFERENCE && $usd > $due && $usd <= round($due + self::ROUNDING, 2)) {
+            $usd = round($due, 2);
+        }
+        if ($usd > round($due, 2)) {
+            throw ValidationException::withMessage($field, t($error, [$param => format_money($due) . ($currency !== Currency::REFERENCE ? ' = ' . format_currency($full, $currency) : '')]));
+        }
+        if ($usd <= 0) {
+            throw ValidationException::withMessage($field, t('treasury.error_too_small'));
+        }
+
+        return ['usd' => $usd, 'currency' => $currency, 'received' => $received, 'rate' => $rate];
+    }
+
+    /** Taux du jour d'une monnaie ; null en dollars ; refus si la Direction n'en a saisi aucun à cette date. */
+    private function rate(string $currency, string $day, string $field = 'amount'): ?float
+    {
+        if ($currency === Currency::REFERENCE) {
+            return null;
+        }
+
+        return $this->treasury->rates()->rate($currency, $day)
+            ?? throw ValidationException::withMessage($field, t('treasury.error_no_rate', ['currency' => Currency::symbol($currency), 'day' => format_date($day)]));
+    }
+
+    /** Monnaie d'un compte de mes sites (paiement d'un fournisseur, facture confiée). */
+    public function currencyOf(int $accountId): string
+    {
+        return (string) $this->own($accountId)['currency'];
     }
 
     /**
@@ -93,23 +156,27 @@ final class TreasuryService
 
     /**
      * Paiement d'une commande fournisseur (appelé par PurchaseService, dans sa transaction) : dépense « Achat fournisseur »
-     * sur un compte de mes sites, reliée à la commande et au fournisseur. Champs de $extra : label, counterpart, document,
+     * sur un compte de mes sites, reliée à la commande et au fournisseur. $money : résultat de receive(). Champs de $extra : label, counterpart, document,
      * supplier_id, purchase_order_id.
      */
-    public function recordSupplierPayment(int $accountId, float $amount, string $day, array $extra): int
+    public function recordSupplierPayment(int $accountId, array $money, string $day, array $extra): int
     {
         $this->own($accountId);
 
-        return $this->write($accountId, Treasury::OUT, 'supplier_purchase', $amount, $day, $extra, false);
+        return $this->write($accountId, Treasury::OUT, 'supplier_purchase', $money['received'], $day, ['_usd' => $money['usd'], 'rate' => $money['rate']] + $extra, false);
     }
 
-    /** Virement interne (versement en banque, retrait, approvisionnement de caisse). Champs : account_id, to_account_id, amount, moved_on, label. */
+    /**
+     * Virement interne (versement en banque, retrait, approvisionnement de caisse). Champs : account_id, to_account_id, amount,
+     * moved_on, label. Entre deux monnaies, c'est un change : received est la somme reçue (au taux du jour par défaut).
+     */
     public function transfer(array $input): int
     {
         $data = Validator::validate($input, [
             'account_id' => 'required|int',
             'to_account_id' => 'required|int',
             'amount' => 'required|numeric|min:0.01|max:999999999',
+            'received' => 'numeric|min:0.01|max:999999999',
             'label' => 'string|max:160',
             'document' => 'string|max:60',
         ]);
@@ -129,19 +196,51 @@ final class TreasuryService
             $label .= ' · ' . $from['site_name'] . ' → ' . ($this->siteName((int) $to['site_id']));
         }
 
-        return $this->locked(fn (): int => $this->db->transaction(function () use ($data, $day, $label): int {
+        [$sent, $received, $usd] = $this->exchange((string) $from['currency'], (string) $to['currency'], (float) $data['amount'], $data['received'], $day);
+
+        return $this->locked(fn (): int => $this->db->transaction(function () use ($data, $day, $label, $from, $to, $sent, $received, $usd): int {
             // Verrouillage dans l'ordre des identifiants : deux virements croisés ne se bloquent pas.
             $ids = [(int) $data['account_id'], (int) $data['to_account_id']];
             sort($ids);
             foreach ($ids as $id) {
                 $this->treasury->lockAccount($id) ?? throw ValidationException::withMessage('account_id', t('treasury.error_account'));
             }
-            $out = $this->write((int) $data['account_id'], Treasury::TRANSFER_OUT, Treasury::TRANSFER, (float) $data['amount'], $day, ['label' => $label, 'document' => $data['document']], false);
-            $in = $this->write((int) $data['to_account_id'], Treasury::TRANSFER_IN, Treasury::TRANSFER, (float) $data['amount'], $day, ['label' => $label, 'document' => $data['document'], 'linked_id' => $out], false);
+            $out = $this->write((int) $data['account_id'], Treasury::TRANSFER_OUT, Treasury::TRANSFER, $sent, $day,
+                ['label' => $label, 'document' => $data['document'], '_usd' => $usd, 'rate' => Currency::applied((string) $from['currency'], $sent, $usd)], false);
+            $in = $this->write((int) $data['to_account_id'], Treasury::TRANSFER_IN, Treasury::TRANSFER, $received, $day,
+                ['label' => $label, 'document' => $data['document'], 'linked_id' => $out, '_usd' => $usd, 'rate' => Currency::applied((string) $to['currency'], $received, $usd)], false);
             $this->treasury->link($out, $in);
 
             return $out;
         }));
+    }
+
+    /**
+     * Sommes d'un virement : sortie, reçue, et leur valeur commune en dollars. Entre deux monnaies, le taux appliqué est
+     * celui du bureau de change ou de la banque, donné par les deux sommes ; il reste proche du taux du jour.
+     *
+     * @return array{0: float, 1: float, 2: float}
+     */
+    private function exchange(string $from, string $to, float $amount, ?float $received, string $day): array
+    {
+        $sent = Currency::round($from, $amount);
+        $sentUsd = Currency::toUsd($from, $sent, $this->rate($from, $day));
+        if ($from === $to) {
+            return [$sent, $sent, $sentUsd];
+        }
+        $rate = $this->rate($to, $day);
+        $received = $received === null ? Currency::fromUsd($to, $sentUsd, $rate) : Currency::round($to, $received);
+        $receivedUsd = Currency::toUsd($to, $received, $rate);
+        if ($sentUsd <= 0 || $receivedUsd <= 0) {
+            throw ValidationException::withMessage('amount', t('treasury.error_too_small'));
+        }
+        if (abs($receivedUsd - $sentUsd) > max(self::ROUNDING, $sentUsd * self::EXCHANGE_GAP)) {
+            throw ValidationException::withMessage('received', t('treasury.error_exchange_gap', [
+                'expected' => format_currency(Currency::fromUsd($to, $sentUsd, $rate), $to), 'day' => format_date($day)]));
+        }
+
+        // Le côté en dollars donne la valeur exacte ; sinon, celle de la somme sortie.
+        return [$sent, $received, $to === Currency::REFERENCE ? $received : $sentUsd];
     }
 
     /**
@@ -151,7 +250,9 @@ final class TreasuryService
      */
     public function close(array $input): int
     {
-        [$denominations, $fromNotes] = Treasury::countDenominations(is_array($input['denominations'] ?? null) ? $input['denominations'] : [], currency_code());
+        // Billets de la monnaie de la caisse.
+        $currency = (string) ($this->treasury->account((int) ($input['account_id'] ?? 0))['currency'] ?? Currency::REFERENCE);
+        [$denominations, $fromNotes] = Treasury::countDenominations(is_array($input['denominations'] ?? null) ? $input['denominations'] : [], $currency === Currency::REFERENCE ? currency_code() : $currency);
         if ($denominations !== []) {
             $input['counted'] = (string) $fromNotes;
         }
@@ -180,7 +281,7 @@ final class TreasuryService
                 throw ValidationException::withMessage('closed_on', t('treasury.error_before_opening'));
             }
             $expected = $this->treasury->balanceAt((int) $account['id'], $day);
-            $counted = round((float) $data['counted'], 2);
+            $counted = Currency::round((string) $account['currency'], (float) $data['counted']);
             $difference = Treasury::difference($expected, $counted);
             $reference = $this->numbering->next('cash_closings', 'CL', $day, (int) $account['site_id']);
             $id = $this->treasury->insertClosing([
@@ -190,13 +291,13 @@ final class TreasuryService
             ]);
             if ($difference !== 0.0) {
                 if ((float) $account['balance'] + $difference < 0) {
-                    throw ValidationException::withMessage('counted', t('treasury.error_balance', ['balance' => format_money((float) $account['balance'])]));
+                    throw ValidationException::withMessage('counted', t('treasury.error_balance', ['balance' => format_currency((float) $account['balance'], $account['currency'])]));
                 }
                 $this->write((int) $account['id'], Treasury::ADJUST, Treasury::CASH_DIFFERENCE, $difference, $day,
-                    ['label' => t('treasury.closing_label', ['ref' => $reference]), 'closing_id' => $id], false, true);
+                    ['label' => t('treasury.closing_label', ['ref' => $reference]), 'closing_id' => $id, '_amount_field' => 'counted'], false);
             }
             $this->logger->log('create', 'cash_closing', $id, null,
-                ['account' => $account['name'], 'closed_on' => $day, 'expected' => $expected, 'counted' => $counted, 'difference' => $difference], $reference);
+                ['account' => $account['name'], 'currency' => $account['currency'], 'closed_on' => $day, 'expected' => $expected, 'counted' => $counted, 'difference' => $difference], $reference);
 
             return $id;
         }));
@@ -204,7 +305,7 @@ final class TreasuryService
 
     // ------------------------------------------------------------------ Échéancier
 
-    /** Nouvelle échéance. Champs : direction (in | out), category, label, counterpart, amount, due_on, account_id, recurrence. */
+    /** Nouvelle échéance. Champs : direction (in | out), category, label, counterpart, amount, currency (celle du compte s'il y en a un), due_on, account_id, recurrence. */
     public function plan(array $input): int
     {
         $direction = (string) ($input['direction'] ?? '');
@@ -216,20 +317,29 @@ final class TreasuryService
             'label' => 'required|string|max:160',
             'counterpart' => 'string|max:120',
             'amount' => 'required|numeric|min:0.01|max:999999999',
+            'currency' => 'string|in:' . implode(',', Currency::codes()),
             'due_on' => 'required|date',
             'account_id' => 'int',
             'recurrence' => 'string|in:' . implode(',', Treasury::RECURRENCES),
         ]);
+        $currency = $data['currency'] ?? null;
         if ($data['account_id']) {
-            $siteId = (int) $this->own((int) $data['account_id'])['site_id'];
+            $account = $this->own((int) $data['account_id']);
+            $siteId = (int) $account['site_id'];
+            if ($currency !== null && $currency !== $account['currency']) {
+                throw ValidationException::withMessage('currency', t('treasury.error_account_currency', ['currency' => Currency::symbol((string) $account['currency'])]));
+            }
+            $currency = (string) $account['currency'];
         } else {
             $siteId = (int) ($input['site_id'] ?? 0) ?: $this->scope->defaultSiteId();
             if ($siteId === null || !$this->scope->allowsSite($siteId) || !$this->treasury->activeSiteExists($siteId)) {
                 throw ValidationException::withMessage('site_id', t('treasury.error_site'));
             }
         }
+        $currency ??= Currency::REFERENCE;
+        $this->rate($currency, date('Y-m-d'));
         $row = ['site_id' => $siteId, 'direction' => $direction, 'category' => $data['category'], 'label' => $data['label'], 'counterpart' => $data['counterpart'],
-            'amount' => round((float) $data['amount'], 2), 'due_on' => $data['due_on'], 'account_id' => $data['account_id'] ?: null,
+            'amount' => Currency::round($currency, (float) $data['amount']), 'currency' => $currency, 'due_on' => $data['due_on'], 'account_id' => $data['account_id'] ?: null,
             'recurrence' => $data['recurrence'] ?: 'none', 'created_by' => $this->auth->user()?->id];
         $id = $this->treasury->insertPlanned($row);
         $this->logger->log('create', 'treasury_planned', $id, null, $row, $row['label']);
@@ -239,7 +349,8 @@ final class TreasuryService
 
     /**
      * Règlement d'une échéance : le mouvement réel est écrit (compte, date et montant confirmés), l'échéance lui est reliée
-     * et, si elle est mensuelle, l'échéance du mois suivant est créée. Champs : account_id, moved_on, amount, document.
+     * et, si elle est mensuelle, l'échéance du mois suivant est créée. Champs : account_id, moved_on, amount (dans la monnaie
+     * du compte ; par défaut, le montant prévu, converti si le compte est dans une autre monnaie), document.
      */
     public function settle(int $id, array $input): int
     {
@@ -247,13 +358,15 @@ final class TreasuryService
         if ($plan['movement_id'] !== null) {
             throw ValidationException::withMessage('amount', t('treasury.error_settled'));
         }
-        $data = Validator::validate($input + ['account_id' => $plan['account_id'], 'amount' => $plan['amount']], [
+        $data = Validator::validate($input + ['account_id' => $plan['account_id']], [
             'account_id' => 'required|int',
-            'amount' => 'required|numeric|min:0.01|max:999999999',
+            'amount' => 'numeric|min:0.01|max:999999999',
             'document' => 'string|max:60',
         ]);
-        $this->own((int) $data['account_id']);
+        $account = $this->own((int) $data['account_id']);
         $day = $this->day($input);
+        $data['amount'] ??= $account['currency'] === $plan['currency'] ? (float) $plan['amount']
+            : $this->exchange((string) $plan['currency'], (string) $account['currency'], (float) $plan['amount'], null, $day)[1];
 
         return $this->locked(fn (): int => $this->db->transaction(function () use ($plan, $data, $day, $id): int {
             $movement = $this->write((int) $data['account_id'], (string) $plan['direction'], (string) $plan['category'], (float) $data['amount'], $day, [
@@ -262,7 +375,7 @@ final class TreasuryService
             $this->treasury->settlePlanned($id, $movement, $day);
             if ($plan['recurrence'] === 'monthly') {
                 $this->treasury->insertPlanned(['site_id' => $plan['site_id'], 'direction' => $plan['direction'], 'category' => $plan['category'], 'label' => $plan['label'],
-                    'counterpart' => $plan['counterpart'], 'amount' => $plan['amount'], 'due_on' => Treasury::nextMonth((string) $plan['due_on']),
+                    'counterpart' => $plan['counterpart'], 'amount' => $plan['amount'], 'currency' => $plan['currency'], 'due_on' => Treasury::nextMonth((string) $plan['due_on']),
                     'account_id' => $plan['account_id'], 'recurrence' => 'monthly', 'created_by' => $this->auth->user()?->id]);
             }
 
@@ -299,13 +412,14 @@ final class TreasuryService
         return SignedFileStore::get(self::directory(), $movement['proof_file'], $movement['proof_mime'], $movement['reference'] . '-justificatif');
     }
 
-    /** Compte de trésorerie (Direction). Le solde d'ouverture ne se fixe qu'à la création ; un compte non vide ne se désactive pas. */
+    /** Compte de trésorerie (Direction). Le solde d'ouverture et la monnaie ne se fixent qu'à la création ; un compte non vide ne se désactive pas. */
     public function saveAccount(?int $id, array $input): int
     {
         $data = Validator::validate($input, [
             'code' => 'required|string|max:10',
             'name' => 'required|string|max:80',
             'kind' => 'string|in:' . implode(',', Treasury::KINDS),
+            'currency' => 'string|in:' . implode(',', Currency::codes()),
             'number' => 'string|max:60',
             'opening_balance' => 'numeric|min:0|max:999999999',
             'is_active' => 'bool',
@@ -329,8 +443,12 @@ final class TreasuryService
                 if ($data['is_active'] && !$this->treasury->activeSiteExists($siteId)) {
                     throw ValidationException::withMessage('site_id', t('treasury.error_site_inactive'));
                 }
-                $row = ['site_id' => $siteId, 'code' => $data['code'], 'name' => $data['name'], 'kind' => $data['kind'], 'number' => $data['number'],
-                    'opening_balance' => round((float) ($data['opening_balance'] ?? 0), 2),
+                $currency = (string) ($data['currency'] ?? Currency::REFERENCE);
+                if ($currency !== Currency::REFERENCE && !in_array($currency, $this->treasury->rates()->codes(), true)) {
+                    throw ValidationException::withMessage('currency', t('treasury.error_rate_first', ['currency' => Currency::symbol($currency)]));
+                }
+                $row = ['site_id' => $siteId, 'code' => $data['code'], 'name' => $data['name'], 'kind' => $data['kind'], 'currency' => $currency, 'number' => $data['number'],
+                    'opening_balance' => Currency::round($currency, (float) ($data['opening_balance'] ?? 0)),
                     'opened_on' => Validator::validate($input, ['opened_on' => 'date'])['opened_on'] ?? date('Y-m-d'), 'is_active' => $data['is_active']];
                 $id = $this->treasury->createAccount($row);
                 $this->logger->log('create', 'treasury_account', $id, null, $row, $row['name']);
@@ -340,6 +458,9 @@ final class TreasuryService
             $before = $this->treasury->lockAccount($id) ?? throw HttpException::notFound();
             if ($data['is_active'] === 0 && round((float) $before['balance'], 2) !== 0.0) {
                 throw ValidationException::withMessage('is_active', t('treasury.error_account_not_empty'));
+            }
+            if (($data['currency'] ?? null) !== null && $data['currency'] !== $before['currency']) {
+                throw ValidationException::withMessage('currency', t('treasury.error_currency_fixed'));
             }
             $row = ['code' => $data['code'], 'name' => $data['name'], 'number' => $data['number'], 'is_active' => $data['is_active']];
             $this->treasury->updateAccount($id, $row);
@@ -351,14 +472,17 @@ final class TreasuryService
 
     /**
      * Écrit un mouvement : compte verrouillé, contrôles (compte actif, journée non clôturée, solde suffisant), numéro, solde.
-     * $guard : contrôle du solde (faux pour une entrée qui ne peut pas le faire baisser) ; $signedAmount : montant déjà signé (écart).
+     * $amount est dans la monnaie du compte (déjà signé pour un écart). Équivalent en dollars : _usd et rate dans $extra s'ils
+     * sont connus (paiement, change), sinon au taux du jour.
      */
-    private function write(int $accountId, string $type, string $category, float $amount, string $day, array $extra, bool $standalone = true, bool $signedAmount = false): int
+    private function write(int $accountId, string $type, string $category, float $amount, string $day, array $extra, bool $standalone = true): int
     {
         // Champ du formulaire qui porte la date (paid_on pour un paiement client), pour signaler l'erreur au bon endroit.
         $field = $extra['_field'] ?? 'moved_on';
-        unset($extra['_field']);
-        $work = function () use ($accountId, $type, $category, $amount, $day, $extra, $field): int {
+        $amountField = $extra['_amount_field'] ?? 'amount';
+        $usd = $extra['_usd'] ?? null;
+        unset($extra['_field'], $extra['_amount_field'], $extra['_usd']);
+        $work = function () use ($accountId, $type, $category, $amount, $day, $extra, $field, $amountField, $usd): int {
             $account = $this->treasury->lockAccount($accountId) ?? throw ValidationException::withMessage('account_id', t('treasury.error_account'));
             if (!(int) $account['is_active']) {
                 throw ValidationException::withMessage('account_id', t('treasury.error_inactive'));
@@ -370,19 +494,28 @@ final class TreasuryService
             if ($last !== null && $day <= $last && $category !== Treasury::CASH_DIFFERENCE) {
                 throw ValidationException::withMessage($field, t('treasury.error_closed', ['day' => format_date($last)]));
             }
-            $value = $type === Treasury::ADJUST ? round($amount, 2) : Treasury::signed($type, $amount);
+            $currency = (string) $account['currency'];
+            $amount = Currency::round($currency, $amount);
+            if ($amount === 0.0) {
+                throw ValidationException::withMessage($amountField, t('treasury.error_too_small'));
+            }
+            $value = $type === Treasury::ADJUST ? $amount : Treasury::signed($type, $amount);
+            if ($usd === null) {
+                $extra['rate'] = $this->rate($currency, $day, $amountField);
+                $usd = Currency::toUsd($currency, $amount, $extra['rate']);
+            }
             $balance = round((float) $account['balance'] + $value, 2);
             if ($value < 0 && $balance < 0) {
-                throw ValidationException::withMessage('amount', t('treasury.error_balance', ['balance' => format_money((float) $account['balance'])]));
+                throw ValidationException::withMessage('amount', t('treasury.error_balance', ['balance' => format_currency((float) $account['balance'], $currency)]));
             }
             $reference = $this->numbering->next('treasury_movements', 'TR', $day, (int) $account['site_id']);
             $id = $this->treasury->insertMovement($extra + [
                 'reference' => $reference, 'account_id' => $accountId, 'type' => $type, 'category' => $category,
-                'amount' => $value, 'balance_after' => $balance, 'moved_on' => $day, 'created_by' => $this->auth->user()?->id,
+                'amount' => $value, 'amount_usd' => $value < 0 ? -abs($usd) : abs($usd), 'balance_after' => $balance, 'moved_on' => $day, 'created_by' => $this->auth->user()?->id,
             ]);
             $this->treasury->setBalance($accountId, $balance);
             $this->logger->log('create', 'treasury_movement', $id, null,
-                ['account' => $account['name'], 'type' => $type, 'category' => $category, 'amount' => $value, 'moved_on' => $day, 'label' => $extra['label'] ?? null], $reference);
+                ['account' => $account['name'], 'type' => $type, 'category' => $category, 'amount' => $value, 'currency' => $currency, 'moved_on' => $day, 'label' => $extra['label'] ?? null], $reference);
 
             return $id;
         };

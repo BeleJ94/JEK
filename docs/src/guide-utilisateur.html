@@ -349,7 +349,17 @@
   <li>Cliquez sur Encaisser.</li>
 </ol>
 <p>Modes de paiement : espèces, mobile money, virement, chèque, autre. Une facture peut recevoir autant de paiements que nécessaire, avant la livraison, ou après si la livraison à crédit est autorisée (chapitre 10).</p>
-<p>Chaque paiement entre aussitôt en <strong>trésorerie</strong>, dans le compte de son mode de paiement (chapitre 16).</p>
+<p>Chaque paiement entre aussitôt en <strong>trésorerie</strong>, dans le compte de son mode de paiement et de sa monnaie (chapitre 16).</p>
+<h2>Recevoir des francs ou des euros <span class="new">NOUVEAU</span></h2>
+<figure><img src="img/paiement-francs.png" alt=""><figcaption>Paiement en francs : la somme remise par le client, ce qu'elle règle en dollars et le taux utilisé (chiffres d'exemple).</figcaption></figure>
+<p>La facture reste en <strong>dollars</strong>, mais le client peut payer en francs ou en euros. À côté du montant, choisissez <b>$</b>, <b>FC</b> ou <b>€</b> : le reste à payer est converti au taux du jour. Si le client donne moins, saisissez la somme reçue ; l'écran indique ce qu'elle règle en dollars.</p>
+<ul>
+  <li>Une même facture peut être payée en plusieurs monnaies, versement après versement.</li>
+  <li>Le taux est celui de la <strong>date du paiement</strong>. Il est gardé avec le versement et ne change plus. Seule la Direction saisit les taux.</li>
+  <li>La fiche et la facture partielle montrent la somme reçue, le taux et sa valeur en dollars.</li>
+  <li>L'acompte d'une nouvelle réservation se saisit de la même façon.</li>
+</ul>
+<div class="note"><b>Une monnaie n'est pas proposée ?</b>Il faut un taux saisi, une caisse dans cette monnaie sur le site de la facture, et que cette caisse soit cochée sur votre fiche d'utilisateur.</div>
 <h2>La facture partielle <span class="new">NOUVEAU</span></h2>
 <p>Quand le client ne paie qu'une partie, le logiciel crée une <strong>facture partielle</strong> et l'ouvre aussitôt. Son numéro est celui de la facture suivi du rang du versement : <strong>FAC-2026-0001-1</strong>, puis <strong>FAC-2026-0001-2</strong>. Elle indique le montant versé ce jour, les versements précédents et le <strong>reste à payer</strong>. Le dernier versement donne un document marqué <strong>Soldée</strong>.</p>
 <figure><img src="img/facture-partielle.png" alt=""><figcaption>Bloc Paiements : chaque versement porte le numéro de sa facture partielle, le reste à payer ce jour-là et un bouton pour l'imprimer.</figcaption></figure>
@@ -459,7 +469,7 @@
   <li><strong>Sites</strong> : villes ou agences (Kinshasa, Lubumbashi…). Chaque site regroupe un ou plusieurs dépôts ; son stock est la somme de ses dépôts. Le tableau indique pour chacun le nombre de dépôts, d'utilisateurs rattachés et la valeur du stock.</li>
   <li><strong>Dépôts</strong> : lieux où le stock est tenu (entrepôt, magasin, véhicule…), chacun rattaché à un <strong>site</strong>. Chaque ligne se modifie sur place ; la coche en bout de ligne enregistre. Changer le site d'un dépôt déplace tout son stock avec lui.</li>
   <li><strong>Catégories</strong> : familles d'articles, qui servent de filtre dans les listes et les rapports.</li>
-  <li><strong>Comptes de trésorerie</strong> (Direction) : caisses, mobile money et banques, chacun rattaché à un site. On crée un compte sur la dernière ligne (code, nom, nature, site, numéro, solde d'ouverture) ; on renomme ou désactive sur place. La nature et le site sont fixés à la création, et un compte ne se désactive qu'avec un solde nul.</li>
+  <li><strong>Comptes de trésorerie</strong> (Direction) : caisses, mobile money et banques, chacun rattaché à un site. On crée un compte sur la dernière ligne (code, nom, nature, monnaie, site, numéro, solde d'ouverture) ; on renomme ou désactive sur place. La nature, la monnaie et le site sont fixés à la création, et un compte ne se désactive qu'avec un solde nul.</li>
   <li>La dernière ligne de chaque bloc sert à ajouter un dépôt ou une catégorie.</li>
 </ul>
 <div class="note warn"><b>Désactiver un dépôt ou un site</b>Un dépôt qui contient encore du stock ne peut pas être désactivé : transférez ou sortez d'abord son stock. Un site qui a encore un dépôt actif ne peut pas être désactivé : désactivez ou déplacez d'abord ses dépôts.</div>
@@ -468,7 +478,7 @@
 <p>Le <strong>dollar est la monnaie de référence</strong>. La Direction saisit dans <b>Administration › Taux de change</b> combien de francs vaut 1 dollar, et combien de dollars vaut 1 euro. Le taux est le même pour tous les sites. Il ne se modifie pas : en cas d'erreur, on en saisit un nouveau à la même date, et c'est le dernier qui compte. L'historique garde la date, la variation et l'auteur.</p>
 <figure><img src="img/valeur-devise.png" alt=""><figcaption>Produits en bon état, valeurs affichées en francs (chiffres d'exemple).</figcaption></figure>
 <p>Dès qu'un taux est saisi, les boutons <b>USD / CDF / EUR</b> apparaissent sur le tableau de bord, les articles, les rapports Bon état et Mauvais état, les sites et les dépôts. Ils changent la monnaie de la <strong>valeur du stock</strong> et de la <strong>valeur de vente potentielle</strong>, exports compris. Le taux utilisé est toujours rappelé. Chacun choisit pour lui, jusqu'à sa déconnexion.</p>
-<div class="note"><b>Ce qui reste en dollars</b>Les prix, les coûts, les factures, les paiements et la trésorerie. La valeur en francs bouge donc avec le taux, même si le stock n'a pas changé. La courbe de la valeur du stock est convertie en entier au taux du jour.</div>
+<div class="note"><b>Ce qui reste en dollars</b>Les prix, les coûts, les factures et ce que doivent les clients. Un paiement peut être reçu en francs ou en euros (chapitre 9), et une caisse peut être tenue dans ces monnaies (chapitre 16). La valeur en francs bouge donc avec le taux, même si le stock n'a pas changé. La courbe de la valeur du stock est convertie en entier au taux du jour.</div>
 <h2>Numéros par site <span class="new">NOUVEAU</span></h2>
 <p>Sous la liste des sites, la case <strong>Préfixer les numéros par le code du site</strong> fait porter aux nouveaux documents le code de leur site, avec un compteur par site : FAC-2026-0001 devient FAC-LSH-2026-0001. Cela vaut pour les réservations, factures, bons de livraison, avoirs, mouvements et bons de stock, transferts entre sites, mouvements et clôtures de trésorerie. Les numéros déjà attribués ne changent pas. Le code d'un site ne contient que des lettres et des chiffres (10 au plus) ; le changer démarre une nouvelle série pour ce site.</p>
 <h2>Utilisateurs</h2>
@@ -479,7 +489,7 @@
 <p>Pour démarrer vite, ou ajouter beaucoup de fiches d'un coup, la Direction encode les référentiels dans Excel puis les importe : <b>Administration › Import des référentiels</b>.</p>
 <ol>
   <li><strong>Télécharger le modèle Excel</strong> (bouton en haut à droite). Une feuille par référentiel : Sites, Dépôts, Catégories, Caisses, Utilisateurs, Accès sites, Accès dépôts, Accès caisses, Articles, Stock initial, Clients, Fournisseurs. La feuille <em>Mode d'emploi</em> explique chaque colonne ; les colonnes marquées <b>*</b> sont obligatoires.</li>
-  <li><strong>Remplir le fichier.</strong> Les liaisons se font par code : un dépôt indique le code de son site, un article le nom de sa catégorie, le stock initial la référence de l'article et le code du dépôt. Les listes déroulantes proposent les valeurs ; « ⚠ introuvable » et les doublons en rouge signalent une erreur dès la saisie.</li>
+  <li><strong>Remplir le fichier.</strong> Les liaisons se font par code : un dépôt indique le code de son site, un article le nom de sa catégorie, le stock initial la référence de l'article et le code du dépôt. Pour une caisse en francs ou en euros, remplissez la colonne <em>Monnaie</em> (vide : dollars) ; le taux de change doit déjà être saisi. Les listes déroulantes proposent les valeurs ; « ⚠ introuvable » et les doublons en rouge signalent une erreur dès la saisie.</li>
   <li><strong>Déposer le fichier</strong> sur la page (glisser-déposer ou clic). Le logiciel le vérifie sans rien enregistrer.</li>
   <li><strong>Lire l'aperçu.</strong> Chaque ligne est classée <em>À créer</em>, <em>À mettre à jour</em> (le code existe déjà), <em>Ignorée</em> ou <em>Erreur</em>. Un clic sur une feuille ouvre ses lignes ; un clic sur une erreur de la liste mène à la ligne concernée.</li>
   <li><strong>Importer maintenant</strong> : possible seulement quand il n'y a plus aucune erreur. Tout le fichier est enregistré d'un bloc, ou rien.</li>
@@ -565,6 +575,23 @@
 <figure><img src="img/win-compte.png" alt=""><figcaption>Fenêtre « Ajouter un compte » : code, nom, nature, numéro, solde et date d'ouverture.</figcaption></figure>
 <h2>Les paiements clients entrent tout seuls</h2>
 <p>Chaque paiement encaissé sur une réservation (chapitre 9) crée automatiquement une recette « Paiement client » dans le compte de son mode de paiement : espèces et « autre » vont en caisse, mobile money sur le compte Mobile money, virement et chèque en banque. Il n'y a rien à ressaisir. Les paiements reçus avant la mise en place de la trésorerie ont été repris.</p>
+<h2>Les caisses en francs ou en euros <span class="new">NOUVEAU</span></h2>
+<figure><img src="img/comptes-devises.png" alt=""><figcaption>Chaque caisse dans sa monnaie, avec sa valeur en dollars (chiffres d'exemple).</figcaption></figure>
+<p>Un compte a <strong>une seule monnaie</strong>. Pour encaisser des francs, il faut une caisse en francs, à côté de la caisse en dollars. La mise en place revient à la Direction :</p>
+<ol class="steps">
+  <li>Saisissez le taux dans <b>Administration › Taux de change</b>.</li>
+  <li>Créez la caisse dans <b>Administration › Comptes de trésorerie</b>, en choisissant sa <strong>monnaie</strong>. Elle ne pourra plus changer.</li>
+  <li>Cochez cette caisse sur la fiche de chaque Financier qui la tient (<b>Administration › Utilisateurs</b>, Caisses tenues).</li>
+</ol>
+<ul>
+  <li>Dépenses, recettes, Caisse du jour, comptage des billets et clôture se font dans la monnaie de la caisse.</li>
+  <li>Un paiement à un fournisseur peut sortir d'une caisse en francs ou en euros ; la commande reste en dollars.</li>
+  <li>Les totaux de plusieurs caisses sont en dollars, au taux du jour.</li>
+</ul>
+<h2>Changer de l'argent <span class="new">NOUVEAU</span></h2>
+<figure><img src="img/change.png" alt=""><figcaption>Change de 100 $ en francs : la somme reçue et le taux réellement obtenu.</figcaption></figure>
+<p>Faites un <strong>Virement</strong> entre deux caisses de monnaies différentes. Le logiciel propose la somme reçue au taux du jour ; <strong>remplacez-la par la somme réellement reçue</strong>. Le taux obtenu s'affiche. S'il s'écarte de plus de 20 % du taux du jour, l'opération est refusée : vérifiez les zéros.</p>
+<div class="note"><b>Écart de change</b>Quand le taux bouge, la valeur en dollars des francs en caisse bouge aussi, sans aucune opération. La synthèse des mouvements montre cette différence sous le nom « Écart de change ».</div>
 <h2>Le tableau de bord</h2>
 <p>La page d'entrée du menu Trésorerie se lit de haut en bas.</p>
 <figure><img src="img/tr-dashboard.png" alt=""><figcaption>Tableau de bord : disponible aujourd'hui, solde prévu à 30 jours, à traiter et courbe de liquidité (un clic sur un point ouvre le détail du jour).</figcaption></figure>

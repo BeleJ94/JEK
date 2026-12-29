@@ -8,25 +8,26 @@
  */
 use App\Domain\Treasury;
 
-$view->share('pageScripts', ['js/treasury.js']);
+$view->share('pageScripts', ['js/currency.js', 'js/treasury.js']);
 $f = static fn (string $name, string $labelKey, string $type = 'text', array $extra = []) => $view->partial('partials/field', [
     'name' => $name, 'labelKey' => $labelKey, 'type' => $type, 'value' => old($name, $extra['value'] ?? null),
 ] + $extra);
 $accountOptions = ['' => t('treasury.choose_account')];
 foreach ($accounts as $a) {
-    $accountOptions[$a['id']] = $a['name'] . ' — ' . format_money((float) $a['balance']);
+    $accountOptions[$a['id']] = $a['name'] . ' — ' . format_currency((float) $a['balance'], $a['currency']);
 }
 // Destination d'un virement : comptes de tous les sites, groupés par site s'il y en a plusieurs.
 $targetOptions = ['' => t('treasury.choose_account')];
 if (count(array_unique(array_column($targets, 'site_id'))) > 1) {
     foreach ($targets as $a) {
-        $targetOptions[$a['site_name']][$a['id']] = $a['name'];
+        $targetOptions[$a['site_name']][$a['id']] = account_label($a);
     }
 } else {
     foreach ($targets as $a) {
-        $targetOptions[$a['id']] = $a['name'];
+        $targetOptions[$a['id']] = account_label($a);
     }
 }
+$currencies = array_column($accounts, 'currency', 'id') + array_column($targets, 'currency', 'id');
 $balances = array_column(array_map(static fn (array $a): array => [$a['id'], (float) $a['balance']], $accounts), 1, 0);
 $names = ['in' => t('treasury.new_in'), 'out' => t('treasury.new_out'), 'transfer' => t('treasury.new_transfer')];
 $icons = ['in' => 'arrow-down-to-line', 'out' => 'arrow-up-from-line', 'transfer' => 'arrow-left-right'];
@@ -54,8 +55,9 @@ foreach ($suppliers as $s) {
 <?php if ($accounts === []): ?>
     <div class="alert alert--warning"><i data-lucide="triangle-alert"></i><div><?= e(t('treasury.no_account')) ?></div></div>
 <?php else: ?>
-<form method="post" action="<?= e(url('/treasury')) ?>" class="card form" autocomplete="off" data-treasury-form data-balances="<?= e(json_encode($balances)) ?>">
+<form method="post" action="<?= e(url('/treasury')) ?>" class="card form" autocomplete="off" data-treasury-form data-balances="<?= e(json_encode($balances)) ?>" data-fx-accounts="<?= e(json_encode($currencies)) ?>"<?= $type === 'transfer' ? ' data-fx-transfer' : '' ?>>
     <?= csrf_field() ?>
+    <?= $view->partial('partials/fx_rates', ['rates' => $rates]) ?>
     <input type="hidden" name="type" value="<?= e($type) ?>">
     <?php if ($back): ?><input type="hidden" name="back" value="<?= e($back) ?>"><?php endif; ?>
     <div class="form-grid">
@@ -67,6 +69,7 @@ foreach ($suppliers as $s) {
         ]) ?>
         <?php if ($type === 'transfer'): ?>
             <?= $f('to_account_id', 'treasury.to_account', 'select', ['required' => true, 'options' => $targetOptions, 'value' => $toAccountId ?? null, 'hint' => count($targetOptions) > count($accountOptions) || count(array_filter($targetOptions, 'is_array')) ? t('treasury.to_other_site_hint') : null]) ?>
+            <?= $view->partial('treasury/received_field', ['value' => old('received')]) ?>
             <?= $f('label', 'treasury.label', 'text', ['class' => 'span-2', 'value' => $presetLabel ?? null, 'attrs' => ['maxlength' => 160, 'placeholder' => t('treasury.transfer_placeholder')]]) ?>
         <?php else: ?>
             <?php

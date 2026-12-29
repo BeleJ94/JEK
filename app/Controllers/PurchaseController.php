@@ -101,6 +101,7 @@ final class PurchaseController extends Controller
             'canClose' => $open && $user->can('purchases.manage') && !($order['status'] === 'open' && (float) $order['paid_amount'] > 0),
             'canPay' => $order['status'] !== 'cancelled' && $user->can('treasury.manage'),
             'accounts' => $user->can('treasury.manage') ? $this->treasury->accounts(true) : [],
+            'rates' => $this->treasury->rates(),
             'pdf' => SalesDocuments::purchaseOrder($order, $lines, $amounts),
         ]);
     }

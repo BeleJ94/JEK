@@ -8,7 +8,7 @@
  * @var int|string|null $customerId  @var int|null $productId  @var int|string|null $warehouseId
  * @var array $lines lignes à réafficher [idArticle => [quantity, unit_price, discount]]
  */
-$view->share('pageScripts', ['js/smart-select.js', 'js/reservation.js']);
+$view->share('pageScripts', ['js/smart-select.js', 'js/currency.js', 'js/reservation.js']);
 // Le sélecteur d'articles (js/reservation.js) cherche par nom, référence ou code-barres et montre le stock du dépôt choisi.
 $warehouseId = $warehouseId ?: ($warehouses[0]['id'] ?? null);
 $err = static fn (string $name): string => field_error($name) ? '<span class="error">' . e(field_error($name)) . '</span>' : '';
@@ -37,7 +37,7 @@ foreach ($lines as $id => $line) {
         <a href="<?= e(url($customers === [] ? '/customers/create' : '/products/create')) ?>"><?= e(t($customers === [] ? 'customers.new' : 'products.new')) ?></a>
     </p></section>
 <?php else: ?>
-<form method="post" action="<?= e(url('/reservations')) ?>" class="sd" autocomplete="off" data-reservation-form data-confirm-kind="create">
+<form method="post" action="<?= e(url('/reservations')) ?>" class="sd" autocomplete="off" data-fx-pay data-reservation-form data-confirm-kind="create">
     <?= csrf_field() ?>
     <section class="card sd-head">
         <div class="sd-head__fields">
@@ -122,7 +122,9 @@ foreach ($lines as $id => $line) {
             <div class="sd-deposit">
                 <div class="field">
                     <label for="res-deposit"><?= e(t('fields.deposit')) ?></label>
-                    <div class="input-group"><input id="res-deposit" name="deposit" class="input" inputmode="decimal" value="<?= e(old('deposit')) ?>" data-res-deposit><span class="input-unit"><?= e(currency_symbol()) ?></span></div>
+                    <div class="input-group"><input id="res-deposit" name="deposit" class="input" inputmode="decimal" value="<?= e(old('deposit')) ?>" data-res-deposit data-fx-amount><?= $view->partial('partials/currency_unit', ['name' => 'deposit_currency', 'currencies' => $currencies, 'selected' => old('deposit_currency')]) ?></div>
+                    <span class="hint" data-fx-hint hidden></span>
+                    <?= $currencies !== ['USD'] ? $view->partial('partials/fx_rates', ['rates' => $rates]) : '' ?>
                     <?= $err('deposit') ?>
                 </div>
                 <div class="field">

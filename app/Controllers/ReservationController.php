@@ -25,6 +25,7 @@ final class ReservationController extends Controller
         private readonly ProductRepository $products,
         private readonly ReferenceRepository $reference,
         private readonly ReservationService $service,
+        private readonly \App\Repositories\TreasuryRepository $treasury,
     ) {
         parent::__construct($ctx);
     }
@@ -78,6 +79,8 @@ final class ReservationController extends Controller
             'warehouseId' => old('warehouse_id', $request->int('warehouse_id')),
             'lines' => is_array(old('lines')) ? old('lines') : [],
             'canCredit' => $this->user()->can('credit.approve'),
+            'currencies' => $this->treasury->paymentCurrencies(null),
+            'rates' => $this->treasury->rates(),
         ]);
     }
 
@@ -113,6 +116,8 @@ final class ReservationController extends Controller
             'canManage' => $this->user()->can('reservations.manage'),
             'canDeliver' => $this->user()->can('deliveries.manage'),
             'canPay' => $this->user()->can('payments.manage'),
+            'currencies' => $this->treasury->paymentCurrencies($this->treasury->reservationSite((int) $reservation['id'])),
+            'rates' => $this->treasury->rates(),
             'canCredit' => $this->user()->can('credit.approve'),
             'canInvoice' => $this->user()->can('invoices.manage'),
             // Sans ce droit (magasinier) : la fiche ne montre que les quantités, ni prix, ni totaux, ni paiements.

@@ -83,6 +83,12 @@ final class SalesDocuments
         return $rows;
     }
 
+    /** Un versement sur un document : mode, référence, et la somme remise avec son taux si ce n'était pas des dollars. */
+    public static function paymentLabel(array $p): string
+    {
+        return implode(' · ', array_filter([t('payment_method.' . $p['method']), (string) $p['reference'], payment_currency_note($p)]));
+    }
+
     /**
      * Facture partielle : le versement $payment d'une facture, ce qui était déjà payé et ce qui reste ce jour-là. Tout vient
      * de son contenu figé ($payment['partial']) : ni un autre versement ni une modification de la facture ne la change.
@@ -94,7 +100,7 @@ final class SalesDocuments
         $balance = (float) $p['balance'];
         $net = round(array_sum(array_map(static fn (array $l): float => (float) $l['line_total'], $s['lines'])), 2);
         $tax = round((float) $p['total'] - $net, 2);
-        $row = static fn (array $x): array => [format_date($x['paid_on']), t('payment_method.' . $x['method']) . ($x['reference'] ? ' · ' . $x['reference'] : ''), format_money($x['amount'])];
+        $row = static fn (array $x): array => [format_date($x['paid_on']), self::paymentLabel($x), format_money($x['amount'])];
 
         return ['payments' => ['title' => t('invoices.payments'), 'rows' => array_map($row, [...$s['previous'], $payment])]]
             + self::base($s['customer'], t('partials.word'), (string) $p['reference'], $balance > 0 ? t('partials.stamp') : t('invoices.settled'), $balance > 0 ? 'partial' : 'paid', t('invoices.billed_to')) + [
@@ -103,6 +109,8 @@ final class SalesDocuments
                 [t('entity.invoice'), (string) $s['invoice'], false],
                 [t('entity.reservation'), (string) $s['reservation'], false],
                 $s['customer_ref'] ? [t('fields.customer_ref'), $s['customer_ref'], false] : null,
+                payment_currency_note($payment) !== '' ? [t('partials.received'), format_currency($payment['received'], $payment['currency']), false] : null,
+                payment_currency_note($payment) !== '' ? [t('partials.rate'), \App\Domain\Currency::sentence($payment['currency'], (float) $payment['rate']), false] : null,
                 [t('partials.paid_now'), format_money($p['amount']), true],
             ])),
             'head' => ['#', t('fields.product_id'), t('fields.quantity'), t('invoices.amount_net')],

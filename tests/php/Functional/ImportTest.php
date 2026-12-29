@@ -14,7 +14,7 @@ final class ImportTest extends DatabaseTestCase
         'Sites' => ['Code *', 'Nom *', 'Ville', 'Adresse', 'Actif'],
         'Dépôts' => ['Code *', 'Nom *', 'Site *', 'Nom du site', 'Ville', 'Actif'],
         'Catégories' => ['Nom *', 'Actif'],
-        'Caisses' => ['Code *', 'Nom *', 'Type *', 'Site *', 'Nom du site', 'Numéro (compte, téléphone)', 'Solde d\'ouverture', 'Date d\'ouverture *', 'Actif'],
+        'Caisses' => ['Code *', 'Nom *', 'Type *', 'Monnaie', 'Site *', 'Nom du site', 'Numéro (compte, téléphone)', 'Solde d\'ouverture', 'Date d\'ouverture *', 'Actif'],
         'Utilisateurs' => ['Identifiant *', 'E-mail', 'Prénom *', 'Nom *', 'Rôle *', 'Langue', 'Actif'],
         'Accès sites' => ['Utilisateur *', 'Nom complet', 'Site *', 'Nom du site'],
         'Accès dépôts' => ['Utilisateur *', 'Nom complet', 'Dépôt *', 'Nom du dépôt'],
@@ -53,7 +53,7 @@ final class ImportTest extends DatabaseTestCase
             'Sites' => [['GOM', 'Goma', 'Goma', '', 'Oui']],
             'Dépôts' => [['GOM-D1', 'Dépôt Goma', 'GOM', '', '', '']],
             'Catégories' => [['Ciments', '']],
-            'Caisses' => [['GC1', 'Caisse Goma', 'Caisse', 'GOM', '', '', '250', '01/12/2026', '']],
+            'Caisses' => [['GC1', 'Caisse Goma', 'Caisse', '', 'GOM', '', '', '250', '01/12/2026', ''], ['GC2', 'Caisse francs', 'Caisse', 'CDF', 'GOM', '', '', '140000', '01/12/2026', '']],
             'Utilisateurs' => [['mkasongo', 'm.kasongo@test.local', 'Marie', 'Kasongo', 'Financier', 'fr', ''], ['pmbala', '', 'Paul', 'Mbala', 'Magasinier', '', '']],
             'Accès sites' => [['mkasongo', '', 'GOM', '']],
             'Accès dépôts' => [['pmbala', '', 'GOM-D1', '']],
@@ -63,6 +63,8 @@ final class ImportTest extends DatabaseTestCase
             'Clients' => [['Bâtisseurs SARL', 'M. Ilunga', '0990000000', '', '', '', '']],
             'Fournisseurs' => [['Cimenterie du Kivu', '', '', '', '', '', '']],
         ];
+        self::assertSame(422, $this->upload($session, $rows)->status, 'Caisse en francs refusée tant qu\'aucun taux n\'est saisi');
+        $this->db->execute("INSERT INTO exchange_rates (currency, rate, effective_on) VALUES ('CDF', 2800, '2026-12-01')");
         $check = $this->upload($session, $rows);
         self::assertSame(200, $check->status);
         self::assertStringContainsString(t('import.check_ok'), $check->body);
@@ -77,6 +79,7 @@ final class ImportTest extends DatabaseTestCase
         self::assertGreaterThan(0, $warehouse);
         $account = $this->row("SELECT * FROM treasury_accounts WHERE code = 'GC1'");
         self::assertSame([$site, 'cash', 250.0, '2026-12-01'], [(int) $account['site_id'], $account['kind'], (float) $account['balance'], $account['opened_on']]);
+        self::assertSame(['USD', ['CDF', '140000.00']], [$account['currency'], array_values($this->row("SELECT currency, balance FROM treasury_accounts WHERE code = 'GC2'"))]);
         $user = (int) $this->value("SELECT id FROM users WHERE username = 'mkasongo' AND role = 'finance'");
         self::assertSame([$site], array_map('intval', array_column($this->db->fetchAll('SELECT site_id FROM user_sites WHERE user_id = :u', ['u' => $user]), 'site_id')));
         self::assertSame((int) $account['id'], (int) $this->value('SELECT account_id FROM user_accounts WHERE user_id = :u', ['u' => $user]));
@@ -89,9 +92,13 @@ final class ImportTest extends DatabaseTestCase
 
         // Réimport du même fichier modifié : mise à jour, pas de doublon, stock initial non doublé.
         $rows['Articles'][0][6] = '13';
+        // Ancien modèle, sans la colonne « Monnaie » : accepté, la monnaie des caisses ne change pas.
+        $rows['@Caisses'] = array_values(array_diff(self::HEADERS['Caisses'], ['Monnaie']));
+        $rows['Caisses'] = [['GC2', 'Caisse francs', 'Caisse', 'GOM', '', '', '140000', '01/12/2026', '']];
         $this->upload($session, $rows);
         $this->http($session, 'POST', '/settings/import/run');
         self::assertSame(1, (int) $this->value("SELECT COUNT(*) FROM products WHERE sku = 'CIM-50'"));
+        self::assertSame('CDF', $this->value("SELECT currency FROM treasury_accounts WHERE code = 'GC2'"));
         self::assertSame(13.0, (float) $this->value("SELECT price FROM products WHERE sku = 'CIM-50'"));
         self::assertSame(40.0, (float) $this->value('SELECT quantity FROM stock_levels WHERE product_id = :p AND warehouse_id = :w', ['p' => $product['id'], 'w' => $warehouse]));
         self::assertSame(1, (int) $this->value("SELECT COUNT(*) FROM users WHERE username = 'mkasongo'"));
@@ -183,7 +190,7 @@ final class ImportTest extends DatabaseTestCase
         foreach (self::HEADERS as $name => $headers) {
             $i++;
             $xmlRows = '';
-            $lines = [3 => $headers];
+            $lines = [3 => $rows['@' . $name] ?? $headers];
             foreach ($rows[$name] ?? [] as $k => $line) {
                 $lines[4 + $k] = $line;
             }

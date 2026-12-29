@@ -35,7 +35,7 @@ $canWrite = $canManage && $a['is_active'];
         <div>
             <h1><?= e($a['name']) ?></h1>
             <div class="page-title__meta">
-                <span><?= e($a['code'] . ' · ' . t('treasury_kind.' . $a['kind']) . ' · ' . $a['site_name']) ?><?= $a['number'] ? ' · ' . e($a['number']) : '' ?> · <?= e(t('treasury.opened_since', ['day' => format_date($a['opened_on']), 'amount' => format_money((float) $a['opening_balance'])])) ?></span>
+                <span><?= e($a['code'] . ' · ' . t('treasury_kind.' . $a['kind']) . ' · ' . $a['currency'] . ' · ' . $a['site_name']) ?><?= $a['number'] ? ' · ' . e($a['number']) : '' ?> · <?= e(t('treasury.opened_since', ['day' => format_date($a['opened_on']), 'amount' => format_currency((float) $a['opening_balance'], $a['currency'])])) ?></span>
                 <span class="fx-pill fx-pill--<?= $a['is_active'] ? 'good' : 'neutral' ?>"><?= e($a['is_active'] ? t('treasury.status_active') : t('treasury.status_inactive')) ?></span>
                 <?php if ($cash !== null && $cash['open_days'] !== null): ?>
                     <span class="fx-pill fx-pill--<?= $cash['open_days'] === 0 ? 'good' : ($cash['open_days'] > 3 ? 'bad' : 'warn') ?>"><?= e($cash['open_days'] === 0 ? t('treasury.status_closed', ['day' => format_date((string) $cash['last_closing'])]) : t('treasury.status_unclosed', ['n' => $cash['open_days']])) ?></span>
@@ -61,17 +61,18 @@ $canWrite = $canManage && $a['is_active'];
         <div class="card__head"><h2><?= e(t('treasury.this_month')) ?></h2><span class="muted"><?= e(t('treasury.n_movements', ['n' => (int) $m['count']])) ?></span></div>
         <div class="ac-balance">
             <span class="td-hero__label"><?= e(t('treasury.balance')) ?></span>
-            <strong class="td-hero__value<?= (float) $a['balance'] <= 0 ? ' text-danger' : '' ?>"><?= e(format_money((float) $a['balance'])) ?></strong>
+            <strong class="td-hero__value<?= (float) $a['balance'] <= 0 ? ' text-danger' : '' ?>"><?= e(format_currency((float) $a['balance'], $a['currency'])) ?></strong>
+            <?php if ($a['currency'] !== 'USD'): ?><span class="td-account__today"><?= e(t('treasury.worth', ['amount' => format_money($a['balance_usd'])])) ?></span><?php endif; ?>
             <?php if ((float) $a['today_in'] || (float) $a['today_out']): ?>
-                <span class="td-account__today"><?= e(t('treasury.today_short')) ?> <span class="text-success">+<?= e(format_money((float) $a['today_in'])) ?></span> <span class="text-danger">−<?= e(format_money((float) $a['today_out'])) ?></span></span>
+                <span class="td-account__today"><?= e(t('treasury.today_short')) ?> <span class="text-success">+<?= e(format_currency((float) $a['today_in'], $a['currency'])) ?></span> <span class="text-danger">−<?= e(format_currency((float) $a['today_out'], $a['currency'])) ?></span></span>
             <?php endif; ?>
         </div>
         <div class="cash-flow ac-flow">
-            <div><span><?= e(t('treasury.month_start')) ?></span><strong><?= e(format_money((float) $m['opening'])) ?></strong></div>
+            <div><span><?= e(t('treasury.month_start')) ?></span><strong><?= e(format_currency((float) $m['opening'], $a['currency'])) ?></strong></div>
             <i data-lucide="plus" aria-hidden="true"></i>
-            <div><span><?= e(t('treasury.kpi_in')) ?></span><strong class="text-success"><?= e(format_money((float) $m['in'])) ?></strong></div>
+            <div><span><?= e(t('treasury.kpi_in')) ?></span><strong class="text-success"><?= e(format_currency((float) $m['in'], $a['currency'])) ?></strong></div>
             <i data-lucide="minus" aria-hidden="true"></i>
-            <div><span><?= e(t('treasury.kpi_out')) ?></span><strong class="text-danger"><?= e(format_money((float) $m['out'])) ?></strong></div>
+            <div><span><?= e(t('treasury.kpi_out')) ?></span><strong class="text-danger"><?= e(format_currency((float) $m['out'], $a['currency'])) ?></strong></div>
         </div>
     </section>
 
@@ -84,7 +85,7 @@ $canWrite = $canManage && $a['is_active'];
                 <?php foreach ($outs as $cat => $v): ?>
                     <li>
                         <a class="tr-bars__label" href="<?= e(url('/treasury/journal', ['category' => $cat, 'account_id' => $id, 'from' => date('Y-m-01')])) ?>"><?= e(t('treasury_category.' . $cat)) ?></a>
-                        <span class="tr-bars__value"><?= e(format_money($v)) ?></span>
+                        <span class="tr-bars__value"><?= e(format_currency($v, $a['currency'])) ?></span>
                         <span class="tr-bars__track"><span class="tr-bars__fill tr-bars__fill--danger" style="width: <?= e(number_format(max(2, $v / $outMax * 100), 1, '.', '')) ?>%"></span></span>
                     </li>
                 <?php endforeach; ?>

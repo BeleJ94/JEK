@@ -6,7 +6,7 @@
  * @var array $o commande  @var list<array> $lines  @var list<array> $receipts  @var list<array> $payments  @var array $pdf
  * @var bool $amounts  @var bool $canReceive  @var bool $canClose  @var bool $canPay  @var list<array> $accounts
  */
-$view->share('pageScripts', ['js/invoice.js']);
+$view->share('pageScripts', ['js/invoice.js', 'js/currency.js']);
 $id = (int) $o['id'];
 $status = (string) $o['status'];
 $pdf['company'] = $company;
@@ -113,23 +113,25 @@ $input = static fn (float $v): string => rtrim(rtrim(number_format($v, 3, '.', '
             <?php if ($payments === []): ?><p class="muted sd-side__hint"><?= e(t('purchases.no_payment')) ?></p><?php else: ?>
             <ul class="sd-pay">
                 <?php foreach ($payments as $p): ?>
-                    <li><span><?php if ($p['account_name'] !== null): ?><a href="<?= e(url('/treasury/movements/' . $p['id'])) ?>"><strong><?= e(format_date($p['moved_on'])) ?></strong></a><?php else: ?><strong><?= e(format_date($p['moved_on'])) ?></strong><?php endif; ?><small class="muted"><?= e(($p['account_name'] ?? t('treasury.other_account')) . ' · ' . $p['reference']) ?><?= $p['document'] ? ' · ' . e($p['document']) : '' ?></small></span>
+                    <li><span><?php if ($p['account_name'] !== null): ?><a href="<?= e(url('/treasury/movements/' . $p['id'])) ?>"><strong><?= e(format_date($p['moved_on'])) ?></strong></a><?php else: ?><strong><?= e(format_date($p['moved_on'])) ?></strong><?php endif; ?><small class="muted"><?= e(($p['account_name'] ?? t('treasury.other_account')) . ' · ' . $p['reference']) ?><?= $p['document'] ? ' · ' . e($p['document']) : '' ?></small><?php if (($note = payment_currency_note($p)) !== ''): ?><small class="muted"><?= e($note) ?></small><?php endif; ?></span>
                         <strong class="nowrap"><?= e(format_money((float) $p['amount'])) ?></strong></li>
                 <?php endforeach; ?>
             </ul>
             <?php endif; ?>
             <?php if ($canPay && $cap > 0 && $accounts !== []): ?>
-            <form method="post" action="<?= e(url("/purchases/$id/pay")) ?>" class="sd-payform" data-confirm-title="<?= e(t('purchases.pay')) ?>" data-confirm="<?= e(t('purchases.pay_confirm', ['supplier' => $o['supplier_name']])) ?>">
+            <form method="post" action="<?= e(url("/purchases/$id/pay")) ?>" class="sd-payform" data-fx-pay data-fx-due="<?= e(number_format($cap, 2, '.', '')) ?>" data-fx-accounts="<?= e(json_encode(array_column($accounts, 'currency', 'id'))) ?>"<?= old('account_id') === null ? ' data-fx-from="USD"' : '' ?> data-confirm-title="<?= e(t('purchases.pay')) ?>" data-confirm="<?= e(t('purchases.pay_confirm', ['supplier' => $o['supplier_name']])) ?>">
                 <?= csrf_field() ?>
                 <div class="field">
                     <label for="po-amount"><?= e(t('fields.amount')) ?></label>
-                    <div class="input-group"><input id="po-amount" name="amount" class="input" inputmode="decimal" required value="<?= e(old('amount', number_format(max($due, 0) > 0 ? min($due, $cap) : $cap, 2, '.', ''))) ?>"><span class="input-unit"><?= e(currency_symbol()) ?></span></div>
+                    <div class="input-group"><input id="po-amount" name="amount" data-fx-amount class="input" inputmode="decimal" required value="<?= e(old('amount', number_format(max($due, 0) > 0 ? min($due, $cap) : $cap, 2, '.', ''))) ?>"><span class="input-unit" data-fx-unit><?= e(currency_symbol()) ?></span></div>
+                    <span class="hint" data-fx-hint hidden></span>
+                    <?= $view->partial('partials/fx_rates', ['rates' => $rates]) ?>
                     <?php if (field_error('amount')): ?><span class="error"><?= e(field_error('amount')) ?></span><?php endif; ?>
                 </div>
                 <div class="field">
                     <label for="po-account"><?= e(t('treasury.account')) ?></label>
                     <select id="po-account" name="account_id" class="input" required>
-                        <?php foreach ($accounts as $a): ?><option value="<?= e($a['id']) ?>"><?= e($a['name'] . ' — ' . format_money((float) $a['balance'])) ?></option><?php endforeach; ?>
+                        <?php foreach ($accounts as $a): ?><option value="<?= e($a['id']) ?>"<?= (int) old('account_id') === (int) $a['id'] ? ' selected' : '' ?>><?= e($a['name'] . ' — ' . format_currency((float) $a['balance'], $a['currency'])) ?></option><?php endforeach; ?>
                     </select>
                     <?php if (field_error('account_id')): ?><span class="error"><?= e(field_error('account_id')) ?></span><?php endif; ?>
                 </div>

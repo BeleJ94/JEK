@@ -59,6 +59,7 @@ final class SettingsController extends Controller
         return $this->render('settings/index', [
             'title' => ['sites' => t('nav.settings_sites'), 'warehouses' => t('nav.settings_warehouses'), 'categories' => t('nav.settings_categories'), 'accounts' => t('nav.settings_accounts')][$tab],
             'accounts' => $tab === 'accounts' ? $this->treasury->accounts() : [],
+            'rates' => $tab === 'accounts' ? $this->treasury->rates() : null,
             'tab' => $tab,
             'categories' => $this->reference->categories(),
             'sites' => $this->reference->sites(),

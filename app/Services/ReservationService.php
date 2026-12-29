@@ -9,6 +9,7 @@ use App\Core\HttpException;
 use App\Core\ValidationException;
 use App\Core\Validator;
 use App\Domain\Movement;
+use App\Domain\Currency;
 use App\Domain\Reservation;
 use App\Domain\StockSettings;
 use App\Repositories\CustomerRepository;
@@ -61,7 +62,7 @@ final class ReservationService
     /**
      * Champs : customer_id, warehouse_id, reserved_on, due_on (livraison prévue), customer_ref, notes ; lines : [idArticle => ['quantity', 'unit_price', 'discount' (%)]] — la TVA de chaque ligne
      * est celle de l'article (activée ou non, à son taux) ;
-     * deposit, deposit_method, deposit_reference : acompte reçu à la réservation.
+     * deposit, deposit_currency, deposit_method, deposit_reference : acompte reçu à la réservation, dans la monnaie remise.
      * credit : livraison autorisée avant le paiement complet (droit credit.approve).
      * Forme courte à un seul article : product_id, quantity, unit_price, paid (payée en totalité à la réservation).
      */
@@ -75,6 +76,7 @@ final class ReservationService
             'customer_ref' => 'string|max:60',
             'notes' => 'string|max:255',
             'deposit' => 'numeric|min:0|max:999999999',
+            'deposit_currency' => 'string|in:' . implode(',', Currency::codes()),
             'deposit_method' => 'string|in:' . implode(',', Reservation::PAYMENT_METHODS),
             'deposit_reference' => 'string|max:60',
             'paid' => 'bool',
@@ -174,11 +176,8 @@ final class ReservationService
                 $this->invoice($id, ['invoiced_on' => $data['reserved_on']]);
 
                 // Acompte reçu à la réservation (ou paiement complet : forme courte « paid »).
-                $deposit = $data['paid'] ? $total : round((float) ($data['deposit'] ?? 0), 2);
-                if ($deposit > 0) {
-                    if ($deposit > $total) {
-                        throw ValidationException::withMessage('deposit', t('reservations.error_amount', ['balance' => format_money($total)]));
-                    }
+                if (($data['paid'] && $total > 0) || (float) ($data['deposit'] ?? 0) > 0) {
+                    $deposit = $this->treasury->receive($data['paid'] ? null : (float) $data['deposit'], $total, $data['deposit_currency'] ?? Currency::REFERENCE, $data['reserved_on'], 'deposit');
                     $this->addPayment($id, $reference, $total, 0.0, $deposit, $data['reserved_on'], $data['deposit_method'] ?? 'cash', $data['deposit_reference']);
                 }
 
@@ -195,13 +194,14 @@ final class ReservationService
 
     /**
      * Encaisse un versement sur une réservation ouverte ou déjà livrée. Champs : amount (le reste à payer par défaut),
-     * paid_on (aujourd'hui par défaut), method, reference. Renvoie le versement s'il a une facture partielle, sinon null.
+     * currency (monnaie remise par le client, dollar par défaut ; la facture est réglée au taux du jour du paiement), paid_on (aujourd'hui par défaut), method, reference. Renvoie le versement s'il a une facture partielle, sinon null.
      */
     public function pay(int $id, array $input): ?int
     {
         $paidOn = $this->day($input, 'paid_on');
         $data = Validator::validate($input, [
             'amount' => 'numeric|min:0.01|max:999999999',
+            'currency' => 'string|in:' . implode(',', Currency::codes()),
             'method' => 'string|in:' . implode(',', Reservation::PAYMENT_METHODS),
             'reference' => 'string|max:60',
         ]);
@@ -266,6 +266,7 @@ final class ReservationService
         $paidOn = $this->day($input, 'paid_on');
         $data = Validator::validate($input, [
             'amount' => 'numeric|min:0.01|max:999999999',
+            'currency' => 'string|in:' . implode(',', Currency::codes()),
             'method' => 'string|in:' . implode(',', Reservation::PAYMENT_METHODS),
             'reference' => 'string|max:60',
         ]);
@@ -285,23 +286,31 @@ final class ReservationService
         if ($r['status'] === Reservation::CANCELLED || $r['paid_on'] !== null || $balance <= 0) {
             throw ValidationException::withMessage('amount', t('reservations.error_state'));
         }
-        $amount = round((float) ($data['amount'] ?? $balance), 2);
-        if ($amount > $balance) {
-            throw ValidationException::withMessage('amount', t('reservations.error_amount', ['balance' => format_money($balance)]));
+        $currency = $data['currency'] ?? null;
+        if ($accountId !== null) {
+            // Facture confiée à un compte : le client paie dans la monnaie de ce compte.
+            $own = (string) ($this->accounts->lockAccount($accountId)['currency'] ?? Currency::REFERENCE);
+            if ($currency !== null && $currency !== $own) {
+                throw ValidationException::withMessage('currency', t('treasury.error_account_currency', ['currency' => Currency::symbol($own)]));
+            }
+            $currency = $own;
         }
+        $money = $this->treasury->receive($data['amount'], $balance, $currency ?? Currency::REFERENCE, $paidOn);
 
-        return $this->addPayment($id, (string) $r['reference'], (float) $r['total'], (float) $r['paid_amount'], $amount, $paidOn, $data['method'] ?? 'cash', $data['reference'], $accountId);
+        return $this->addPayment($id, (string) $r['reference'], (float) $r['total'], (float) $r['paid_amount'], $money, $paidOn, $data['method'] ?? 'cash', $data['reference'], $accountId);
     }
 
-    private function addPayment(int $id, string $reference, float $total, float $alreadyPaid, float $amount, string $paidOn, string $method, ?string $paymentRef, ?int $accountId = null): ?int
+    /** $money : somme reçue et ce qu'elle règle en dollars (TreasuryService::receive). */
+    private function addPayment(int $id, string $reference, float $total, float $alreadyPaid, array $money, string $paidOn, string $method, ?string $paymentRef, ?int $accountId = null): ?int
     {
+        $amount = $money['usd'];
         // Versements déjà reçus, lus avant celui-ci : la facture partielle les rappelle.
         $previous = $this->reservations->payments($id);
         $settled = round($alreadyPaid + $amount, 2) >= round($total, 2);
-        $paymentId = $this->reservations->insertPayment($id, $paidOn, $amount, $method, $paymentRef, $this->auth->user()?->id, $settled ? $paidOn : null);
+        $paymentId = $this->reservations->insertPayment($id, $paidOn, $amount, $method, $paymentRef, $this->auth->user()?->id, $settled ? $paidOn : null, $money);
         // L'argent reçu entre en trésorerie, dans le compte qui correspond au mode de paiement.
         $customerId = (int) $this->db->fetchValue('SELECT customer_id FROM reservations WHERE id = :id', ['id' => $id]);
-        $this->treasury->recordCustomerPayment($paymentId, $id, $reference, $this->customers->find($customerId)['name'] ?? null, $method, $amount, $paidOn, $paymentRef, $accountId);
+        $this->treasury->recordCustomerPayment($paymentId, $id, $reference, $this->customers->find($customerId)['name'] ?? null, $method, $money, $paidOn, $paymentRef, $accountId);
         $this->logger->log('update', 'reservation', $id, ['paid_amount' => round($alreadyPaid, 2)], ['paid_amount' => round($alreadyPaid + $amount, 2), 'paid_on' => $settled ? $paidOn : null], $reference);
 
         return $this->issuePartial($id, $paymentId, $total, $alreadyPaid, $amount, $previous) ? $paymentId : null;
@@ -323,7 +332,7 @@ final class ReservationService
             'invoice' => $r['invoice_reference'], 'reservation' => $r['reference'], 'customer_ref' => $r['customer_ref'], 'warehouse' => $r['warehouse_name'],
             'customer' => $keep($r, ['customer_name', 'customer_contact', 'customer_phone', 'customer_address']),
             'lines' => array_map(static fn (array $l): array => $keep($l, ['sku', 'product_name', 'unit', 'unit_price', 'discount', 'tax_rate', 'returned_quantity', 'billed', 'line_total']), $this->reservations->lines($id)),
-            'previous' => array_map(static fn (array $p): array => $keep($p, ['paid_on', 'method', 'reference', 'amount']), $previous),
+            'previous' => array_map(static fn (array $p): array => $keep($p, ['paid_on', 'method', 'reference', 'amount', 'currency', 'received', 'rate']), $previous),
         ];
         // Rang sans doublon : la réservation est verrouillée pendant l'encaissement.
         $rank = 1 + count(array_filter($previous, static fn (array $p): bool => $p['partial'] !== null));

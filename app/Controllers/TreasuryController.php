@@ -47,6 +47,7 @@ final class TreasuryController extends Controller
             'proofs' => $this->treasury->missingProofs(Treasury::PROOF_GRACE_DAYS),
             'cash' => $this->treasury->cashStatus(),
             'planned' => $this->treasury->planned('open'),
+            'rates' => $this->treasury->rates(),
             'canTransfer' => $this->canTransfer(),
             'canManage' => $this->user()->can('treasury.manage'),
             'canEditAccounts' => $this->user()->can('treasury.accounts'),
@@ -119,7 +120,7 @@ final class TreasuryController extends Controller
         $t = $this->treasury->totals($filters);
 
         return $this->json($this->treasury->datatable($dt, $filters) + ['totals' => [
-            'count' => format_number($t['count']), 'in' => format_money($t['in']), 'out' => format_money($t['out']), 'net' => format_money($t['net']),
+            'count' => format_number($t['count']), 'in' => format_currency($t['in'], $t['currency']), 'out' => format_currency($t['out'], $t['currency']), 'net' => format_currency($t['net'], $t['currency']),
         ]]);
     }
 
@@ -132,11 +133,12 @@ final class TreasuryController extends Controller
         return $this->json(['day' => $day, 'real' => $day <= date('Y-m-d'),
             'movements' => array_map(static fn (array $m): array => [
                 'id' => (int) $m['id'], 'reference' => $m['reference'], 'account' => $m['account_name'], 'category' => $m['category'],
-                'label' => $m['label'] ?: ($m['counterpart'] ?: ''), 'amount' => (float) $m['amount'],
+                'label' => $m['label'] ?: ($m['counterpart'] ?: ''), 'amount' => (float) $m['amount_usd'],
+                'native' => $m['currency'] === \App\Domain\Currency::REFERENCE ? null : format_currency(abs((float) $m['amount']), $m['currency']),
             ], $d['movements']),
             'receipts' => array_map(static fn (array $r): array => ['reference' => $r['reference'], 'customer' => $r['customer'], 'amount' => (float) $r['amount']], $d['receipts']),
             'planned' => array_map(static fn (array $p): array => ['label' => $p['label'], 'category' => $p['category'], 'direction' => $p['direction'],
-                'due_on' => $p['due_on'], 'account' => $p['account_name'], 'amount' => (float) $p['amount']], $d['planned']),
+                'due_on' => $p['due_on'], 'account' => $p['account_name'], 'amount' => $p['amount_usd']], $d['planned']),
         ]);
     }
 
@@ -173,6 +175,7 @@ final class TreasuryController extends Controller
             'type' => $type,
             'accounts' => $this->treasury->accounts(true),
             'targets' => $this->treasury->transferTargets(),
+            'rates' => $this->treasury->rates(),
             'canTransfer' => $canTransfer,
             'suppliers' => $this->suppliers->options(),
             'accountId' => $request->int('account_id'),
@@ -253,6 +256,7 @@ final class TreasuryController extends Controller
             'closing' => $this->treasury->closingFor($id, $day),
             'status' => array_values(array_filter($this->treasury->cashStatus(), static fn (array $s): bool => $s['id'] === $id))[0] ?? null,
             'targets' => array_values(array_filter($active, static fn (array $a): bool => (int) $a['id'] !== $id)),
+            'rates' => $this->treasury->rates(),
         ]);
     }
 
@@ -274,7 +278,7 @@ final class TreasuryController extends Controller
         $account = $this->treasury->account($accountId) ?? throw HttpException::notFound();
         $day = $this->date($request, 'day') ?? date('Y-m-d');
 
-        return $this->json(['account' => ['id' => (int) $account['id'], 'name' => $account['name'], 'code' => $account['code']], 'day' => $day,
+        return $this->json(['account' => ['id' => (int) $account['id'], 'name' => $account['name'], 'code' => $account['code'], 'currency' => $account['currency']], 'day' => $day,
             'last_closing' => $this->treasury->lastClosing($accountId), 'closed' => $this->treasury->closingExists($accountId, $day)]
             + $this->treasury->dayBook($accountId, $day));
     }
@@ -290,12 +294,12 @@ final class TreasuryController extends Controller
 
     public function accounts(Request $request): Response
     {
-        return $this->render('treasury/accounts', ['title' => t('treasury.accounts'), 'accounts' => $this->treasury->accounts(),
+        return $this->render('treasury/accounts', ['title' => t('treasury.accounts'), 'rates' => $this->treasury->rates(), 'accounts' => $this->treasury->accounts(),
             'cash' => array_column($this->treasury->cashStatus(), null, 'id'),
             'canEdit' => $this->user()->can('treasury.accounts'), 'canManage' => $this->user()->can('treasury.manage')]);
     }
 
-    /** Répertoire des comptes (DataTables) avec ses totaux : solde total, par nature, entrées et sorties du jour. */
+    /** Répertoire des comptes (DataTables) avec ses totaux en dollars : solde total, par nature, entrées et sorties du jour. */
     public function accountsData(Request $request): Response
     {
         $dt = DataTableRequest::fromQuery($request->query, TreasuryRepository::ACCOUNT_SORTABLE, ['kind', 'ASC']);
@@ -309,9 +313,9 @@ final class TreasuryController extends Controller
             static fn (array $a): float => $kind === null || $a['kind'] === $kind ? (float) $a[$key] : 0.0, $rows));
 
         return $this->json($response + ['totals' => [
-            'count' => format_number(count($rows)), 'balance' => format_money($sum('balance')),
-            'cash' => format_money($sum('balance', 'cash')), 'mobile' => format_money($sum('balance', 'mobile')), 'bank' => format_money($sum('balance', 'bank')),
-            'today_in' => format_money($sum('today_in')), 'today_out' => format_money($sum('today_out')),
+            'count' => format_number(count($rows)), 'balance' => format_money($sum('balance_usd')),
+            'cash' => format_money($sum('balance_usd', 'cash')), 'mobile' => format_money($sum('balance_usd', 'mobile')), 'bank' => format_money($sum('balance_usd', 'bank')),
+            'today_in' => format_money($sum('today_in_usd')), 'today_out' => format_money($sum('today_out_usd')),
         ]]);
     }
 

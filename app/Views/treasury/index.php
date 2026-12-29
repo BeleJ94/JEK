@@ -11,14 +11,14 @@
  */
 use App\Domain\Treasury;
 
-$view->share('pageScripts', ['vendor/chart.umd.min.js', 'js/treasury.js']);
+$view->share('pageScripts', ['vendor/chart.umd.min.js', 'js/currency.js', 'js/treasury.js']);
 $icons = ['cash' => 'banknote', 'mobile' => 'smartphone', 'bank' => 'landmark'];
 $kindLabels = ['cash' => t('treasury_kind.cash'), 'mobile' => t('treasury_kind.mobile'), 'bank' => t('treasury_kind.bank')];
 $today = date('Y-m-d');
-$total = array_sum(array_map(static fn (array $a): float => (float) $a['balance'], $accounts));
+$total = array_sum(array_map(static fn (array $a): float => (float) $a['balance_usd'], $accounts));
 $byKind = array_fill_keys(Treasury::KINDS, 0.0);
 foreach ($accounts as $a) {
-    $byKind[$a['kind']] += (float) $a['balance'];
+    $byKind[$a['kind']] += (float) $a['balance_usd'];
 }
 $net30 = round($next30['in'] - $next30['out'], 2);
 $cashById = array_column($cash, null, 'id');
@@ -38,7 +38,7 @@ foreach ($cash as $c) {
     }
 }
 if ($late !== []) {
-    $todo[] = ['bad', 'calendar-x', t('treasury.todo_planned', ['n' => count($late)]), format_money(array_sum(array_map(static fn (array $p): float => (float) $p['amount'], $late))), '#upcoming'];
+    $todo[] = ['bad', 'calendar-x', t('treasury.todo_planned', ['n' => count($late)]), format_money(array_sum(array_map(static fn (array $p): float => (float) $p['amount_usd'], $late))), '#upcoming'];
 }
 if ($proofs['count'] > 0) {
     $todo[] = [$proofs['overdue'] > 0 ? 'bad' : 'warn', 'paperclip', t('treasury.todo_proofs', ['n' => $proofs['count']]), format_money($proofs['amount']), url('/treasury/journal', ['proof' => 'without', 'direction' => 'out'])];
@@ -46,7 +46,7 @@ if ($proofs['count'] > 0) {
 if ($receivables['overdue'] > 0) {
     $todo[] = ['warn', 'receipt-text', t('treasury.todo_receivables'), format_money($receivables['overdue']), url('/treasury/position', ['days' => 7])];
 }
-$monthGap = (float) array_sum(array_column($cash, 'month_gap'));
+$monthGap = (float) array_sum(array_column($cash, 'month_gap_usd'));
 if ($monthGap !== 0.0) {
     $todo[] = ['warn', 'scale', t('treasury.todo_gap'), $signed($monthGap), url('/treasury/journal', ['category' => 'cash_difference', 'from' => date('Y-m-01')])];
 }
@@ -118,11 +118,11 @@ $cashUrl = $cash !== [] ? url('/treasury/closings') : null;
             <?php foreach ($accounts as $a): $c = $cashById[(int) $a['id']] ?? null; ?>
                 <a class="td-account" href="<?= e(url('/treasury/accounts/' . $a['id'])) ?>">
                     <span class="td-account__icon td-account__icon--<?= e($a['kind']) ?>"><i data-lucide="<?= e($icons[$a['kind']] ?? 'wallet') ?>"></i></span>
-                    <span class="td-account__name"><strong><?= e($a['name']) ?></strong><small><?= e($kindLabels[$a['kind']]) ?></small></span>
-                    <strong class="td-account__balance"><?= e(format_money((float) $a['balance'])) ?></strong>
+                    <span class="td-account__name"><strong><?= e($a['name']) ?></strong><small><?= e($kindLabels[$a['kind']]) ?><?= $a['currency'] !== 'USD' ? ' · ' . e(t('treasury.worth', ['amount' => format_money($a['balance_usd'])])) : '' ?></small></span>
+                    <strong class="td-account__balance"><?= e(format_currency((float) $a['balance'], $a['currency'])) ?></strong>
                     <span class="td-account__today">
                         <?php if ((float) $a['today_in'] || (float) $a['today_out']): ?>
-                            <?= e(t('treasury.today_short')) ?> <span class="text-success">+<?= e(format_money((float) $a['today_in'])) ?></span> <span class="text-danger">−<?= e(format_money((float) $a['today_out'])) ?></span>
+                            <?= e(t('treasury.today_short')) ?> <span class="text-success">+<?= e(format_currency((float) $a['today_in'], $a['currency'])) ?></span> <span class="text-danger">−<?= e(format_currency((float) $a['today_out'], $a['currency'])) ?></span>
                         <?php else: ?><span class="muted"><?= e(t('treasury.no_move_today')) ?></span><?php endif; ?>
                     </span>
                     <?php if ($c !== null): ?>
@@ -139,11 +139,11 @@ $cashUrl = $cash !== [] ? url('/treasury/closings') : null;
         <div class="card__head"><div><h2><?= e(t('treasury.upcoming')) ?></h2><span class="muted"><?= e(t('treasury.upcoming_sub')) ?></span></div>
             <?php if ($canManage): ?><button type="button" class="btn btn--sm btn--primary" data-dialog-open="dlg-plan"><i data-lucide="plus"></i><?= e(t('treasury.plan_add')) ?></button><?php endif; ?>
         </div>
-        <?= $view->partial('treasury/planned_items', ['items' => $soon, 'accounts' => $accounts, 'canManage' => $canManage]) ?>
+        <?= $view->partial('treasury/planned_items', ['items' => $soon, 'accounts' => $accounts, 'rates' => $rates, 'canManage' => $canManage]) ?>
         <?php if ($later !== []): ?>
             <details class="td-later">
                 <summary><?= e(t('treasury.later', ['n' => count($later)])) ?></summary>
-                <?= $view->partial('treasury/planned_items', ['items' => $later, 'accounts' => $accounts, 'canManage' => $canManage, 'dialogs' => false]) ?>
+                <?= $view->partial('treasury/planned_items', ['items' => $later, 'accounts' => $accounts, 'rates' => $rates, 'canManage' => $canManage, 'dialogs' => false]) ?>
             </details>
         <?php endif; ?>
     </section>

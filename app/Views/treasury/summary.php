@@ -9,7 +9,13 @@
  * @var string $from  @var string $to  @var int|null $accountId  @var list<array> $accounts  @var list<array> $statement
  * @var list<array> $categories  @var array $forecast  @var array $previous {from, to, in, out}
  */
-$sum = static fn (string $k): float => array_sum(array_column($statement, $k));
+$sum = static fn (string $k): float => round(array_sum(array_column($statement, $k)), 2); // colonnes *_usd : plusieurs monnaies
+// Un compte choisi se lit dans sa monnaie ; l'ensemble, en dollars.
+$currency = 'USD';
+foreach ($accounts as $a) {
+    $currency = (int) $a['id'] === (int) $accountId ? (string) $a['currency'] : $currency;
+}
+$money = static fn (mixed $v): string => format_currency($v, $currency);
 // Catégories : total de la période par catégorie, entrées puis sorties, de la plus grosse à la plus petite.
 $byCat = [];
 foreach ($categories as $c) {
@@ -27,11 +33,11 @@ $forecastLabels = ['overdue' => t('treasury.forecast_overdue'), 'week' => t('tre
 $accountName = null;
 foreach ($accounts as $a) {
     if ((int) $a['id'] === (int) $accountId) {
-        $accountName = $a['name'];
+        $accountName = account_label($a);
     }
 }
 $report = [
-    'from' => $from, 'to' => $to, 'account' => $accountName,
+    'from' => $from, 'to' => $to, 'account' => $accountName, 'currency' => $currency,
     'statement' => $statement,
     'in' => array_map(static fn (string $k, array $v): array => [t('treasury_category.' . $k), $v['in']], array_keys($ins), $ins),
     'out' => array_map(static fn (string $k, array $v): array => [t('treasury_category.' . $k), $v['out']], array_keys($outs), $outs),
@@ -51,12 +57,15 @@ $presetLabels = ['month' => t('treasury.p_month'), 'last_month' => t('treasury.p
 // Calcul affiché : pour tous les comptes, entrées et sorties hors virements internes (ils s'annulent) ;
 // pour un compte choisi, son relevé (virements compris) pour que début + entrées − sorties = fin.
 $scope = $accountId ? array_values(array_filter($statement, static fn (array $r): bool => (int) $r['id'] === (int) $accountId)) : $statement;
-$flow = ['opening' => array_sum(array_column($scope, 'opening')), 'closing' => array_sum(array_column($scope, 'closing')),
+$suffix = $accountId ? '' : '_usd';
+$flow = ['opening' => array_sum(array_column($scope, 'opening' . $suffix)), 'closing' => array_sum(array_column($scope, 'closing' . $suffix)),
     'in' => $accountId ? array_sum(array_column($scope, 'in')) : $totalIn, 'out' => $accountId ? array_sum(array_column($scope, 'out')) : $totalOut];
+// Écart de change : l'argent gardé en francs ou en euros vaut plus ou moins de dollars quand le taux change.
+$flow['exchange'] = $accountId ? 0.0 : round($sum('closing_usd') - $sum('opening_usd') - $sum('in_usd') + $sum('out_usd'), 2);
 $net = round($totalIn - $totalOut, 2);
 $prevNet = round($previous['in'] - $previous['out'], 2);
 $delta = round($net - $prevNet, 2);
-$signed = static fn (float $v): string => ($v > 0 ? '+' : ($v < 0 ? '−' : '')) . format_money(abs($v));
+$signed = static fn (float $v): string => ($v > 0 ? '+' : ($v < 0 ? '−' : '')) . $money(abs($v));
 $share = static fn (float $v, float $t): string => $t > 0 ? format_number($v / $t * 100, 0) . ' %' : '';
 $report['result'] = ['flow' => $flow, 'in' => $totalIn, 'out' => $totalOut, 'net' => $net, 'previous' => $previous + ['net' => $prevNet], 'delta' => $delta];
 ?>
@@ -77,7 +86,7 @@ $report['result'] = ['flow' => $flow, 'in' => $totalIn, 'out' => $totalOut, 'net
             <input type="date" name="to" class="input input--sm" value="<?= e($to) ?>" max="<?= e($today) ?>" data-autosubmit aria-label="<?= e(t('common.to')) ?>">
             <select name="account_id" class="input input--sm" data-autosubmit aria-label="<?= e(t('treasury.categories_account')) ?>">
                 <option value=""><?= e(t('treasury.all_accounts')) ?></option>
-                <?php foreach ($accounts as $a): ?><option value="<?= e($a['id']) ?>"<?= (int) $accountId === (int) $a['id'] ? ' selected' : '' ?>><?= e($a['name']) ?></option><?php endforeach; ?>
+                <?php foreach ($accounts as $a): ?><option value="<?= e($a['id']) ?>"<?= (int) $accountId === (int) $a['id'] ? ' selected' : '' ?>><?= e(account_label($a)) ?></option><?php endforeach; ?>
             </select>
         </form>
         <div class="mv-export">
@@ -88,13 +97,13 @@ $report['result'] = ['flow' => $flow, 'in' => $totalIn, 'out' => $totalOut, 'net
 
     <div class="sum-result">
         <div class="cash-flow sum-flow">
-            <div><span><?= e(t('treasury.opening')) ?></span><strong><?= e(format_money($flow['opening'])) ?></strong></div>
+            <div><span><?= e(t('treasury.opening')) ?></span><strong><?= e($money($flow['opening'])) ?></strong></div>
             <i data-lucide="plus" aria-hidden="true"></i>
-            <div><span><?= e(t('treasury.kpi_in')) ?></span><strong class="text-success"><?= e(format_money($flow['in'])) ?></strong></div>
+            <div><span><?= e(t('treasury.kpi_in')) ?></span><strong class="text-success"><?= e($money($flow['in'])) ?></strong></div>
             <i data-lucide="minus" aria-hidden="true"></i>
-            <div><span><?= e(t('treasury.kpi_out')) ?></span><strong class="text-danger"><?= e(format_money($flow['out'])) ?></strong></div>
+            <div><span><?= e(t('treasury.kpi_out')) ?></span><strong class="text-danger"><?= e($money($flow['out'])) ?></strong></div>
             <i data-lucide="equal" aria-hidden="true"></i>
-            <div class="cash-flow__key"><span><?= e(t('treasury.closing_balance')) ?></span><strong><?= e(format_money($flow['closing'])) ?></strong></div>
+            <div class="cash-flow__key"><span><?= e(t('treasury.closing_balance')) ?></span><strong><?= e($money($flow['closing'])) ?></strong></div>
         </div>
         <div class="sum-net sum-net--<?= $net >= 0 ? 'good' : 'bad' ?>">
             <span><?= e(t('treasury.net_result')) ?></span>
@@ -103,13 +112,13 @@ $report['result'] = ['flow' => $flow, 'in' => $totalIn, 'out' => $totalOut, 'net
                 <?= e(t('treasury.vs_previous', ['delta' => $signed($delta), 'from' => format_date($previous['from']), 'to' => format_date($previous['to'])])) ?></small>
         </div>
     </div>
-    <p class="hint sum-hint"><?= e(t('treasury.period', ['from' => format_date($from), 'to' => format_date($to)])) ?><?= $accountId ? ' · ' . e(t('treasury.categories_for', ['account' => (string) $report['account']])) : '' ?> · <?= e(t('treasury.transfers_excluded')) ?></p>
+    <p class="hint sum-hint"><?= e(t('treasury.period', ['from' => format_date($from), 'to' => format_date($to)])) ?><?= $accountId ? ' · ' . e(t('treasury.categories_for', ['account' => (string) $report['account']])) : '' ?> · <?= e(t('treasury.transfers_excluded')) ?><?= $flow['exchange'] != 0.0 ? ' · ' . e(t('treasury.exchange_gap', ['amount' => $signed($flow['exchange'])])) : '' ?></p>
 </section>
 
 <div class="tr-grid tr-grid--halves treasury">
     <?php foreach (['in' => [$ins, $totalIn, 'success', 'treasury.where_from'], 'out' => [$outs, $totalOut, 'danger', 'treasury.where_to']] as $dir => [$rows, $total, $tone, $title]): ?>
     <section class="card">
-        <div class="card__head"><h2><?= e(t($title)) ?></h2><strong class="text-<?= e($tone) ?>"><?= e(format_money($total)) ?></strong></div>
+        <div class="card__head"><h2><?= e(t($title)) ?></h2><strong class="text-<?= e($tone) ?>"><?= e($money($total)) ?></strong></div>
         <?php if ($rows === []): ?>
             <p class="muted sum-pad"><?= e(t('treasury.nothing_period')) ?></p>
         <?php else: ?>
@@ -117,7 +126,7 @@ $report['result'] = ['flow' => $flow, 'in' => $totalIn, 'out' => $totalOut, 'net
                 <?php foreach ($rows as $cat => $v): $pct = $total > 0 ? $v[$dir] / $total * 100 : 0; ?>
                     <li>
                         <a class="tr-bars__label" href="<?= e(url('/treasury/journal', ['category' => $cat, 'from' => $from, 'to' => $to, 'account_id' => $accountId])) ?>"><?= e(t('treasury_category.' . $cat)) ?></a>
-                        <span class="tr-bars__value"><?= e(format_money($v[$dir])) ?> <small class="muted"><?= e($share($v[$dir], $total)) ?></small></span>
+                        <span class="tr-bars__value"><?= e($money($v[$dir])) ?> <small class="muted"><?= e($share($v[$dir], $total)) ?></small></span>
                         <span class="tr-bars__track"><span class="tr-bars__fill tr-bars__fill--<?= e($tone) ?>" style="width: <?= e(number_format(max(1, $pct), 1, '.', '')) ?>%"></span></span>
                     </li>
                 <?php endforeach; ?>
@@ -141,21 +150,21 @@ $report['result'] = ['flow' => $flow, 'in' => $totalIn, 'out' => $totalOut, 'net
             <?php foreach ($statement as $s): $var = round($s['closing'] - $s['opening'], 2); ?>
                 <tr class="row-link" data-href="<?= e(url('/treasury/accounts/' . $s['id'])) ?>" tabindex="0">
                     <td><span class="dir-name"><span class="td-account__icon td-account__icon--<?= e($s['kind']) ?>"><i data-lucide="<?= e(['cash' => 'banknote', 'mobile' => 'smartphone', 'bank' => 'landmark'][$s['kind']] ?? 'wallet') ?>"></i></span>
-                        <span><a href="<?= e(url('/treasury/accounts/' . $s['id'])) ?>"><strong><?= e($s['name']) ?></strong></a><span class="cell-id__sub"><?= e($s['code'] . ' · ' . t('treasury_kind.' . $s['kind'])) ?></span></span></span></td>
-                    <td class="dt-right nowrap"><?= e(format_money($s['opening'])) ?></td>
-                    <td class="dt-right nowrap"><?= $s['in'] ? '<span class="text-success">+' . e(format_money($s['in'])) . '</span>' : '<span class="muted">—</span>' ?></td>
-                    <td class="dt-right nowrap"><?= $s['out'] ? '<span class="text-danger">−' . e(format_money($s['out'])) . '</span>' : '<span class="muted">—</span>' ?></td>
-                    <td class="dt-right nowrap"><?= $var ? '<span class="fx-pill fx-pill--' . ($var > 0 ? 'good' : 'bad') . '">' . e($signed($var)) . '</span>' : '<span class="muted">—</span>' ?></td>
-                    <td class="dt-right nowrap"><strong><?= e(format_money($s['closing'])) ?></strong></td>
+                        <span><a href="<?= e(url('/treasury/accounts/' . $s['id'])) ?>"><strong><?= e(account_label($s)) ?></strong></a><span class="cell-id__sub"><?= e($s['code'] . ' · ' . t('treasury_kind.' . $s['kind'])) ?></span></span></span></td>
+                    <td class="dt-right nowrap"><?= e(format_currency($s['opening'], $s['currency'])) ?></td>
+                    <td class="dt-right nowrap"><?= $s['in'] ? '<span class="text-success">+' . e(format_currency($s['in'], $s['currency'])) . '</span>' : '<span class="muted">—</span>' ?></td>
+                    <td class="dt-right nowrap"><?= $s['out'] ? '<span class="text-danger">−' . e(format_currency($s['out'], $s['currency'])) . '</span>' : '<span class="muted">—</span>' ?></td>
+                    <td class="dt-right nowrap"><?= $var ? '<span class="fx-pill fx-pill--' . ($var > 0 ? 'good' : 'bad') . '">' . ($var > 0 ? '+' : '−') . e(format_currency(abs($var), $s['currency'])) . '</span>' : '<span class="muted">—</span>' ?></td>
+                    <td class="dt-right nowrap"><strong><?= e(format_currency($s['closing'], $s['currency'])) ?></strong></td>
                     <td class="dt-right"><?= e(format_number($s['count'])) ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
             <tfoot><tr>
-                <th><?= e(t('common.total')) ?></th><th class="dt-right nowrap"><?= e(format_money($sum('opening'))) ?></th>
-                <th class="dt-right nowrap">+<?= e(format_money($sum('in'))) ?></th><th class="dt-right nowrap">−<?= e(format_money($sum('out'))) ?></th>
-                <th class="dt-right nowrap"><?= e($signed(round($sum('closing') - $sum('opening'), 2))) ?></th>
-                <th class="dt-right nowrap"><?= e(format_money($sum('closing'))) ?></th><th class="dt-right"><?= e(format_number((int) $sum('count'))) ?></th>
+                <th><?= e(t('common.total')) ?></th><th class="dt-right nowrap"><?= e(format_money($sum('opening_usd'))) ?></th>
+                <th class="dt-right nowrap">+<?= e(format_money($sum('in_usd'))) ?></th><th class="dt-right nowrap">−<?= e(format_money($sum('out_usd'))) ?></th>
+                <th class="dt-right nowrap"><?php $change = round($sum('closing_usd') - $sum('opening_usd'), 2); ?><?= e(($change > 0 ? '+' : ($change < 0 ? '−' : '')) . format_money(abs($change))) ?></th>
+                <th class="dt-right nowrap"><?= e(format_money($sum('closing_usd'))) ?></th><th class="dt-right"><?= e(format_number((int) $sum('count'))) ?></th>
             </tr></tfoot>
         </table>
     </div>
