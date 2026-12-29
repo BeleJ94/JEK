@@ -56,10 +56,11 @@ abstract class Controller
     }
 
     /** Fin d'un enregistrement : message seul (JSON) pour une fiche qui se met à jour sans rechargement, sinon retour à la page. */
-    protected function saved(\App\Core\Request $request, string $path, string $message, bool $sticky = false): Response
+    protected function saved(\App\Core\Request $request, string $path, string $message, bool $sticky = false, ?string $document = null): Response
     {
+        // document : clé d'un PDF de la fiche (data-doc-pdf) à ouvrir une fois la fiche à jour (live-page.js).
         // sticky : message à lire posément (mot de passe provisoire…), affiché jusqu'à ce qu'on le ferme.
-        return $request->wantsJson() ? $this->json(['ok' => true, 'message' => $message] + ($sticky ? ['sticky' => true] : [])) : $this->redirect($path, $message);
+        return $request->wantsJson() ? $this->json(['ok' => true, 'message' => $message] + ($sticky ? ['sticky' => true] : []) + ($document !== null ? ['document' => $document] : [])) : $this->redirect($path, $message);
     }
 
     protected function user(): CurrentUser

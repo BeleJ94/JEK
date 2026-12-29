@@ -165,6 +165,9 @@ final class ReservationService
                     'lines' => implode(' ; ', array_map(static fn (array $r): string => $r['product']['sku'] . ' × ' . format_qty($r['quantity']) . ' ' . $r['product']['unit'], $rows)),
                 ], $reference . ' · ' . $customer['name']);
 
+                // La facture naît avec la réservation : même date, mêmes lignes ; elle reste modifiable (reprice).
+                $this->invoice($id, ['invoiced_on' => $data['reserved_on']]);
+
                 // Acompte reçu à la réservation (ou paiement complet : forme courte « paid »).
                 $deposit = $data['paid'] ? $total : round((float) ($data['deposit'] ?? 0), 2);
                 if ($deposit > 0) {
@@ -173,9 +176,6 @@ final class ReservationService
                     }
                     $this->addPayment($id, $reference, $total, 0.0, $deposit, $data['reserved_on'], $data['deposit_method'] ?? 'cash', $data['deposit_reference']);
                 }
-
-                // La facture naît avec la réservation : même date, mêmes lignes ; elle reste modifiable (reprice).
-                $this->invoice($id, ['invoiced_on' => $data['reserved_on']]);
 
                 return $id;
             }));
@@ -186,9 +186,9 @@ final class ReservationService
 
     /**
      * Encaisse un versement sur une réservation ouverte ou déjà livrée. Champs : amount (le reste à payer par défaut),
-     * paid_on (aujourd'hui par défaut), method, reference.
+     * paid_on (aujourd'hui par défaut), method, reference. Renvoie le versement s'il a une facture partielle, sinon null.
      */
-    public function pay(int $id, array $input): void
+    public function pay(int $id, array $input): ?int
     {
         $paidOn = $this->day($input, 'paid_on');
         $data = Validator::validate($input, [
@@ -196,9 +196,10 @@ final class ReservationService
             'method' => 'string|in:' . implode(',', Reservation::PAYMENT_METHODS),
             'reference' => 'string|max:60',
         ]);
-        $this->db->transaction(function () use ($id, $paidOn, $data): void {
-            $this->payLocked($this->reservations->lock($id) ?? throw HttpException::notFound(), $data, $paidOn, null);
-        });
+
+        return $this->db->transaction(
+            fn (): ?int => $this->payLocked($this->reservations->lock($id) ?? throw HttpException::notFound(), $data, $paidOn, null)
+        );
     }
 
     /**
@@ -245,9 +246,9 @@ final class ReservationService
 
     /**
      * Encaissement d'une facture confiée à un compte de mes sites : même règles qu'un paiement de réservation, l'argent
-     * entre dans le compte qui a reçu la facture. Champs : amount, paid_on, method, reference.
+     * entre dans le compte qui a reçu la facture. Champs : amount, paid_on, method, reference. Renvoi : comme pay().
      */
-    public function payCollected(int $invoiceId, array $input): void
+    public function payCollected(int $invoiceId, array $input): ?int
     {
         $invoice = $this->invoices->find($invoiceId) ?? throw HttpException::notFound();
         if ($invoice['collect_account_id'] === null || !$this->sites->allowsSite((int) $invoice['collect_site_id']) || !$this->sites->allowsAccount((int) $invoice['collect_account_id'])) {
@@ -259,14 +260,16 @@ final class ReservationService
             'method' => 'string|in:' . implode(',', Reservation::PAYMENT_METHODS),
             'reference' => 'string|max:60',
         ]);
-        $this->db->transaction(function () use ($invoice, $paidOn, $data): void {
+
+        return $this->db->transaction(function () use ($invoice, $paidOn, $data): ?int {
             $r = $this->reservations->lockForCollection((int) $invoice['reservation_id']) ?? throw HttpException::notFound();
-            $this->payLocked($r, $data, $paidOn, (int) $invoice['collect_account_id']);
+
+            return $this->payLocked($r, $data, $paidOn, (int) $invoice['collect_account_id']);
         });
     }
 
     /** Versement sur une réservation verrouillée ; $accountId : compte imposé (facture transférée), sinon selon le mode. */
-    private function payLocked(array $r, array $data, string $paidOn, ?int $accountId): void
+    private function payLocked(array $r, array $data, string $paidOn, ?int $accountId): ?int
     {
         $id = (int) $r['id'];
         $balance = round((float) $r['total'] - (float) $r['paid_amount'], 2);
@@ -277,17 +280,51 @@ final class ReservationService
         if ($amount > $balance) {
             throw ValidationException::withMessage('amount', t('reservations.error_amount', ['balance' => format_money($balance)]));
         }
-        $this->addPayment($id, (string) $r['reference'], (float) $r['total'], (float) $r['paid_amount'], $amount, $paidOn, $data['method'] ?? 'cash', $data['reference'], $accountId);
+
+        return $this->addPayment($id, (string) $r['reference'], (float) $r['total'], (float) $r['paid_amount'], $amount, $paidOn, $data['method'] ?? 'cash', $data['reference'], $accountId);
     }
 
-    private function addPayment(int $id, string $reference, float $total, float $alreadyPaid, float $amount, string $paidOn, string $method, ?string $paymentRef, ?int $accountId = null): void
+    private function addPayment(int $id, string $reference, float $total, float $alreadyPaid, float $amount, string $paidOn, string $method, ?string $paymentRef, ?int $accountId = null): ?int
     {
+        // Versements déjà reçus, lus avant celui-ci : la facture partielle les rappelle.
+        $previous = $this->reservations->payments($id);
         $settled = round($alreadyPaid + $amount, 2) >= round($total, 2);
         $paymentId = $this->reservations->insertPayment($id, $paidOn, $amount, $method, $paymentRef, $this->auth->user()?->id, $settled ? $paidOn : null);
         // L'argent reçu entre en trésorerie, dans le compte qui correspond au mode de paiement.
         $customerId = (int) $this->db->fetchValue('SELECT customer_id FROM reservations WHERE id = :id', ['id' => $id]);
         $this->treasury->recordCustomerPayment($paymentId, $id, $reference, $this->customers->find($customerId)['name'] ?? null, $method, $amount, $paidOn, $paymentRef, $accountId);
         $this->logger->log('update', 'reservation', $id, ['paid_amount' => round($alreadyPaid, 2)], ['paid_amount' => round($alreadyPaid + $amount, 2), 'paid_on' => $settled ? $paidOn : null], $reference);
+
+        return $this->issuePartial($id, $paymentId, $total, $alreadyPaid, $amount, $previous) ? $paymentId : null;
+    }
+
+    /**
+     * Facture partielle d'un versement, numérotée d'après sa facture (FAC-2026-0001-1, -2…) : ce qui était dû, déjà payé, versé et ce qui reste, avec les articles
+     * et le client du moment. Elle est figée. Une facture réglée en une seule fois n'en a pas : la facture suffit.
+     */
+    private function issuePartial(int $id, int $paymentId, float $total, float $alreadyPaid, float $amount, array $previous): bool
+    {
+        $balance = round($total - $alreadyPaid - $amount, 2);
+        if ($previous === [] && $balance <= 0) {
+            return false;
+        }
+        $r = $this->reservations->findForCollection($id) ?? throw HttpException::notFound();
+        $keep = static fn (array $row, array $keys): array => array_intersect_key($row, array_flip($keys));
+        $snapshot = [
+            'invoice' => $r['invoice_reference'], 'reservation' => $r['reference'], 'customer_ref' => $r['customer_ref'], 'warehouse' => $r['warehouse_name'],
+            'customer' => $keep($r, ['customer_name', 'customer_contact', 'customer_phone', 'customer_address']),
+            'lines' => array_map(static fn (array $l): array => $keep($l, ['sku', 'product_name', 'unit', 'unit_price', 'discount', 'tax_rate', 'returned_quantity', 'billed', 'line_total']), $this->reservations->lines($id)),
+            'previous' => array_map(static fn (array $p): array => $keep($p, ['paid_on', 'method', 'reference', 'amount']), $previous),
+        ];
+        // Rang sans doublon : la réservation est verrouillée pendant l'encaissement.
+        $rank = 1 + count(array_filter($previous, static fn (array $p): bool => $p['partial'] !== null));
+        $this->reservations->insertPartial([
+            'reference' => $r['invoice_reference'] . '-' . $rank,
+            'payment_id' => $paymentId, 'reservation_id' => $id, 'total' => round($total, 2), 'paid_before' => round($alreadyPaid, 2), 'amount' => $amount,
+            'balance' => $balance, 'snapshot' => json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'created_by' => $this->auth->user()?->id,
+        ]);
+
+        return true;
     }
 
     /**

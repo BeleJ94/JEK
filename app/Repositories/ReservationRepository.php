@@ -194,12 +194,35 @@ final class ReservationRepository extends Repository
         );
     }
 
+    /** Versements, dans l'ordre ; partial : la facture partielle de ce versement (contenu figé), ou null. */
     public function payments(int $id): array
     {
-        return $this->db->fetchAll(
+        $partials = array_column($this->db->fetchAll(
+            'SELECT payment_id, reference, total, paid_before, amount, balance, snapshot FROM partial_invoices WHERE reservation_id = :id',
+            ['id' => $id]
+        ), null, 'payment_id');
+
+        return array_map(static function (array $p) use ($partials): array {
+            $partial = $partials[$p['id']] ?? null;
+            if ($partial !== null) {
+                $partial['snapshot'] = json_decode((string) $partial['snapshot'], true) ?: [];
+            }
+
+            return $p + ['partial' => $partial];
+        }, $this->db->fetchAll(
             "SELECT y.id, y.paid_on, y.amount, y.method, y.reference, CONCAT(u.first_name, ' ', u.last_name) AS user_name
                FROM reservation_payments y LEFT JOIN users u ON u.id = y.created_by WHERE y.reservation_id = :id ORDER BY y.paid_on, y.id",
             ['id' => $id]
+        ));
+    }
+
+    /** Facture partielle d'un versement ; elle ne se modifie plus ensuite. */
+    public function insertPartial(array $p): int
+    {
+        return $this->db->insert(
+            'INSERT INTO partial_invoices (reference, payment_id, reservation_id, total, paid_before, amount, balance, snapshot, created_by)
+             VALUES (:reference, :payment_id, :reservation_id, :total, :paid_before, :amount, :balance, :snapshot, :created_by)',
+            $p
         );
     }
 

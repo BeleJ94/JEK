@@ -83,7 +83,12 @@
         if (result.data.redirect) { window.location.href = result.data.redirect; return null; }
         // Écran de saisie [data-live-stay] : ce qui est affiché est ce qui vient d'être enregistré, rien à relire.
         if (form.hasAttribute('data-live-stay')) { notify('success', result.data.message, result.data.sticky === true); return null; }
-        return refresh(form).then(function () { notify('success', result.data.message, result.data.sticky === true); });
+        return refresh(form).then(function () {
+          notify('success', result.data.message, result.data.sticky === true);
+          // Document né de l'enregistrement (facture partielle) : ouvert aussitôt dans la fenêtre d'aperçu.
+          var open = result.data.document && page.querySelector('[data-doc-pdf="' + result.data.document + '"]');
+          if (open) open.click();
+        });
       })
       .catch(function () { notify('error', page.dataset.tError); })
       .then(function () { busy = false; page.classList.remove('is-sending'); });

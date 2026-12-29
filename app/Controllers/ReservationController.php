@@ -120,9 +120,9 @@ final class ReservationController extends Controller
 
     public function pay(Request $request, array $params): Response
     {
-        $this->service->pay($this->id($params), $request->body);
+        $partial = $this->service->pay($this->id($params), $request->body);
 
-        return $this->saved($request, $this->back($request, $params), t('reservations.paid_saved'));
+        return $this->saved($request, $this->back($request, $params), t('reservations.paid_saved'), false, $partial !== null ? 'partial-' . $partial : null);
     }
 
     public function deliver(Request $request, array $params): Response

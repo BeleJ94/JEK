@@ -104,9 +104,9 @@ final class InvoiceController extends Controller
     public function collectPay(Request $request, array $params): Response
     {
         $id = $this->id($params);
-        $this->service->payCollected($id, $request->body);
+        $partial = $this->service->payCollected($id, $request->body);
 
-        return $this->saved($request, '/invoices/' . $id, t('reservations.paid_saved'));
+        return $this->saved($request, '/invoices/' . $id, t('reservations.paid_saved'), false, $partial !== null ? 'partial-' . $partial : null);
     }
 
     /** Modifie les montants de la facture : prix unitaire et remise de chaque ligne. */
@@ -158,18 +158,7 @@ final class InvoiceController extends Controller
     /** Contenu du PDF de la facture, déjà traduit et formaté (JEKExport.invoiceDocDefinition). */
     private function pdf(array $invoice, array $r, array $lines, array $payments, array $totals, string $state): array
     {
-        $rows = [];
-        foreach ($lines as $i => $line) {
-            $sub = $line['sku'] . ' · ' . format_money($line['unit_price']) . ' / ' . $line['unit'];
-            if ((float) $line['discount'] > 0) {
-                $sub .= ' · ' . t('invoices.discount_of', ['rate' => format_qty($line['discount'])]);
-            }
-            $sub .= ' · ' . ((float) $line['tax_rate'] > 0 ? t('invoices.total_tax', ['rate' => format_qty($line['tax_rate'])]) : t('products.tax_none'));
-            if ((float) $line['returned_quantity'] > 0) {
-                $sub .= ' · ' . t('credits.returned_of', ['quantity' => format_qty($line['returned_quantity']), 'unit' => $line['unit']]);
-            }
-            $rows[] = ['no' => (string) ($i + 1), 'label' => $line['product_name'], 'sub' => $sub, 'visits' => format_qty($line['billed']) . ' ' . $line['unit'], 'amount' => format_money($line['line_total'])];
-        }
+        $rows = SalesDocuments::saleRows($lines);
         $summary = [[t('invoices.total_gross'), format_money($totals['gross'])]];
         if ($totals['discount'] > 0) {
             $summary[] = [t('invoices.total_discount'), '− ' . format_money($totals['discount'])];

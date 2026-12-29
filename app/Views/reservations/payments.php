@@ -1,6 +1,7 @@
 <?php
 /**
- * Paiements d'une réservation (fiche de la réservation et fiche de la facture) : versements reçus, puis saisie d'un
+ * Paiements d'une réservation (fiche de la réservation et fiche de la facture) : versements reçus, chacun avec sa facture
+ * partielle (PDF dans #documents-pdf) si la facture n'a pas été réglée en une fois, puis saisie d'un
  * versement tant qu'il reste à payer.
  *
  * @var array $r en-tête de la réservation  @var list<array> $payments  @var float $balance  @var bool $canPay  @var int|null $invoiceId
@@ -16,8 +17,9 @@ $amount = rtrim(rtrim(number_format($balance, 2, '.', ''), '0'), '.');
     <ul class="sd-pay">
         <?php foreach ($payments as $p): ?>
             <li>
-                <span><strong><?= e(format_date($p['paid_on'])) ?></strong><small class="muted"><?= e(t('payment_method.' . $p['method'])) ?><?= $p['reference'] ? ' · ' . e($p['reference']) : '' ?></small></span>
-                <strong class="nowrap"><?= e(format_money($p['amount'])) ?></strong>
+                <span><strong><?= e(format_date($p['paid_on'])) ?></strong><small class="muted"><?= e(t('payment_method.' . $p['method'])) ?><?= $p['reference'] ? ' · ' . e($p['reference']) : '' ?></small>
+                    <?php if ($p['partial'] !== null): ?><small class="muted"><?= e($p['partial']['reference']) ?> · <?= e((float) $p['partial']['balance'] > 0 ? t('partials.left', ['amount' => format_money($p['partial']['balance'])]) : t('invoices.settled')) ?></small><?php endif; ?></span>
+                <span class="sd-pay__tools"><strong class="nowrap"><?= e(format_money($p['amount'])) ?></strong><?php if ($p['partial'] !== null): ?><button type="button" class="btn btn--sm" data-doc-pdf="partial-<?= e($p['id']) ?>" title="<?= e(t('partials.open')) ?>" aria-label="<?= e(t('partials.open') . ' ' . $p['partial']['reference']) ?>"><i data-lucide="file-text"></i></button><?php endif; ?></span>
             </li>
         <?php endforeach; ?>
     </ul>

@@ -13,6 +13,11 @@ $view->share('pageScripts', ['js/live-page.js', 'js/invoice.js']);
 $returned = array_sum(array_map(static fn (array $l): float => (float) $l['returned_quantity'], $lines));
 $returnable = array_sum(array_map(static fn (array $l): float => max(0.0, (float) $l['returnable']), $lines));
 $docs = [];
+foreach ($amounts ? $payments : [] as $p) {
+    if ($p['partial'] !== null) {
+        $docs['partial-' . $p['id']] = \App\Controllers\SalesDocuments::partial($p) + ['company' => $company];
+    }
+}
 foreach ($deliveries as $d) {
     $docs['delivery-' . $d['id']] = \App\Controllers\SalesDocuments::delivery($r, $d) + ['company' => $company];
 }

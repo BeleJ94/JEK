@@ -347,6 +347,15 @@
 </ol>
 <p>Modes de paiement : espèces, mobile money, virement, chèque, autre. Une facture peut recevoir autant de paiements que nécessaire, avant ou après la livraison.</p>
 <p>Chaque paiement entre aussitôt en <strong>trésorerie</strong>, dans le compte de son mode de paiement (chapitre 16).</p>
+<h2>La facture partielle <span class="new">NOUVEAU</span></h2>
+<p>Quand le client ne paie qu'une partie, le logiciel crée une <strong>facture partielle</strong> et l'ouvre aussitôt. Son numéro est celui de la facture suivi du rang du versement : <strong>FAC-2026-0001-1</strong>, puis <strong>FAC-2026-0001-2</strong>. Elle indique le montant versé ce jour, les versements précédents et le <strong>reste à payer</strong>. Le dernier versement donne un document marqué <strong>Soldée</strong>.</p>
+<figure><img src="img/facture-partielle.png" alt=""><figcaption>Bloc Paiements : chaque versement porte le numéro de sa facture partielle, le reste à payer ce jour-là et un bouton pour l'imprimer.</figcaption></figure>
+<ul>
+  <li>Elle se réimprime à tout moment depuis le bloc Paiements de la facture ou de la réservation.</li>
+  <li>Une fois émise, elle ne change plus, même après un autre versement ou une modification de la facture.</li>
+  <li>Elle est rattachée à la facture : ce n'est pas une nouvelle vente, et elle ne compte ni dans les totaux ni dans la TVA.</li>
+  <li>Une facture payée en une seule fois n'en a pas : la facture, marquée « Payée », suffit.</li>
+</ul>
 
 <!-- 10 -->
 <h1><span class="n">10</span>Livraisons et bon signé</h1>
@@ -402,7 +411,7 @@
 <p>Chaque cadre porte le rôle du signataire, le nom du dépôt, du fournisseur ou du client quand il est connu, puis les lignes « Nom » et « Date » et la place pour la signature et le cachet.</p>
 <table>
   <tr><th>Document</th><th>Cadres de signature</th></tr>
-  <tr><td>Facture</td><td>Établi par · Le client</td></tr>
+  <tr><td>Facture, facture partielle</td><td>Établi par · Le client</td></tr>
   <tr><td>Bon de livraison</td><td>Livré par (dépôt) · Reçu par le client</td></tr>
   <tr><td>Avoir</td><td>Établi par · Le client</td></tr>
   <tr><td>Bon d'entrée</td><td>Remis par (fournisseur) · Reçu par (dépôt) · Approuvé par</td></tr>

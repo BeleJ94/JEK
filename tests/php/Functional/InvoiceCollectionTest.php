@@ -94,6 +94,61 @@ final class InvoiceCollectionTest extends DatabaseTestCase
         self::assertSame(2, (int) $this->value("SELECT COUNT(*) FROM activity_log WHERE entity_type = 'invoice' AND entity_id = :id AND action = 'update'", ['id' => $invoice]));
     }
 
+    /** Une facture partielle par versement : montant, reste, contenu figé ; aucune si la facture est réglée en une fois. */
+    public function testEachPartialPaymentHasItsFrozenPartialInvoice(): void
+    {
+        $today = date('Y-m-d');
+        $year = date('Y');
+        $this->db->execute("INSERT INTO treasury_accounts (site_id, code, name, kind, opening_balance, opened_on, balance) VALUES (1, 'K1', 'Caisse K1', 'cash', 0, :d, 0)", ['d' => date('Y-m-d', strtotime('-30 days'))]);
+        $admin = $this->createUser('admin');
+        $session = $this->sessionFor($admin);
+        $product = $this->db->insert("INSERT INTO products (sku, name, unit, cost, price) VALUES ('ART-P1', 'Ciment', 'sac', 2, 10)");
+        $this->service($admin, StockService::class)->record(['type' => 'in', 'product_id' => $product, 'quantity' => '500', 'reason' => 'purchase', 'warehouse_id' => 1, 'moved_on' => $today]);
+        $customer = $this->db->insert("INSERT INTO customers (name, is_active) VALUES ('Client Partiel', 1)");
+        $create = fn (array $extra = []): int => $this->service($admin, ReservationService::class)->create($extra + ['customer_id' => $customer, 'product_id' => $product, 'warehouse_id' => 1, 'quantity' => '100', 'unit_price' => '10', 'reserved_on' => $today]);
+
+        $r = $create();
+        $pay = fn (int $id, string $amount): array => json_decode($this->http($session, 'POST', "/reservations/$id/pay", ['amount' => $amount, 'method' => 'cash', 'paid_on' => $today], self::AJAX)->body, true);
+        $first = $pay($r, '400');
+        $payment = (int) $this->value('SELECT MIN(id) FROM reservation_payments WHERE reservation_id = :r', ['r' => $r]);
+        self::assertSame("partial-$payment", $first['document'], 'Le document s\'ouvre dès l\'enregistrement');
+        $frozen = $this->row('SELECT * FROM partial_invoices WHERE payment_id = :p', ['p' => $payment]);
+        self::assertSame(["FAC-$year-0001-1", '1000.00', '0.00', '400.00', '600.00'], [$frozen['reference'], $frozen['total'], $frozen['paid_before'], $frozen['amount'], $frozen['balance']]);
+
+        $pay($r, '350');
+        // Prix modifié puis solde : les documents déjà émis ne changent pas.
+        $line = (int) $this->value('SELECT id FROM reservation_lines WHERE reservation_id = :r', ['r' => $r]);
+        $invoice = (int) $this->value('SELECT id FROM invoices WHERE reservation_id = :r', ['r' => $r]);
+        self::assertSame(302, $this->http($session, 'POST', "/invoices/$invoice", ['lines' => [$line => ['unit_price' => '9', 'discount' => '']]])->status);
+        $pay($r, '150');
+        self::assertSame(["FAC-$year-0001-1", "FAC-$year-0001-2", "FAC-$year-0001-3"], array_column($this->db->fetchAll('SELECT reference FROM partial_invoices WHERE reservation_id = :r ORDER BY id', ['r' => $r]), 'reference'));
+        self::assertSame(['600.00', '250.00', '0.00'], array_column($this->db->fetchAll('SELECT balance FROM partial_invoices WHERE reservation_id = :r ORDER BY id', ['r' => $r]), 'balance'));
+        self::assertSame($frozen, $this->row('SELECT * FROM partial_invoices WHERE payment_id = :p', ['p' => $payment]));
+
+        foreach (["/invoices/$invoice", "/reservations/$r"] as $page) {
+            preg_match('#id="documents-pdf">(.*?)</script>#s', $this->http($session, 'GET', $page)->body, $m);
+            $docs = array_values(json_decode(html_entity_decode($m[1]), true));
+            self::assertSame(['partial', 'partial', 'paid'], array_column($docs, 'state'));
+            self::assertSame([t('invoices.balance'), format_money(600)], $docs[0]['due']);
+            self::assertCount(1, $docs[0]['payments']['rows']);
+            self::assertSame(format_money(1000), $docs[1]['lines'][0]['amount'], 'Articles et prix du jour du versement');
+            self::assertCount(3, $docs[2]['payments']['rows']);
+            self::assertSame(t('invoices.settled'), $docs[2]['due'][0]);
+        }
+        // Ni la vente ni la trésorerie ne sont comptées deux fois.
+        self::assertSame(1, (int) $this->value('SELECT COUNT(*) FROM invoices'));
+        self::assertSame(900.0, (float) $this->value('SELECT balance FROM treasury_accounts'));
+
+        // Réglée en une fois : la facture suffit. Acompte à la réservation : facture partielle.
+        $full = $create();
+        self::assertArrayNotHasKey('document', $pay($full, '1000'));
+        $deposit = $create(['deposit' => '200']);
+        self::assertSame(['800.00', "FAC-$year-0003-1"], array_values($this->row('SELECT balance, reference FROM partial_invoices WHERE reservation_id = :r', ['r' => $deposit])));
+        self::assertSame(4, (int) $this->value('SELECT COUNT(*) FROM partial_invoices'));
+        // Le magasinier ne voit aucun montant.
+        self::assertStringNotContainsString("FAC-$year-0001-1", $this->http($this->sessionFor($this->createUser('clerk')), 'GET', "/reservations/$r")->body);
+    }
+
     public function testCashierSeesOnlyTheAccountsAndInvoicesOfHisCash(): void
     {
         $today = date('Y-m-d');

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 /**
- * Contenu des PDF qui accompagnent une réservation : bon de livraison et avoir. Même forme que la facture
+ * Contenu des PDF qui accompagnent une réservation : bon de livraison, avoir et facture partielle. Même forme que la facture
  * (JEKExport.invoiceDocDefinition), textes déjà traduits et formatés ; la vue y ajoute le nom de l'entreprise.
  */
 final class SalesDocuments
@@ -62,6 +62,62 @@ final class SalesDocuments
             'due' => [t('credits.amount'), format_money($note['amount'])],
             'footer' => $note['reference'] . ' · ' . format_date($note['returned_on']),
         ];
+    }
+
+    /** Lignes d'articles d'une facture (ou d'une facture partielle) : article, prix, remise, TVA, quantité facturée, montant HT. */
+    public static function saleRows(array $lines): array
+    {
+        $rows = [];
+        foreach ($lines as $i => $line) {
+            $sub = $line['sku'] . ' · ' . format_money($line['unit_price']) . ' / ' . $line['unit'];
+            if ((float) $line['discount'] > 0) {
+                $sub .= ' · ' . t('invoices.discount_of', ['rate' => format_qty($line['discount'])]);
+            }
+            $sub .= ' · ' . ((float) $line['tax_rate'] > 0 ? t('invoices.total_tax', ['rate' => format_qty($line['tax_rate'])]) : t('products.tax_none'));
+            if ((float) $line['returned_quantity'] > 0) {
+                $sub .= ' · ' . t('credits.returned_of', ['quantity' => format_qty($line['returned_quantity']), 'unit' => $line['unit']]);
+            }
+            $rows[] = ['no' => (string) ($i + 1), 'label' => $line['product_name'], 'sub' => $sub, 'visits' => format_qty($line['billed']) . ' ' . $line['unit'], 'amount' => format_money($line['line_total'])];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Facture partielle : le versement $payment d'une facture, ce qui était déjà payé et ce qui reste ce jour-là. Tout vient
+     * de son contenu figé ($payment['partial']) : ni un autre versement ni une modification de la facture ne la change.
+     */
+    public static function partial(array $payment): array
+    {
+        $p = $payment['partial'];
+        $s = $p['snapshot'];
+        $balance = (float) $p['balance'];
+        $net = round(array_sum(array_map(static fn (array $l): float => (float) $l['line_total'], $s['lines'])), 2);
+        $tax = round((float) $p['total'] - $net, 2);
+        $row = static fn (array $x): array => [format_date($x['paid_on']), t('payment_method.' . $x['method']) . ($x['reference'] ? ' · ' . $x['reference'] : ''), format_money($x['amount'])];
+
+        return ['payments' => ['title' => t('invoices.payments'), 'rows' => array_map($row, [...$s['previous'], $payment])]]
+            + self::base($s['customer'], t('partials.word'), (string) $p['reference'], $balance > 0 ? t('partials.stamp') : t('invoices.settled'), $balance > 0 ? 'partial' : 'paid', t('invoices.billed_to')) + [
+            'meta' => array_values(array_filter([
+                [t('partials.paid_on'), format_date($payment['paid_on']), false],
+                [t('entity.invoice'), (string) $s['invoice'], false],
+                [t('entity.reservation'), (string) $s['reservation'], false],
+                $s['customer_ref'] ? [t('fields.customer_ref'), $s['customer_ref'], false] : null,
+                [t('partials.paid_now'), format_money($p['amount']), true],
+            ])),
+            'head' => ['#', t('fields.product_id'), t('fields.quantity'), t('invoices.amount_net')],
+            'lines' => self::saleRows($s['lines']),
+            'notes' => [$balance > 0 ? t('partials.note', ['invoice' => (string) $s['invoice']]) : t('partials.note_final', ['invoice' => (string) $s['invoice']]), t('partials.note_attached')],
+            'totals' => array_values(array_filter([
+                $tax > 0 ? [t('invoices.total_net'), format_money($net)] : null,
+                $tax > 0 ? [t('invoices.total_tax_mixed'), format_money($tax)] : null,
+                [t('partials.invoice_total'), format_money($p['total'])],
+                (float) $p['paid_before'] > 0 ? [t('partials.paid_before'), '− ' . format_money($p['paid_before'])] : null,
+                [t('partials.paid_now'), '− ' . format_money($p['amount'])],
+            ])),
+            'due' => [t($balance > 0 ? 'invoices.balance' : 'invoices.settled'), format_money(max(0.0, $balance))],
+            'footer' => $p['reference'] . ' · ' . $s['invoice'],
+        ] + self::signatures([[t('sign.issued_by'), $s['warehouse']], [t('sign.customer'), $s['customer']['customer_name']]]);
     }
 
     /**

@@ -15,6 +15,11 @@ $balance = max(0.0, $totals['balance']);
 $pdf['company'] = $company;
 $returned = array_sum(array_map(static fn (array $l): float => (float) $l['returned_quantity'], $lines));
 $docs = [];
+foreach ($payments as $p) {
+    if ($p['partial'] !== null) {
+        $docs['partial-' . $p['id']] = \App\Controllers\SalesDocuments::partial($p) + ['company' => $company];
+    }
+}
 foreach ($deliveries as $d) {
     $docs['delivery-' . $d['id']] = \App\Controllers\SalesDocuments::delivery($r, $d) + ['company' => $company];
 }
