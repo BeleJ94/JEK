@@ -85,7 +85,7 @@ final class ProductRepository extends Repository
 
         return $this->paginate(
             $dt,
-            'p.id, p.sku, p.name, p.unit, p.barcode, p.cost, p.price, p.alert_threshold, p.is_active, c.name AS category_name,
+            'p.id, p.sku, p.name, p.unit, p.barcode, p.cost, p.price, p.price_currency, p.price_amount, p.alert_threshold, p.is_active, c.name AS category_name,
              COALESCE(s.quantity, 0) AS quantity, COALESCE(s.quantity, 0) * p.cost AS value, COALESCE(s.quantity, 0) * COALESCE(p.price, 0) AS sale_value,
              COALESCE(s.reserved_quantity, 0) AS reserved_quantity, COALESCE(s.quantity, 0) - COALESCE(s.reserved_quantity, 0) AS available,
              COALESCE(s.bad_quantity, 0) AS bad_quantity, COALESCE(s.bad_quantity, 0) * p.cost AS bad_value,
@@ -102,7 +102,7 @@ final class ProductRepository extends Repository
     public function find(int $id): ?array
     {
         return $this->db->fetchOne(
-            'SELECT p.id, p.sku, p.name, p.category_id, p.unit, p.barcode, p.cost, p.price, p.tax_enabled, p.tax_rate, p.alert_threshold, p.notes, p.is_active, p.created_at,
+            'SELECT p.id, p.sku, p.name, p.category_id, p.unit, p.barcode, p.cost, p.price, p.price_currency, p.price_amount, p.tax_enabled, p.tax_rate, p.alert_threshold, p.notes, p.is_active, p.created_at,
                     c.name AS category_name, COALESCE(s.quantity, 0) AS quantity, COALESCE(s.bad_quantity, 0) AS bad_quantity,
                     COALESCE(s.reserved_quantity, 0) AS reserved_quantity
                FROM products p LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN ' . $this->scoped() . ' ON s.product_id = p.id
@@ -114,7 +114,7 @@ final class ProductRepository extends Repository
     /** Ligne de l'article verrouillée jusqu'à la fin de la transaction (coût moyen recalculé sans concurrence). */
     public function lock(int $id): ?array
     {
-        return $this->db->fetchOne('SELECT id, sku, name, unit, cost, price, tax_enabled, tax_rate, is_active FROM products WHERE id = :id FOR UPDATE', ['id' => $id]);
+        return $this->db->fetchOne('SELECT id, sku, name, unit, cost, price, price_currency, price_amount, tax_enabled, tax_rate, is_active FROM products WHERE id = :id FOR UPDATE', ['id' => $id]);
     }
 
     /** Niveaux de l'article dans chaque dépôt actif des sites affichés (0 là où il n'a jamais été stocké), avec leur site. */
@@ -146,10 +146,11 @@ final class ProductRepository extends Repository
 
         return array_map(static fn (array $p): array => [
             'id' => (int) $p['id'], 'sku' => (string) $p['sku'], 'name' => (string) $p['name'], 'unit' => (string) $p['unit'],
-            'cost' => (float) $p['cost'], 'price' => $p['price'] !== null ? (float) $p['price'] : null, 'levels' => $levels[(int) $p['id']] ?? [],
+            'cost' => (float) $p['cost'], 'price' => $p['price'] !== null ? (float) $p['price'] : null,
+            'price_currency' => (string) $p['price_currency'], 'price_amount' => $p['price_amount'] !== null ? (float) $p['price_amount'] : null, 'levels' => $levels[(int) $p['id']] ?? [],
             'tax' => (int) $p['tax_enabled'] === 1 ? (float) $p['tax_rate'] : 0.0,
             'barcode' => $p['barcode'], 'category' => $p['category'],
-        ], $this->db->fetchAll('SELECT p.id, p.sku, p.name, p.unit, p.cost, p.price, p.tax_enabled, p.tax_rate, p.barcode, c.name AS category
+        ], $this->db->fetchAll('SELECT p.id, p.sku, p.name, p.unit, p.cost, p.price, p.price_currency, p.price_amount, p.tax_enabled, p.tax_rate, p.barcode, c.name AS category
                                  FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.is_active = 1 ORDER BY p.name'));
     }
 
@@ -229,8 +230,8 @@ final class ProductRepository extends Repository
     public function create(array $data): int
     {
         return $this->db->insert(
-            'INSERT INTO products (sku, name, category_id, unit, barcode, cost, price, tax_enabled, tax_rate, alert_threshold, notes, is_active)
-             VALUES (:sku, :name, :category_id, :unit, :barcode, :cost, :price, :tax_enabled, :tax_rate, :alert_threshold, :notes, :is_active)',
+            'INSERT INTO products (sku, name, category_id, unit, barcode, cost, price, price_currency, price_amount, tax_enabled, tax_rate, alert_threshold, notes, is_active)
+             VALUES (:sku, :name, :category_id, :unit, :barcode, :cost, :price, :price_currency, :price_amount, :tax_enabled, :tax_rate, :alert_threshold, :notes, :is_active)',
             self::params($data)
         );
     }
@@ -239,7 +240,7 @@ final class ProductRepository extends Repository
     {
         $this->db->execute(
             'UPDATE products SET sku = :sku, name = :name, category_id = :category_id, unit = :unit, barcode = :barcode, cost = :cost,
-                    price = :price, tax_enabled = :tax_enabled, tax_rate = :tax_rate, alert_threshold = :alert_threshold, notes = :notes, is_active = :is_active
+                    price = :price, price_currency = :price_currency, price_amount = :price_amount, tax_enabled = :tax_enabled, tax_rate = :tax_rate, alert_threshold = :alert_threshold, notes = :notes, is_active = :is_active
               WHERE id = :id',
             self::params($data) + ['id' => $id]
         );
@@ -248,6 +249,14 @@ final class ProductRepository extends Repository
     public function setCost(int $id, float $cost): void
     {
         $this->db->execute('UPDATE products SET cost = :cost WHERE id = :id', ['cost' => round($cost, 4), 'id' => $id]);
+    }
+
+    /** Équivalent en dollars des prix fixés dans une monnaie, à $perUsd unités pour 1 dollar. @return int nombre d'articles concernés */
+    public function refreshPrices(string $currency, float $perUsd): int
+    {
+        $this->db->execute('UPDATE products SET price = ROUND(price_amount / :per, 6) WHERE price_currency = :c AND price_amount IS NOT NULL', ['per' => $perUsd, 'c' => $currency]);
+
+        return (int) $this->db->fetchValue('SELECT COUNT(*) FROM products WHERE price_currency = :c AND price_amount IS NOT NULL', ['c' => $currency]);
     }
 
     public function setActive(int $id, bool $active): void
@@ -265,6 +274,7 @@ final class ProductRepository extends Repository
         return [
             'sku' => $data['sku'], 'name' => $data['name'], 'category_id' => $data['category_id'] ?? null, 'unit' => $data['unit'],
             'barcode' => $data['barcode'] ?? null, 'cost' => $data['cost'] ?? 0, 'price' => $data['price'] ?? null,
+            'price_currency' => $data['price_currency'] ?? 'USD', 'price_amount' => $data['price_amount'] ?? null,
             'tax_enabled' => !empty($data['tax_enabled']) ? 1 : 0, 'tax_rate' => $data['tax_rate'] ?? 0,
             'alert_threshold' => $data['alert_threshold'] ?? 0, 'notes' => $data['notes'] ?? null, 'is_active' => !empty($data['is_active']) ? 1 : 0,
         ];

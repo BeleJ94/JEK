@@ -112,11 +112,26 @@
     return per ? Math.round(amount / per * 100) / 100 : 0;
   }
 
-  /** up : arrondi au-dessus, pour couvrir tout le montant dû. */
+  /** Prix unitaire en dollars, non arrondi au centime (App\Domain\Currency::unitUsd). */
+  function fxUnitUsd(table, code, amount, day) {
+    if (!FOREIGN[code]) return amount;
+    var per = fxPerUsd(table, code, day);
+    return per ? Math.round(amount / per * 1e6) / 1e6 : 0;
+  }
+
+  /** up : somme à demander pour tout régler ; en francs, la plus ronde qui règle le montant au centime près. */
   function fxFromUsd(table, code, usd, day, up) {
     if (!FOREIGN[code]) return Math.round(usd * 100) / 100;
+    var per = fxPerUsd(table, code, day);
+    if (up && per && FOREIGN[code].decimals === 0) {
+      var steps = [10000, 5000, 1000, 500, 100, 50, 10, 5, 1];
+      for (var i = 0; i < steps.length; i++) {
+        var nice = Math.round(usd * per / steps[i]) * steps[i];
+        if (nice > 0 && Math.abs(nice / per - usd) <= 0.0049) return nice;
+      }
+    }
     var unit = Math.pow(10, FOREIGN[code].decimals);
-    var scaled = Math.round(usd * fxPerUsd(table, code, day) * unit * 10000) / 10000;
+    var scaled = Math.round(usd * per * unit * 10000) / 10000;
     return (up ? Math.ceil(scaled) : Math.round(scaled)) / unit;
   }
 
@@ -219,6 +234,7 @@
     formatCurrency: formatCurrency,
     fxRate: fxRate,
     fxToUsd: fxToUsd,
+    fxUnitUsd: fxUnitUsd,
     fxFromUsd: fxFromUsd,
     fxSentence: fxSentence,
     setStockCurrency: setStockCurrency,

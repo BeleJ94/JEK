@@ -35,7 +35,7 @@ final class ImportService
         'Accès dépôts' => ['utilisateur' => 'user', 'dépôt' => 'warehouse'],
         'Accès caisses' => ['utilisateur' => 'user', 'caisse' => 'account'],
         'Articles' => ['référence' => 'sku', 'désignation' => 'name', 'catégorie' => 'category', 'unité' => 'unit', 'code-barres' => 'barcode',
-            'coût d\'achat' => 'cost', 'prix de vente' => 'price', 'tva' => 'tax_enabled', 'taux tva %' => 'tax_rate',
+            'coût d\'achat' => 'cost', 'monnaie du coût' => 'cost_currency', 'prix de vente' => 'price', 'monnaie du prix' => 'price_currency', 'tva' => 'tax_enabled', 'taux tva %' => 'tax_rate',
             'seuil d\'alerte' => 'alert_threshold', 'notes' => 'notes', 'actif' => 'is_active'],
         'Stock initial' => ['article (référence)' => 'sku', 'dépôt' => 'warehouse', 'quantité' => 'quantity', 'coût unitaire' => 'unit_cost', 'état' => 'state'],
         'Clients' => ['nom' => 'name', 'contact' => 'contact', 'téléphone' => 'phone', 'e-mail' => 'email', 'adresse' => 'address', 'notes' => 'notes', 'actif' => 'is_active'],
@@ -48,7 +48,7 @@ final class ImportService
     ];
     private const KINDS = ['caisse' => 'cash', 'mobile money' => 'mobile', 'banque' => 'bank', 'cash' => 'cash', 'mobile' => 'mobile', 'bank' => 'bank'];
 
-    /** Monnaie d'une caisse, telle qu'on l'écrit ; vide : dollar (ou monnaie déjà fixée). */
+    /** Monnaie d'une caisse, d'un prix ou d'un coût, telle qu'on l'écrit ; vide : dollar (ou monnaie déjà fixée). */
     private const CURRENCIES = ['usd' => 'USD', '$' => 'USD', 'dollar' => 'USD', 'cdf' => 'CDF', 'fc' => 'CDF', 'franc' => 'CDF', 'eur' => 'EUR', '€' => 'EUR', 'euro' => 'EUR'];
 
     /** @var list<string> */
@@ -204,7 +204,7 @@ final class ImportService
             $kind = self::KINDS[mb_strtolower($d['kind'] ?? '')] ?? ($d['kind'] ?? '');
             $id = $this->idBy('treasury_accounts', 'code', mb_strtoupper($d['code'] ?? ''));
             $this->save('Caisses', $r['line'], $id, fn () => $this->treasury->saveAccount($id, ['code' => $d['code'] ?? '', 'name' => $d['name'] ?? '',
-                'kind' => $kind, 'currency' => self::CURRENCIES[mb_strtolower($d['currency'] ?? '')] ?? ($d['currency'] ?? ''), 'site_id' => $site, 'number' => $d['number'] ?? '', 'opening_balance' => $this->num($d['opening_balance'] ?? ''),
+                'kind' => $kind, 'currency' => self::currency($d['currency'] ?? ''), 'site_id' => $site, 'number' => $d['number'] ?? '', 'opening_balance' => $this->num($d['opening_balance'] ?? ''),
                 'opened_on' => ($d['opened_on'] ?? '') !== '' ? XlsxReader::toDate($d['opened_on']) : '', 'is_active' => $this->yes($d['is_active'] ?? '', true)]));
         }
     }
@@ -289,7 +289,8 @@ final class ImportService
             $sku = mb_strtoupper($d['sku'] ?? '');
             $id = $sku !== '' ? $this->idBy('products', 'sku', $sku) : null;
             $input = ['sku' => $sku, 'name' => $d['name'] ?? '', 'category_id' => $category ?? '', 'unit' => $d['unit'] ?? '', 'barcode' => $d['barcode'] ?? '',
-                'cost' => $this->num($d['cost'] ?? ''), 'price' => $this->num($d['price'] ?? ''), 'tax_enabled' => $this->yes($d['tax_enabled'] ?? '', false),
+                'cost' => $this->num($d['cost'] ?? ''), 'price' => $this->num($d['price'] ?? ''),
+                'cost_currency' => self::currency($d['cost_currency'] ?? ''), 'price_currency' => self::currency($d['price_currency'] ?? ''), 'tax_enabled' => $this->yes($d['tax_enabled'] ?? '', false),
                 'tax_rate' => $this->num($d['tax_rate'] ?? ''), 'alert_threshold' => $this->num($d['alert_threshold'] ?? ''), 'notes' => $d['notes'] ?? '',
                 'is_active' => $this->yes($d['is_active'] ?? '', true)];
             if ($input['tax_rate'] === '') {
@@ -486,6 +487,12 @@ final class ImportService
         $v = mb_strtolower(trim($value));
 
         return $v === '' ? ($default ? '1' : '0') : (in_array($v, ['oui', 'yes', '1', 'vrai', 'true', 'o', 'x'], true) ? '1' : '0');
+    }
+
+    /** Code d'une monnaie écrite « FC », « francs », « $ »… ; une valeur inconnue reste telle quelle et sera refusée. */
+    private static function currency(string $value): string
+    {
+        return self::CURRENCIES[rtrim(mb_strtolower($value), 's')] ?? $value;
     }
 
     private function num(string $value): string

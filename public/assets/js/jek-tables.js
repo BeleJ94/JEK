@@ -106,7 +106,10 @@
           saleValueCol('sale_value', 'quantity'),
           { data: 'alert_threshold', title: t('fields.alert_threshold'), className: 'dt-right nowrap', text: function (r) { return Number(r.alert_threshold) > 0 ? qty(r.alert_threshold, locale) : '—'; } },
           { data: 'cost', title: t('fields.cost'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return Core.formatMoney(r.cost, locale); } },
-          { data: 'price', title: t('fields.price'), perm: 'amounts', className: 'dt-right nowrap', text: function (r) { return r.price === null ? '—' : Core.formatMoney(r.price, locale); } },
+          { data: 'price', title: t('fields.price'), perm: 'amounts', className: 'dt-right nowrap', html: function (r) {
+            if (r.price === null) return '—';
+            return r.price_amount !== null && r.price_amount !== undefined ? esc(Core.formatCurrency(r.price_amount, r.price_currency, locale)) + '<span class="cell-id__sub">' + esc(Core.formatMoney(r.price, locale)) + '</span>' : esc(Core.formatMoney(r.price, locale));
+          }, text: function (r) { return r.price === null ? '—' : Core.formatMoney(r.price, locale); } },
           { data: 'is_active', title: t('fields.state'), html: function (r) {
             var level = stockLevel(r);
             return Core.badge({ inactive: 'muted', out: 'danger', low: 'warning', ok: 'success' }[level], t('stock_level.' + level));

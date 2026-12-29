@@ -26,6 +26,7 @@ final class MovementController extends Controller
         private readonly SupplierRepository $suppliers,
         private readonly StockService $service,
         private readonly TransferService $transfers,
+        private readonly \App\Services\RateService $rates,
     ) {
         parent::__construct($ctx);
     }
@@ -54,7 +55,7 @@ final class MovementController extends Controller
         $result = $this->stock->datatable($dt, $this->filters($request));
         if (!$this->user()->can('costs.view')) {
             foreach ($result['data'] as &$row) {
-                unset($row['unit_cost']);
+                unset($row['unit_cost'], $row['cost_currency'], $row['cost_amount']);
             }
         }
 
@@ -83,6 +84,7 @@ final class MovementController extends Controller
             'destinations' => $this->reference->warehouses(true),
             'suppliers' => $this->suppliers->options(),
             'canCosts' => $this->user()->can('costs.view'),
+            'rates' => $this->rates->table(),
         ]);
     }
 

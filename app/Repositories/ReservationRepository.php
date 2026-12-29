@@ -229,7 +229,7 @@ final class ReservationRepository extends Repository
     {
         return $this->db->fetchAll(
             'SELECT l.id, l.product_id, l.quantity, l.delivered_quantity, l.returned_quantity, l.quantity - l.delivered_quantity AS remaining,
-                    l.quantity - l.returned_quantity AS billed, l.delivered_quantity - l.returned_quantity AS returnable, l.unit_price, l.discount, l.tax_rate,
+                    l.quantity - l.returned_quantity AS billed, l.delivered_quantity - l.returned_quantity AS returnable, l.unit_price, l.price_currency, l.price_amount, l.price_rate, l.discount, l.tax_rate,
                     ROUND((l.quantity - l.returned_quantity) * l.unit_price * (1 - l.discount / 100), 2) AS line_total, p.sku, p.name AS product_name, p.unit
                FROM reservation_lines l JOIN products p ON p.id = l.product_id WHERE l.reservation_id = :id ORDER BY l.id',
             ['id' => $id]
@@ -368,17 +368,19 @@ final class ReservationRepository extends Repository
         );
     }
 
-    public function insertLine(int $reservationId, int $productId, float $quantity, float $unitPrice, float $discount, float $taxRate): int
+    public function insertLine(int $reservationId, int $productId, float $quantity, float $unitPrice, float $discount, float $taxRate,
+        string $currency = 'USD', ?float $priceAmount = null, ?float $rate = null): int
     {
         return $this->db->insert(
-            'INSERT INTO reservation_lines (reservation_id, product_id, quantity, unit_price, discount, tax_rate) VALUES (:r, :p, :q, :u, :d, :t)',
-            ['r' => $reservationId, 'p' => $productId, 'q' => $quantity, 'u' => $unitPrice, 'd' => $discount, 't' => $taxRate]
+            'INSERT INTO reservation_lines (reservation_id, product_id, quantity, unit_price, price_currency, price_amount, price_rate, discount, tax_rate)
+             VALUES (:r, :p, :q, :u, :c, :a, :pr, :d, :t)',
+            ['r' => $reservationId, 'p' => $productId, 'q' => $quantity, 'u' => $unitPrice, 'c' => $currency, 'a' => $priceAmount, 'pr' => $rate, 'd' => $discount, 't' => $taxRate]
         );
     }
 
-    public function updateLinePrice(int $lineId, float $unitPrice, float $discount): void
+    public function updateLinePrice(int $lineId, float $unitPrice, ?float $priceAmount, float $discount): void
     {
-        $this->db->execute('UPDATE reservation_lines SET unit_price = :u, discount = :d WHERE id = :id', ['u' => $unitPrice, 'd' => $discount, 'id' => $lineId]);
+        $this->db->execute('UPDATE reservation_lines SET unit_price = :u, price_amount = :a, discount = :d WHERE id = :id', ['u' => $unitPrice, 'a' => $priceAmount, 'd' => $discount, 'id' => $lineId]);
     }
 
     /** Nouveau total d'une réservation (facture modifiée) : soldée ($day) si le payé le couvre, à payer sinon. */

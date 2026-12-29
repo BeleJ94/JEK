@@ -53,6 +53,7 @@ final class ReservationService
         private readonly Auth $auth,
         private readonly StockSettings $settings,
         private readonly TreasuryService $treasury,
+        private readonly RateService $rates,
         private readonly SiteScope $sites,
         private readonly \App\Core\Numbering $numbering,
         private readonly \App\Repositories\TreasuryRepository $accounts,
@@ -60,8 +61,8 @@ final class ReservationService
     }
 
     /**
-     * Champs : customer_id, warehouse_id, reserved_on, due_on (livraison prévue), customer_ref, notes ; lines : [idArticle => ['quantity', 'unit_price', 'discount' (%)]] — la TVA de chaque ligne
-     * est celle de l'article (activée ou non, à son taux) ;
+     * Champs : customer_id, warehouse_id, reserved_on, due_on (livraison prévue), customer_ref, notes ; lines : [idArticle => ['quantity', 'unit_price', 'price_currency', 'discount' (%)]] — la TVA de chaque ligne
+     * est celle de l'article (activée ou non, à son taux) ; un prix en francs ou en euros est converti au taux de reserved_on, figé ;
      * deposit, deposit_currency, deposit_method, deposit_reference : acompte reçu à la réservation, dans la monnaie remise.
      * credit : livraison autorisée avant le paiement complet (droit credit.approve).
      * Forme courte à un seul article : product_id, quantity, unit_price, paid (payée en totalité à la réservation).
@@ -94,7 +95,7 @@ final class ReservationService
         // Forme courte : un seul article, erreurs rapportées sur ses champs.
         $single = !is_array($input['lines'] ?? null);
         $raw = $single
-            ? [(int) ($input['product_id'] ?? 0) => ['quantity' => $input['quantity'] ?? '', 'unit_price' => $input['unit_price'] ?? '']]
+            ? [(int) ($input['product_id'] ?? 0) => ['quantity' => $input['quantity'] ?? '', 'unit_price' => $input['unit_price'] ?? '', 'price_currency' => $input['price_currency'] ?? '']]
             : $input['lines'];
         $lines = [];
         foreach ($raw as $productId => $line) {
@@ -104,6 +105,7 @@ final class ReservationService
             $lines[(int) $productId] = Validator::validate($line, [
                 'quantity' => 'required|numeric|min:0.001|max:99999999',
                 'unit_price' => 'numeric|min:0|max:99999999',
+                'price_currency' => 'string|in:' . implode(',', Currency::codes()),
                 'discount' => 'numeric|min:0|max:100',
             ]);
         }
@@ -150,12 +152,18 @@ final class ReservationService
                         ]));
                     }
                     $this->stock->setReserved($productId, $warehouseId, $level['reserved'] + $quantity);
-                    $price = round((float) ($line['unit_price'] ?? $product['price'] ?? 0), 2);
+                    // Prix saisi, dans la monnaie choisie ; sinon celui de l'article, dans la sienne. Le taux est figé sur la ligne.
+                    $own = $line['unit_price'] === null;
+                    $currency = $own ? (string) $product['price_currency'] : ($line['price_currency'] ?? Currency::REFERENCE);
+                    $foreign = $currency !== Currency::REFERENCE;
+                    $priceAmount = $foreign ? Currency::round($currency, (float) ($own ? $product['price_amount'] : $line['unit_price'])) : null;
+                    $rate = $this->rates->rate($currency, $data['reserved_on'], $single ? 'unit_price' : 'lines');
+                    $price = $foreign ? Currency::unitUsd($currency, $priceAmount, $rate) : round((float) ($line['unit_price'] ?? $product['price'] ?? 0), 2);
                     $discount = round((float) ($line['discount'] ?? 0), 2);
                     // TVA : celle de l'article (activée ou non, à son taux), figée sur la ligne.
                     $tax = (int) $product['tax_enabled'] === 1 ? round((float) $product['tax_rate'], 2) : 0.0;
                     $total += round(round($quantity * $price * (1 - $discount / 100), 2) * (1 + $tax / 100), 2);
-                    $rows[] = ['product' => $product, 'quantity' => $quantity, 'price' => $price, 'discount' => $discount, 'tax' => $tax];
+                    $rows[] = ['product' => $product, 'quantity' => $quantity, 'price' => $price, 'currency' => $currency, 'price_amount' => $priceAmount, 'rate' => $rate, 'discount' => $discount, 'tax' => $tax];
                 }
                 $total = round($total, 2);
                 $reference = $this->numbering->forWarehouse('reservations', 'RES', $data['reserved_on'], (int) $data['warehouse_id']);
@@ -165,7 +173,7 @@ final class ReservationService
                     'notes' => $data['notes'], 'created_by' => $this->auth->user()?->id,
                 ]);
                 foreach ($rows as $row) {
-                    $this->reservations->insertLine($id, (int) $row['product']['id'], $row['quantity'], $row['price'], $row['discount'], $row['tax']);
+                    $this->reservations->insertLine($id, (int) $row['product']['id'], $row['quantity'], $row['price'], $row['discount'], $row['tax'], $row['currency'], $row['price_amount'], $row['rate']);
                 }
                 $this->logger->log('create', 'reservation', $id, null, [
                     'customer' => $customer['name'], 'warehouse' => $warehouse['name'], 'reserved_on' => $data['reserved_on'], 'total' => $total,
@@ -331,7 +339,7 @@ final class ReservationService
         $snapshot = [
             'invoice' => $r['invoice_reference'], 'reservation' => $r['reference'], 'customer_ref' => $r['customer_ref'], 'warehouse' => $r['warehouse_name'],
             'customer' => $keep($r, ['customer_name', 'customer_contact', 'customer_phone', 'customer_address']),
-            'lines' => array_map(static fn (array $l): array => $keep($l, ['sku', 'product_name', 'unit', 'unit_price', 'discount', 'tax_rate', 'returned_quantity', 'billed', 'line_total']), $this->reservations->lines($id)),
+            'lines' => array_map(static fn (array $l): array => $keep($l, ['sku', 'product_name', 'unit', 'unit_price', 'price_currency', 'price_amount', 'price_rate', 'discount', 'tax_rate', 'returned_quantity', 'billed', 'line_total']), $this->reservations->lines($id)),
             'previous' => array_map(static fn (array $p): array => $keep($p, ['paid_on', 'method', 'reference', 'amount', 'currency', 'received', 'rate']), $previous),
         ];
         // Rang sans doublon : la réservation est verrouillée pendant l'encaissement.
@@ -503,7 +511,8 @@ final class ReservationService
 
     /**
      * Modifie les montants d'une facture : prix unitaire et remise de chaque ligne (les quantités, liées au stock, ne
-     * changent pas ; la TVA reste celle de la ligne). lines : [idLigne => ['unit_price', 'discount']]. Le total est
+     * changent pas ; la TVA reste celle de la ligne). lines : [idLigne => ['unit_price', 'discount']], le prix dans la
+     * monnaie de la ligne, converti au taux figé de la facture. Le total est
      * recalculé ; la réservation redevient « à payer » si le payé ne le couvre plus, « soldée » s'il le couvre.
      * Chaque changement est tracé dans le journal (ancien et nouveau montant).
      */
@@ -524,12 +533,16 @@ final class ReservationService
                 } catch (ValidationException $e) {
                     throw ValidationException::withMessage('lines', $line['product_name'] . ' : ' . implode(' ', $e->errors));
                 }
-                $price = round((float) ($v['unit_price'] ?? $line['unit_price']), 2);
+                $currency = (string) $line['price_currency'];
+                $foreign = $currency !== Currency::REFERENCE;
+                $old = $foreign ? (float) $line['price_amount'] : round((float) $line['unit_price'], 2);
+                $new = Currency::round($currency, (float) ($v['unit_price'] ?? $old));
+                $price = $new === $old ? (float) $line['unit_price'] : Currency::unitUsd($currency, $new, $foreign ? (float) $line['price_rate'] : null);
                 // Remise vidée = plus de remise ; ligne absente de la saisie = inchangée.
                 $discount = array_key_exists('discount', $in) ? round((float) ($v['discount'] ?? 0), 2) : round((float) $line['discount'], 2);
-                if ($price !== round((float) $line['unit_price'], 2) || $discount !== round((float) $line['discount'], 2)) {
-                    $this->reservations->updateLinePrice((int) $line['id'], $price, $discount);
-                    $changes[] = $line['sku'] . ' : ' . format_money($line['unit_price']) . ' → ' . format_money($price)
+                if ($new !== $old || $discount !== round((float) $line['discount'], 2)) {
+                    $this->reservations->updateLinePrice((int) $line['id'], $price, $foreign ? $new : null, $discount);
+                    $changes[] = $line['sku'] . ' : ' . format_currency($old, $currency) . ' → ' . format_currency($new, $currency)
                         . ($discount !== round((float) $line['discount'], 2) ? ' (' . format_qty($line['discount']) . ' % → ' . format_qty($discount) . ' %)' : '');
                 }
                 $total += round(round((float) $line['billed'] * $price * (1 - $discount / 100), 2) * (1 + (float) $line['tax_rate'] / 100), 2);

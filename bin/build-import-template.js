@@ -50,7 +50,8 @@ const SHEETS = [
   ['Articles', 'Référence unique. Catégorie issue de la feuille Catégories. Laisser la référence vide pour une numérotation automatique (ART-0001…).', [
     { h: 'Référence', w: 14, hint: 'Ex. ART-0001', key: 1 }, { h: 'Désignation', w: 32, req: 1 }, { h: 'Catégorie', w: 20, ref: ['Catégories', 0, 1] },
     { h: 'Unité', w: 10, req: 1, hint: 'pièce, sac, kg…' }, { h: 'Code-barres', w: 16 }, { h: 'Coût d\'achat', w: 13, fmt: '#,##0.00', num: 1 },
-    { h: 'Prix de vente', w: 13, fmt: '#,##0.00', num: 1 }, { h: 'TVA', w: 7, list: 'ouinon' }, { h: 'Taux TVA %', w: 10, fmt: '0.00', num: 1 },
+    { h: 'Monnaie du coût', w: 11, list: 'monnaies', hint: 'Vide : USD' },
+    { h: 'Prix de vente', w: 13, fmt: '#,##0.00', num: 1 }, { h: 'Monnaie du prix', w: 11, list: 'monnaies', hint: 'Vide : USD' }, { h: 'TVA', w: 7, list: 'ouinon' }, { h: 'Taux TVA %', w: 10, fmt: '0.00', num: 1 },
     { h: 'Seuil d\'alerte', w: 12, fmt: '#,##0.###', num: 1 }, { h: 'Notes', w: 30 }, { h: 'Actif', w: 9, list: 'ouinon' }]],
   ['Stock initial', 'Quantités de départ par article et par dépôt (entrée d\'ouverture).', [
     { h: 'Article (référence)', w: 18, req: 1, ref: ['Articles', 0, 1] }, { h: 'Désignation', w: 30, look: ['Articles', 2] },
@@ -87,7 +88,7 @@ line('Règles', 'À respecter', 1);
   ['Codes', 'Uniques dans leur feuille ; un doublon passe en rouge. Lettres et chiffres, sans espace.'],
   ['Listes déroulantes', 'Oui/Non, rôles, types de caisse, monnaies, langues, états, et toutes les liaisons : choisir dans la liste.'],
   ['Dates', 'Format jj/mm/aaaa.'],
-  ['Montants', 'En dollars, sans symbole. Seul le solde d\'ouverture d\'une caisse est dans la monnaie de cette caisse.'],
+  ['Montants', 'Sans symbole. En dollars, sauf si une colonne Monnaie dit autre chose (caisses, coûts et prix de vente) : le taux de change doit alors déjà être saisi.'],
   ['Actif', 'Vide = Oui.'],
   ['Rôles', 'Direction : tout. Magasinier : mouvements et livraisons, sans montant. Financier : ventes et trésorerie. Audit : lecture et contrôle.'],
   ['Hors de ce fichier', 'Mots de passe et transactions (ventes, factures, mouvements autres que le stock initial).'],

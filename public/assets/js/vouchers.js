@@ -79,7 +79,7 @@
     var rows = json.lines.map(function (m) {
       var r = [m.sku + ' — ' + m.product_name, Tables.signedQty({ type: voucher.type, quantity: m.quantity }, locale) + ' ' + m.unit];
       if (costs) {
-        r.push(m.unit_cost === null ? '—' : Core.formatMoney(m.unit_cost, locale),
+        r.push(m.unit_cost === null ? '—' : Core.formatMoney(m.unit_cost, locale) + (m.cost_amount !== null && m.cost_amount !== undefined ? ' (' + Core.formatCurrency(m.cost_amount, m.cost_currency, locale) + ')' : ''),
           m.unit_cost === null ? '—' : Core.formatMoney(Number(m.unit_cost) * Number(m.quantity), locale));
       }
       return r;

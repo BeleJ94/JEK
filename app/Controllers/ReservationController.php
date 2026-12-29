@@ -43,7 +43,7 @@ final class ReservationController extends Controller
     }
 
     /** Champs monétaires des listes de réservations, retirés pour le magasinier (paid_on : l'état de paiement). */
-    public const MONEY_FIELDS = ['total', 'paid_amount', 'balance', 'paid_on', 'amount', 'unpaid_amount', 'unit_price', 'discount', 'tax_rate', 'line_total', 'billed', 'unpaid', 'paid'];
+    public const MONEY_FIELDS = ['total', 'paid_amount', 'balance', 'paid_on', 'amount', 'unpaid_amount', 'unit_price', 'price_currency', 'price_amount', 'price_rate', 'discount', 'tax_rate', 'line_total', 'billed', 'unpaid', 'paid'];
 
     public function data(Request $request): Response
     {

@@ -30,6 +30,7 @@ final class ProductController extends Controller
         private readonly \App\Repositories\DemandRepository $demand,
         private readonly \App\Repositories\TransferRepository $transfers,
         private readonly \App\Repositories\PurchaseRepository $purchases,
+        private readonly \App\Services\RateService $rates,
     ) {
         parent::__construct($ctx);
     }
@@ -136,7 +137,7 @@ final class ProductController extends Controller
             }
             unset($row);
         }
-        $result = $this->withoutAmounts($result, ['price', 'sale_value', 'bad_sale_value']);
+        $result = $this->withoutAmounts($result, ['price', 'price_currency', 'price_amount', 'sale_value', 'bad_sale_value']);
 
         return $this->json($result);
     }
@@ -173,12 +174,12 @@ final class ProductController extends Controller
         $canCosts = $this->user()->can('costs.view');
         $movements = $this->stock->forProduct((int) $product['id'], 8);
         if (!$this->user()->can('amounts.view')) {
-            unset($product['price']);
+            unset($product['price'], $product['price_currency'], $product['price_amount']);
         }
         if (!$canCosts) {
             unset($product['cost']);
             foreach ($movements as &$m) {
-                unset($m['unit_cost']);
+                unset($m['unit_cost'], $m['cost_currency'], $m['cost_amount']);
             }
             unset($m);
         }
@@ -245,6 +246,7 @@ final class ProductController extends Controller
             'categories' => $this->reference->categories(true),
             'warehouses' => $this->reference->scopedWarehouses(true),
             'canCosts' => $this->user()->can('costs.view'),
+            'rates' => $this->rates->table(),
         ]);
     }
 

@@ -1,8 +1,10 @@
 <?php
 /**
  * Création ou modification d'un article.
- * @var array $item  @var int|null $id  @var list<array> $categories  @var list<array> $warehouses  @var bool $canCosts
+ * @var array $item  @var int|null $id  @var list<array> $categories  @var list<array> $warehouses  @var bool $canCosts  @var \App\Domain\RateTable $rates
  */
+$view->share('pageScripts', ['js/currency.js']);
+$currencies = ['USD', ...$rates->codes()];
 $f = static fn (string $name, string $type = 'text', array $extra = []) => $view->partial('partials/field', $extra + [
     'name' => $name, 'labelKey' => 'fields.' . $name, 'type' => $type, 'value' => old($name, $item[$name] ?? null),
 ]);
@@ -14,6 +16,15 @@ if (!empty($item['category_id']) && !isset($categoryOptions[$item['category_id']
     $categoryOptions[$item['category_id']] = (string) ($item['category_name'] ?? '');
 }
 $warehouseOptions = array_column($warehouses, 'name', 'id');
+// Prix ou coût avec sa monnaie ; sans aucun taux saisi, un simple champ en dollars.
+$money = static function (string $name, ?string $value, string $currency, string $hint) use ($view, $currencies): string {
+    if (count($currencies) === 1) {
+        return $view->partial('partials/field', ['name' => $name, 'labelKey' => 'fields.' . $name, 'type' => 'text', 'value' => $value, 'attrs' => ['inputmode' => 'decimal'], 'hint' => $hint]);
+    }
+
+    return $view->partial('partials/money_field', ['name' => $name, 'value' => $value, 'currency' => $currency, 'currencies' => $currencies, 'hint' => $hint]);
+};
+$priceCurrency = (string) old('price_currency', $item['price_currency'] ?? 'USD');
 $active = (bool) old('is_active', $item['is_active'] ?? true);
 ?>
 <div class="page-header">
@@ -39,11 +50,10 @@ $active = (bool) old('is_active', $item['is_active'] ?? true);
         <legend><i data-lucide="coins"></i><?= e(t('products.section_values')) ?></legend>
         <div class="form-grid">
             <?php if ($canCosts): ?>
-                <?= $view->partial('partials/field', ['name' => 'cost', 'labelKey' => 'fields.cost', 'type' => 'text', 'value' => old('cost', $num($item['cost'] ?? null, 4)),
-                    'attrs' => ['inputmode' => 'decimal'], 'hint' => t('products.cost_hint', ['currency' => currency_symbol()])]) ?>
+                <?= $money('cost', old('cost', $num($item['cost'] ?? null, 4)), (string) old('cost_currency', 'USD'), count($currencies) > 1 ? t('products.cost_hint_multi') : t('products.cost_hint', ['currency' => currency_symbol()])) ?>
             <?php endif; ?>
-            <?= $view->partial('partials/field', ['name' => 'price', 'labelKey' => 'fields.price', 'type' => 'text', 'value' => old('price', $num($item['price'] ?? null)),
-                'attrs' => ['inputmode' => 'decimal'], 'hint' => t('products.price_hint', ['currency' => currency_symbol()])]) ?>
+            <?= $money('price', old('price', $num($item['price_amount'] ?? $item['price'] ?? null)), $priceCurrency, count($currencies) > 1 ? t('products.price_hint_multi') : t('products.price_hint', ['currency' => currency_symbol()])) ?>
+            <?php if (count($currencies) > 1): ?><?= $view->partial('partials/fx_rates', ['rates' => $rates]) ?><?php endif; ?>
             <div class="field">
                 <label for="field-tax_rate"><?= e(t('fields.tax_rate')) ?></label>
                 <div class="input-group"><input id="field-tax_rate" name="tax_rate" class="input" inputmode="decimal" value="<?= e(old('tax_rate', $num($item['tax_rate'] ?? null))) ?>"><span class="input-unit">%</span></div>

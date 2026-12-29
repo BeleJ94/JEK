@@ -34,7 +34,7 @@
     ];
     if (row.to_warehouse_name) facts.push([t('fields.to_warehouse_id'), row.to_warehouse_name]);
     if (row.supplier_name) facts.push([t('fields.supplier_id'), row.supplier_name]);
-    if (can.costs && row.unit_cost !== null && row.unit_cost !== undefined) facts.push([t('fields.unit_cost'), Core.formatMoney(row.unit_cost, locale)]);
+    if (can.costs && row.unit_cost !== null && row.unit_cost !== undefined) facts.push([t('fields.unit_cost'), Core.formatMoney(row.unit_cost, locale) + (row.cost_amount !== null && row.cost_amount !== undefined ? ' (' + Core.formatCurrency(row.cost_amount, row.cost_currency, locale) + ')' : '')]);
     facts.push(
       [t('js.mv_voucher'), row.voucher_reference || '—'],
       [t('fields.document'), row.document || '—'],

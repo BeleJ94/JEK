@@ -20,7 +20,7 @@ if ($lines === [] && $productId !== null) {
 $initial = [];
 foreach ($lines as $id => $line) {
     if (is_array($line)) {
-        $initial[] = ['id' => (int) $id, 'quantity' => (string) ($line['quantity'] ?? ''), 'unit_price' => (string) ($line['unit_price'] ?? ''), 'discount' => (string) ($line['discount'] ?? '')];
+        $initial[] = ['id' => (int) $id, 'quantity' => (string) ($line['quantity'] ?? ''), 'unit_price' => (string) ($line['unit_price'] ?? ''), 'price_currency' => (string) ($line['price_currency'] ?? ''), 'discount' => (string) ($line['discount'] ?? '')];
     }
 }
 ?>
@@ -124,7 +124,7 @@ foreach ($lines as $id => $line) {
                     <label for="res-deposit"><?= e(t('fields.deposit')) ?></label>
                     <div class="input-group"><input id="res-deposit" name="deposit" class="input" inputmode="decimal" value="<?= e(old('deposit')) ?>" data-res-deposit data-fx-amount><?= $view->partial('partials/currency_unit', ['name' => 'deposit_currency', 'currencies' => $currencies, 'selected' => old('deposit_currency')]) ?></div>
                     <span class="hint" data-fx-hint hidden></span>
-                    <?= $currencies !== ['USD'] ? $view->partial('partials/fx_rates', ['rates' => $rates]) : '' ?>
+                    <?= $currencies !== ['USD'] || $rates->codes() !== [] ? $view->partial('partials/fx_rates', ['rates' => $rates]) : '' ?>
                     <?= $err('deposit') ?>
                 </div>
                 <div class="field">
@@ -152,6 +152,7 @@ foreach ($lines as $id => $line) {
                 <div><dt><?= e(t('invoices.total_net')) ?></dt><dd data-res-total="net">—</dd></div>
                 <div><dt><?= e(t('fields.vat')) ?></dt><dd data-res-total="tax">—</dd></div>
                 <div class="sd-totals__grand"><dt><?= e(t('invoices.total_ttc')) ?></dt><dd data-res-total="total">—</dd></div>
+                <div data-res-native hidden><dt><?= e(t('invoices.native_total')) ?></dt><dd></dd></div>
                 <div><dt><?= e(t('fields.deposit')) ?></dt><dd data-res-total="deposit">—</dd></div>
                 <div class="sd-totals__due"><dt><?= e(t('invoices.balance')) ?></dt><dd data-res-total="balance">—</dd></div>
             </dl>
@@ -166,11 +167,11 @@ foreach ($lines as $id => $line) {
 </form>
 <script type="application/json" id="reservation-data"><?= json_for_html([
     'products' => array_column($products, null, 'id'), 'lines' => $initial,
-    'warehouses' => array_column($warehouses, 'name', 'id'),
+    'warehouses' => array_column($warehouses, 'name', 'id'), 'currencies' => ['USD', ...$rates->codes()],
     'text' => ['remove' => t('reservations.remove_line'), 'insufficient' => t('reservations.box_insufficient'),
         'available' => t('reservations.picker_available'), 'real' => t('reservations.picker_real'), 'reserved' => t('reservations.picker_reserved'),
         'added' => t('reservations.picker_added'), 'count' => t('reservations.picker_count'), 'none' => t('reservations.picker_none'),
         'none_instock' => t('reservations.picker_none_instock'), 'elsewhere' => t('reservations.picker_elsewhere'), 'out' => t('reservations.picker_out'),
-        'hint' => t('reservations.picker_hint')],
+        'hint' => t('reservations.picker_hint'), 'currency' => t('fields.price_currency')],
 ]) ?></script>
 <?php endif; ?>

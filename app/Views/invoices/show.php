@@ -90,7 +90,7 @@ foreach ($credits as $c) {
                         <td class="sd-table__no"><?= e($i + 1) ?></td>
                         <td><strong><?= e($l['product_name']) ?></strong><span class="cell-id__sub"><?= e($l['sku']) ?></span></td>
                         <td class="num nowrap"><?= e(format_qty($l['billed'])) ?> <span class="muted"><?= e($l['unit']) ?></span><?php if ((float) $l['returned_quantity'] > 0): ?><span class="cell-id__sub"><?= e(t('credits.returned_of', ['quantity' => format_qty($l['returned_quantity']), 'unit' => $l['unit']])) ?></span><?php endif; ?></td>
-                        <td class="num nowrap"><?= e(format_money($l['unit_price'])) ?></td>
+                        <td class="num nowrap"><?= e(format_price($l)) ?><?php if (($note = price_rate_note($l)) !== ''): ?><span class="cell-id__sub"><?= e($note) ?></span><?php endif; ?></td>
                         <td class="num nowrap"><?= (float) $l['discount'] > 0 ? e(format_qty($l['discount'])) . ' %' : '<span class="muted">—</span>' ?></td>
                         <td class="num nowrap"><?= (float) $l['tax_rate'] > 0 ? e(format_qty($l['tax_rate'])) . ' %' : '<span class="muted">—</span>' ?></td>
                         <td class="num nowrap"><strong><?= e(format_money($l['line_total'])) ?></strong></td>
@@ -110,6 +110,7 @@ foreach ($credits as $c) {
                 <div><dt><?= e(t('invoices.total_net')) ?></dt><dd><?= e(format_money($totals['net'])) ?></dd></div>
                 <?php if ($totals['tax'] > 0): ?><div><dt><?= e($totals['tax_label']) ?></dt><dd><?= e(format_money($totals['tax'])) ?></dd></div><?php endif; ?>
                 <div class="sd-totals__grand"><dt><?= e(t('invoices.total_ttc')) ?></dt><dd><?= e(format_money($totals['total'])) ?></dd></div>
+                <?php if (($native = price_total($lines, (float) $totals['total'])) !== ''): ?><div><dt><?= e(t('invoices.native_total')) ?></dt><dd><?= e($native) ?></dd></div><?php endif; ?>
                 <div><dt><?= e(t('invoices.total_paid')) ?></dt><dd><?= $totals['paid'] > 0 ? '− ' : '' ?><?= e(format_money($totals['paid'])) ?></dd></div>
                 <div class="sd-totals__due"><dt><?= e(t($totals['balance'] < 0 ? 'credits.refund' : ($balance > 0 ? 'invoices.balance' : 'invoices.settled'))) ?></dt><dd><?= e(format_money(abs($totals['balance']))) ?></dd></div>
             </dl>
@@ -132,7 +133,7 @@ foreach ($credits as $c) {
                         <?php foreach ($lines as $l): ?>
                             <tr>
                                 <td><strong><?= e($l['product_name']) ?></strong><span class="cell-id__sub"><?= e(format_qty($l['billed']) . ' ' . $l['unit']) ?></span></td>
-                                <td class="num"><input class="input sd-in" inputmode="decimal" name="lines[<?= e($l['id']) ?>][unit_price]" value="<?= e($num($l['unit_price'])) ?>" aria-label="<?= e(t('fields.unit_price') . ' — ' . $l['product_name']) ?>"></td>
+                                <td class="num nowrap"><input class="input sd-in" inputmode="decimal" name="lines[<?= e($l['id']) ?>][unit_price]" value="<?= e($num($l['price_amount'] ?? $l['unit_price'])) ?>" aria-label="<?= e(t('fields.unit_price') . ' — ' . $l['product_name']) ?>"><?php if ($l['price_amount'] !== null): ?> <span class="muted"><?= e(\App\Domain\Currency::symbol($l['price_currency'])) ?></span><?php endif; ?></td>
                                 <td class="num"><input class="input sd-in sd-in--sm" inputmode="decimal" name="lines[<?= e($l['id']) ?>][discount]" value="<?= (float) $l['discount'] > 0 ? e($num($l['discount'])) : '' ?>" placeholder="0" aria-label="<?= e(t('fields.discount') . ' — ' . $l['product_name']) ?>"></td>
                             </tr>
                         <?php endforeach; ?>

@@ -11,6 +11,7 @@ use App\Core\Validator;
 use App\Domain\Currency;
 use App\Repositories\ExchangeRateRepository;
 use App\Services\ActivityLogger;
+use App\Services\RateService;
 use App\Services\StockCurrency;
 
 /** Taux de change (Administration) et choix de la monnaie d'affichage des valeurs du stock. */
@@ -19,6 +20,7 @@ final class RateController extends Controller
     public function __construct(
         ControllerContext $ctx,
         private readonly ExchangeRateRepository $rates,
+        private readonly RateService $service,
         private readonly StockCurrency $currency,
         private readonly ActivityLogger $logger,
     ) {
@@ -48,11 +50,12 @@ final class RateController extends Controller
         }
         $before = $this->rates->current($code, $data['effective_on']);
         $rate = round($data['rate'], 6);
-        $id = $this->rates->insert($code, $rate, $data['effective_on'], $this->user()->id);
-        $this->logger->log('update', 'settings', $id, ['rate' => $before !== null ? Currency::sentence($code, (float) $before['rate']) : null],
-            ['rate' => Currency::sentence($code, $rate), 'effective_on' => $data['effective_on']], t('nav.settings_rates'));
+        $prices = $this->service->add($code, $rate, $data['effective_on'], $this->user()->id, fn (int $id) => $this->logger->log('update', 'settings', $id,
+            ['rate' => $before !== null ? Currency::sentence($code, (float) $before['rate']) : null],
+            ['rate' => Currency::sentence($code, $rate), 'effective_on' => $data['effective_on']], t('nav.settings_rates')));
 
-        return $this->saved($request, '/settings/rates', t('rates.saved', ['rate' => Currency::sentence($code, $rate)]));
+        return $this->saved($request, '/settings/rates', t('rates.saved', ['rate' => Currency::sentence($code, $rate)])
+            . ($prices > 0 ? ' ' . t('rates.prices', ['count' => $prices, 'currency' => Currency::symbol($code)]) : ''));
     }
 
     /** Monnaie d'affichage des valeurs du stock, pour la session. */

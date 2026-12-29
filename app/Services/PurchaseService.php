@@ -9,6 +9,7 @@ use App\Core\HttpException;
 use App\Core\Numbering;
 use App\Core\ValidationException;
 use App\Core\Validator;
+use App\Domain\Currency;
 use App\Repositories\ProductRepository;
 use App\Repositories\PurchaseRepository;
 use App\Repositories\ReferenceRepository;
@@ -40,6 +41,7 @@ final class PurchaseService
         private readonly StockRepository $stock,
         private readonly StockService $movements,
         private readonly TreasuryService $treasury,
+        private readonly RateService $rates,
         private readonly ActivityLogger $logger,
         private readonly Auth $auth,
         private readonly SiteScope $sites,
@@ -49,13 +51,14 @@ final class PurchaseService
 
     /**
      * Nouvelle commande. Champs : supplier_id, warehouse_id, ordered_on, expected_on, supplier_ref, notes,
-     * lines [idArticle => [quantity, unit_cost]].
+     * currency (monnaie des coûts, dollar par défaut ; convertis au taux de ordered_on, figé), lines [idArticle => [quantity, unit_cost]].
      */
     public function create(array $input): int
     {
         $data = Validator::validate($input, [
             'supplier_id' => 'required|int|min:1', 'warehouse_id' => 'required|int|min:1', 'ordered_on' => 'required|date',
             'expected_on' => 'date', 'supplier_ref' => 'string|max:60', 'notes' => 'string|max:255',
+            'currency' => 'string|in:' . implode(',', Currency::codes()),
         ]);
         if ($data['ordered_on'] > date('Y-m-d')) {
             throw ValidationException::withMessage('ordered_on', t('stock.error_future'));
@@ -71,6 +74,9 @@ final class PurchaseService
         if ($warehouse === null || (int) $warehouse['is_active'] !== 1 || !$this->sites->allowsWarehouse((int) $warehouse['id'])) {
             throw Validator::fail('warehouse_id', 'in');
         }
+        $currency = $data['currency'] ?? Currency::REFERENCE;
+        $foreign = $currency !== Currency::REFERENCE;
+        $rate = $this->rates->rate($currency, $data['ordered_on'], 'currency');
         $rows = [];
         $total = 0.0;
         foreach (is_array($input['lines'] ?? null) ? $input['lines'] : [] as $productId => $line) {
@@ -90,8 +96,9 @@ final class PurchaseService
             if (!is_numeric($c) || (float) $c < 0 || (float) $c > 99999999) {
                 throw ValidationException::withMessage('lines', t('purchases.error_cost', ['product' => $name]));
             }
-            $rows[(int) $productId] = [round((float) $q, 3), round((float) $c, 4)];
-            $total += round((float) $q * (float) $c, 2);
+            $cost = $foreign ? Currency::unitUsd($currency, round((float) $c, 4), $rate) : round((float) $c, 4);
+            $rows[(int) $productId] = [round((float) $q, 3), $cost, $foreign ? round((float) $c, 4) : null];
+            $total += round((float) $q * $cost, 2);
         }
         if ($rows === []) {
             throw ValidationException::withMessage('lines', t('stock.error_no_line'));
@@ -100,15 +107,15 @@ final class PurchaseService
             throw ValidationException::withMessage('lines', t('stock.error_too_many_lines', ['max' => StockService::BATCH_MAX]));
         }
 
-        return $this->locked(function () use ($data, $rows, $total, $supplier, $warehouse): int {
+        return $this->locked(function () use ($data, $rows, $total, $supplier, $warehouse, $currency, $rate): int {
             $reference = $this->numbering->forWarehouse('purchase_orders', 'CF', $data['ordered_on'], (int) $warehouse['id']);
             $id = $this->orders->insert([
                 'reference' => $reference, 'supplier_id' => (int) $supplier['id'], 'warehouse_id' => (int) $warehouse['id'],
                 'ordered_on' => $data['ordered_on'], 'expected_on' => $data['expected_on'], 'supplier_ref' => $data['supplier_ref'],
-                'notes' => $data['notes'], 'total' => round($total, 2), 'created_by' => $this->auth->user()?->id,
+                'notes' => $data['notes'], 'currency' => $currency, 'rate' => $rate, 'total' => round($total, 2), 'created_by' => $this->auth->user()?->id,
             ]);
-            foreach ($rows as $productId => [$quantity, $cost]) {
-                $this->orders->insertLine($id, $productId, $quantity, $cost);
+            foreach ($rows as $productId => [$quantity, $cost, $costAmount]) {
+                $this->orders->insertLine($id, $productId, $quantity, $cost, $costAmount);
             }
             $this->logger->log('create', 'purchase_order', $id, null, [
                 'supplier' => $supplier['name'], 'warehouse' => $warehouse['name'], 'ordered_on' => $data['ordered_on'],

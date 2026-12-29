@@ -8,6 +8,7 @@ use App\Core\Database;
 use App\Core\HttpException;
 use App\Core\ValidationException;
 use App\Core\Validator;
+use App\Domain\Currency;
 use App\Domain\Movement;
 use App\Repositories\ProductRepository;
 use App\Repositories\ReferenceRepository;
@@ -22,6 +23,7 @@ final class ProductService
         private readonly StockService $stock,
         private readonly ActivityLogger $logger,
         private readonly Auth $auth,
+        private readonly RateService $rates,
     ) {
     }
 
@@ -84,6 +86,10 @@ final class ProductService
         });
     }
 
+    /**
+     * Champs d'un article. Le prix de vente se fixe dans price_currency (sans précision : la monnaie déjà fixée, sinon le dollar) ;
+     * le coût d'achat se saisit dans cost_currency et est aussitôt converti en dollars au taux du jour.
+     */
     private function prepare(array $input, ?int $id): array
     {
         $data = Validator::validate($input, [
@@ -93,7 +99,9 @@ final class ProductService
             'unit' => 'required|string|max:20',
             'barcode' => 'string|max:60',
             'cost' => 'numeric|min:0|max:99999999',
+            'cost_currency' => 'string|in:' . implode(',', Currency::codes()),
             'price' => 'numeric|min:0|max:99999999',
+            'price_currency' => 'string|in:' . implode(',', Currency::codes()),
             'tax_enabled' => 'bool',
             'tax_rate' => 'numeric|min:0|max:100',
             'alert_threshold' => 'numeric|min:0|max:99999999',
@@ -118,10 +126,25 @@ final class ProductService
         $data['tax_rate'] = round((float) ($data['tax_rate'] ?? ($id !== null ? $this->products->find($id)['tax_rate'] ?? 0 : 0)), 2);
         // Le coût d'achat n'est modifiable que par ceux qui le voient ; sinon la valeur enregistrée est conservée.
         $user = $this->auth->user();
+        $costCurrency = $data['cost_currency'] ?? Currency::REFERENCE;
+        unset($data['cost_currency']);
         if ($user !== null && !$user->can('costs.view')) {
+            $costCurrency = Currency::REFERENCE;
             $data['cost'] = $id !== null ? (float) ($this->products->find($id)['cost'] ?? 0) : 0;
         }
-        $data['cost'] ??= 0;
+        $costRate = $this->rates->rate($costCurrency, date('Y-m-d'), 'cost');
+        $data['cost'] = Currency::unitUsd($costCurrency, (float) ($data['cost'] ?? 0), $costRate);
+
+        $currency = $data['price_currency'] ?? ($id !== null ? (string) ($this->products->find($id)['price_currency'] ?? Currency::REFERENCE) : Currency::REFERENCE);
+        $data['price_amount'] = null;
+        $data['price_currency'] = Currency::REFERENCE;
+        if ($data['price'] !== null && $currency !== Currency::REFERENCE) {
+            $data['price_currency'] = $currency;
+            $data['price_amount'] = Currency::round($currency, (float) $data['price']);
+            $data['price'] = Currency::unitUsd($currency, $data['price_amount'], $this->rates->rate($currency, date('Y-m-d'), 'price'));
+        } elseif ($data['price'] !== null) {
+            $data['price'] = round((float) $data['price'], 2);
+        }
 
         return $data;
     }

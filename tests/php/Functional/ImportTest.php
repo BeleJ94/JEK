@@ -19,7 +19,7 @@ final class ImportTest extends DatabaseTestCase
         'Accès sites' => ['Utilisateur *', 'Nom complet', 'Site *', 'Nom du site'],
         'Accès dépôts' => ['Utilisateur *', 'Nom complet', 'Dépôt *', 'Nom du dépôt'],
         'Accès caisses' => ['Utilisateur *', 'Nom complet', 'Caisse *', 'Nom de la caisse'],
-        'Articles' => ['Référence', 'Désignation *', 'Catégorie', 'Unité *', 'Code-barres', 'Coût d\'achat', 'Prix de vente', 'TVA', 'Taux TVA %', 'Seuil d\'alerte', 'Notes', 'Actif'],
+        'Articles' => ['Référence', 'Désignation *', 'Catégorie', 'Unité *', 'Code-barres', 'Coût d\'achat', 'Monnaie du coût', 'Prix de vente', 'Monnaie du prix', 'TVA', 'Taux TVA %', 'Seuil d\'alerte', 'Notes', 'Actif'],
         'Stock initial' => ['Article (référence) *', 'Désignation', 'Dépôt *', 'Nom du dépôt', 'Quantité *', 'Coût unitaire', 'État'],
         'Clients' => ['Nom *', 'Contact', 'Téléphone', 'E-mail', 'Adresse', 'Notes', 'Actif'],
         'Fournisseurs' => ['Nom *', 'Contact', 'Téléphone', 'E-mail', 'Adresse', 'Notes', 'Actif'],
@@ -58,7 +58,7 @@ final class ImportTest extends DatabaseTestCase
             'Accès sites' => [['mkasongo', '', 'GOM', '']],
             'Accès dépôts' => [['pmbala', '', 'GOM-D1', '']],
             'Accès caisses' => [['mkasongo', '', 'GC1', '']],
-            'Articles' => [['CIM-50', 'Ciment 50 kg', 'Ciments', 'sac', '', '8', '12', 'Non', '', '10', '', '']],
+            'Articles' => [['CIM-50', 'Ciment 50 kg', 'Ciments', 'sac', '', '8', '', '12', '', 'Non', '', '10', '', ''], ['CIM-FC', 'Ciment en francs', 'Ciments', 'sac', '', '14000', 'FC', '28000', 'CDF', 'Non', '', '10', '', '']],
             'Stock initial' => [['CIM-50', '', 'GOM-D1', '', '40', '', 'Bon']],
             'Clients' => [['Bâtisseurs SARL', 'M. Ilunga', '0990000000', '', '', '', '']],
             'Fournisseurs' => [['Cimenterie du Kivu', '', '', '', '', '', '']],
@@ -90,8 +90,10 @@ final class ImportTest extends DatabaseTestCase
         self::assertSame(40.0, (float) $this->value('SELECT quantity FROM stock_levels WHERE product_id = :p AND warehouse_id = :w', ['p' => $product['id'], 'w' => $warehouse]));
         self::assertSame(1, (int) $this->value("SELECT COUNT(*) FROM customers WHERE name = 'Bâtisseurs SARL'"));
 
+        self::assertSame(['5.0000', '10.000000', 'CDF', '28000.00'], array_values($this->row("SELECT cost, price, price_currency, price_amount FROM products WHERE sku = 'CIM-FC'")));
+
         // Réimport du même fichier modifié : mise à jour, pas de doublon, stock initial non doublé.
-        $rows['Articles'][0][6] = '13';
+        $rows['Articles'][0][7] = '13';
         // Ancien modèle, sans la colonne « Monnaie » : accepté, la monnaie des caisses ne change pas.
         $rows['@Caisses'] = array_values(array_diff(self::HEADERS['Caisses'], ['Monnaie']));
         $rows['Caisses'] = [['GC2', 'Caisse francs', 'Caisse', 'GOM', '', '', '140000', '01/12/2026', '']];
@@ -130,7 +132,7 @@ final class ImportTest extends DatabaseTestCase
         $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
         $res = $this->upload($session, [
             'Catégories' => [['Boissons', ''], ['Épicerie', '']],
-            'Articles' => [['EAU-1', 'Eau 1,5 L', 'Boissons', 'bouteille', '', '', '1', '', '', '', '', ''], ['X-1', 'Article perdu', 'Inconnue', 'pièce', '', '', '', '', '', '', '', '']],
+            'Articles' => [['EAU-1', 'Eau 1,5 L', 'Boissons', 'bouteille', '', '', '', '1', '', '', '', '', '', ''], ['X-1', 'Article perdu', 'Inconnue', 'pièce', '', '', '', '', '', '', '', '', '', '']],
         ], $ajax);
         self::assertSame(200, $res->status);
         $json = json_decode($res->body, true);

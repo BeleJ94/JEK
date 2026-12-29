@@ -109,7 +109,7 @@ final class VoucherRepository extends Repository
     public function lines(int $id): array
     {
         return $this->db->fetchAll(
-            'SELECT m.id, m.reference, m.product_id, m.quantity, m.unit_cost, m.balance_after, p.sku, p.name AS product_name, p.unit
+            'SELECT m.id, m.reference, m.product_id, m.quantity, m.unit_cost, m.cost_currency, m.cost_amount, m.balance_after, p.sku, p.name AS product_name, p.unit
                FROM stock_movements m JOIN products p ON p.id = m.product_id WHERE m.voucher_id = :id ORDER BY m.id',
             ['id' => $id]
         );

@@ -4,7 +4,8 @@
  *  - chaque ligne : disponible dans le dépôt choisi, quantité, prix unitaire (prix de vente proposé), remise %, TVA de
  *    l'article (activée ou non sur sa fiche, à son taux), total ;
  *  - le pied calcule remise, hors taxe, TVA, TTC, acompte et reste à payer.
- * Champs envoyés : lines[idArticle][quantity | unit_price | discount]. Le serveur refait tous les contrôles.
+ *  - le prix se saisit en dollars, en francs ou en euros (celle de l'article par défaut), converti au taux de la date.
+ * Champs envoyés : lines[idArticle][quantity | unit_price | price_currency | discount]. Le serveur refait tous les contrôles.
  */
 (function (Core, Tables) {
   'use strict';
@@ -26,6 +27,17 @@
   function number(input) {
     var v = String(input.value).trim().replace(/\s/g, '').replace(',', '.');
     return v === '' ? NaN : Number(v);
+  }
+
+  // Prix en dollars d'une saisie dans la monnaie de la ligne, au taux de la date de réservation.
+  var foreign = (data.currencies || []).length > 1 && window.JEK.fx;
+  var day = function () { return form.querySelector('[name="reserved_on"]').value || new Date().toISOString().slice(0, 10); };
+  function codeOf(tr) { var s = tr.querySelector('[data-in="currency"]'); return s ? s.value : 'USD'; }
+  function usd(code, amount) { return code === 'USD' ? amount : Core.fxUnitUsd(window.JEK.fx.table(), code, amount, day()); }
+  function currencySelect(name, code) {
+    return '<select class="input sd-cur" name="' + name + '" data-in="currency" data-from="' + esc(code) + '" aria-label="' + esc(data.text.currency) + '">' + data.currencies.map(function (c) {
+      return '<option value="' + c + '"' + (c === code ? ' selected' : '') + '>' + esc(Core.currencySymbolOf(c)) + '</option>';
+    }).join('') + '</select>';
   }
 
   function row(id) { return body.querySelector('tr[data-id="' + id + '"]'); }
@@ -50,13 +62,16 @@
     if (existing) return existing;
     values = values || {};
     var name = function (field) { return 'lines[' + id + '][' + field + ']'; };
+    var native = foreign && p.price_amount !== null && p.price_amount !== undefined;
+    var code = values.price_currency || (native && !values.unit_price ? p.price_currency : 'USD');
+    var proposed = native && code === p.price_currency ? p.price_amount : p.price;
     var tr = document.createElement('tr');
     tr.dataset.id = id;
     tr.innerHTML = '<td class="sd-table__no"></td>'
       + '<td><strong>' + esc(p.name) + '</strong><span class="cell-id__sub">' + esc(p.sku) + '</span></td>'
       + '<td class="num nowrap rp-stock" data-cell="free"></td>'
       + '<td class="num nowrap"><input class="input sd-in" inputmode="decimal" name="' + name('quantity') + '" value="' + esc(values.quantity || '') + '" data-in="quantity" aria-label="' + esc(p.name) + '"> <span class="sd-unit muted">' + esc(p.unit) + '</span></td>'
-      + '<td class="num"><input class="input sd-in" inputmode="decimal" name="' + name('unit_price') + '" value="' + esc(values.unit_price || (p.price !== null && p.price !== undefined ? localNumber(p.price) : '')) + '" data-in="price"></td>'
+      + '<td class="num nowrap"><input class="input sd-in" inputmode="decimal" name="' + name('unit_price') + '" value="' + esc(values.unit_price || (proposed !== null && proposed !== undefined ? localNumber(Math.round(proposed * 100) / 100) : '')) + '" data-in="price">' + (foreign ? ' ' + currencySelect(name('price_currency'), code) : '') + '</td>'
       + '<td class="num"><input class="input sd-in sd-in--sm" inputmode="decimal" name="' + name('discount') + '" value="' + esc(values.discount || '') + '" data-in="discount" placeholder="0"></td>'
       + '<td class="num nowrap">' + (Number(p.tax) > 0 ? esc(qty(Number(p.tax))) + ' %' : '<span class="muted">—</span>') + '</td>'
       + '<td class="num nowrap" data-cell="total"></td>'
@@ -70,6 +85,7 @@
     var gross = 0;
     var net = 0;
     var ttc = 0;
+    var codes = {};
     var rows = body.querySelectorAll('tr');
     Array.prototype.forEach.call(rows, function (tr, index) {
       var p = data.products[tr.dataset.id];
@@ -77,7 +93,9 @@
       var free = s.free;
       var input = function (name) { return tr.querySelector('[data-in="' + name + '"]'); };
       var q = number(input('quantity'));
-      var price = number(input('price'));
+      var code = codeOf(tr);
+      codes[code] = true;
+      var price = usd(code, number(input('price')));
       var discount = number(input('discount'));
       var over = isFinite(q) && q > free;
       tr.querySelector('.sd-table__no').textContent = index + 1;
@@ -107,6 +125,11 @@
     total('net').textContent = money(net);
     total('tax').textContent = money(taxAmount);
     total('total').textContent = money(ttc);
+    // Tous les prix dans la même monnaie : le total dans cette monnaie, au taux de la facture.
+    var only = Object.keys(codes).length === 1 ? Object.keys(codes)[0] : 'USD';
+    var nativeRow = form.querySelector('[data-res-native]');
+    nativeRow.hidden = only === 'USD' || !(ttc > 0);
+    if (!nativeRow.hidden) nativeRow.querySelector('dd').textContent = Core.formatCurrency(Core.fxFromUsd(window.JEK.fx.table(), only, ttc, day(), true), only, locale);
     total('deposit').textContent = paid > 0 ? '− ' + money(paid) : money(0);
     total('balance').textContent = money(Math.max(0, ttc - paid));
     deposit.classList.toggle('is-invalid', paid > ttc + 0.001);
@@ -173,7 +196,7 @@
           + '<span class="rp__meta">' + mark(p.sku || '', words) + (p.category ? ' · ' + esc(p.category) : '') + (st.free <= 0 && st.other > 0 ? ' · <em>' + esc(data.text.elsewhere.replace(':qty', qty(st.other) + ' ' + p.unit)) + '</em>' : '') + '</span></span>'
           + '<span class="rp__stock"><span class="rp-badge rp-badge--' + t + '">' + (st.free <= 0 ? esc(data.text.out) : esc(qty(st.free)) + ' ' + esc(p.unit) + ' ' + esc(data.text.available)) + '</span>'
           + '<span class="rp-stock__sub">' + esc(data.text.real) + ' ' + esc(qty(st.real)) + ' · ' + esc(data.text.reserved) + ' ' + esc(qty(st.reserved)) + '</span></span>'
-          + '<span class="rp__price">' + (p.price !== null && p.price !== undefined ? esc(money(Number(p.price))) : '<span class="muted">—</span>') + '</span>'
+          + '<span class="rp__price">' + (p.price !== null && p.price !== undefined ? esc(p.price_amount !== null && p.price_amount !== undefined ? Core.formatCurrency(p.price_amount, p.price_currency, locale) : money(Number(p.price))) : '<span class="muted">—</span>') + '</span>'
           + '</div>';
       }).join('');
     }
@@ -216,6 +239,16 @@
     if (!button) return;
     button.closest('tr').remove();
     refresh();
+  });
+
+  // Autre monnaie pour un prix : la saisie est convertie.
+  body.addEventListener('change', function (event) {
+    var select = event.target.closest('[data-in="currency"]');
+    if (!select) return;
+    var input = select.closest('tr').querySelector('[data-in="price"]');
+    var value = number(input);
+    if (isFinite(value)) input.value = localNumber(Core.fxFromUsd(window.JEK.fx.table(), select.value, usd(select.dataset.from, value), day()));
+    select.dataset.from = select.value;
   });
 
   // Entrée dans une ligne : retour à la recherche pour l'article suivant, sans envoyer le formulaire.

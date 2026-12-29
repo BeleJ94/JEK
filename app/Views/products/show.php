@@ -114,10 +114,10 @@ $canAct = $canMove && $isActive;
     <?php if ($currentUser->can('amounts.view')): /* prix et valorisation : pas pour le magasinier */ ?>
     <div class="pf-block">
         <h2 class="pf-cap"><?= e(t('products.valuation')) ?></h2>
-        <div class="pf-figs">
+        <div class="pf-figs pf-figs--value">
             <div class="pf-fig">
                 <span class="pf-fig__label"><?= e(t('fields.price')) ?></span>
-                <span class="pf-fig__value"><?= $price !== null ? e(format_money($price)) : '—' ?></span>
+                <span class="pf-fig__value"><?= $price !== null ? e(format_price($product, 'price')) : '—' ?><?php if ($product['price_amount'] !== null): ?> <small>= <?= e(format_money($price)) ?></small><?php endif; ?></span>
             </div>
             <?php if ($canCosts): ?>
             <div class="pf-fig">

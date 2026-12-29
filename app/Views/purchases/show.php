@@ -62,8 +62,8 @@ $input = static fn (float $v): string => rtrim(rtrim(number_format($v, 3, '.', '
                                 value="<?= e($oldLines[$l['id']] ?? $input($remaining)) ?>" aria-label="<?= e(t('purchases.receive_now') . ' · ' . $l['product_name']) ?>"><?php endif; ?></td>
                         <?php endif; ?>
                         <?php if ($amounts): ?>
-                            <td class="num nowrap"><?= e(format_money((float) $l['unit_cost'])) ?></td>
-                            <td class="num nowrap"><?= e(format_money((float) $l['amount'])) ?></td>
+                            <td class="num nowrap"><?= e($l['cost_amount'] !== null ? format_currency($l['cost_amount'], $o['currency']) : format_money((float) $l['unit_cost'])) ?></td>
+                            <td class="num nowrap"><?= e(format_money((float) $l['amount'])) ?><?php if ($l['cost_amount'] !== null): ?><span class="cell-id__sub"><?= e(format_currency($l['amount_foreign'], $o['currency'])) ?></span><?php endif; ?></td>
                         <?php endif; ?>
                     </tr>
                 <?php endforeach; ?>
@@ -80,6 +80,7 @@ $input = static fn (float $v): string => rtrim(rtrim(number_format($v, 3, '.', '
             <?php if ($amounts): ?>
             <dl class="sd-totals sd-totals--plain">
                 <div><dt><?= e(t('purchases.total')) ?></dt><dd><?= e(format_money((float) $o['total'])) ?></dd></div>
+                <?php if ($o['rate'] !== null): ?><div><dt><?= e(\App\Domain\Currency::sentence($o['currency'], (float) $o['rate'])) ?></dt><dd><?= e(format_currency(array_sum(array_column($lines, 'amount_foreign')), $o['currency'])) ?></dd></div><?php endif; ?>
                 <div><dt><?= e(t('purchases.received_value')) ?></dt><dd><?= e(format_money((float) $o['received_value'])) ?></dd></div>
                 <div><dt><?= e(t('purchases.paid')) ?></dt><dd><?= e(format_money((float) $o['paid_amount'])) ?></dd></div>
                 <div class="sd-totals__due"><dt><?= e(t($due >= 0 ? 'purchases.due' : 'purchases.advance')) ?></dt><dd><?= e(format_money(abs($due))) ?></dd></div>

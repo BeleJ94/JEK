@@ -31,7 +31,7 @@ final class StockRepository extends Repository
         'user_name' => 'u.last_name',
     ];
 
-    private const SELECT = "m.id, m.reference, m.type, m.state, m.reason, m.product_id, m.warehouse_id, m.to_warehouse_id, m.quantity, m.unit_cost,
+    private const SELECT = "m.id, m.reference, m.type, m.state, m.reason, m.product_id, m.warehouse_id, m.to_warehouse_id, m.quantity, m.unit_cost, m.cost_currency, m.cost_amount,
         m.balance_after,
         -- Stock avant (même dépôt, même état que balance_after) : on retire l'effet du mouvement (Movement::sign ; ajustement = écart signé)
         ROUND(m.balance_after - CASE WHEN m.type IN ('in', 'downgrade', 'adjust') THEN m.quantity ELSE -m.quantity END, 3) AS balance_before,
@@ -154,11 +154,11 @@ final class StockRepository extends Repository
     public function insert(array $m): int
     {
         return $this->db->insert(
-            'INSERT INTO stock_movements (reference, type, state, reason, product_id, warehouse_id, to_warehouse_id, quantity, unit_cost, balance_after,
+            'INSERT INTO stock_movements (reference, type, state, reason, product_id, warehouse_id, to_warehouse_id, quantity, unit_cost, cost_currency, cost_amount, balance_after,
                                           supplier_id, document, moved_on, notes, created_by, transfer_id)
-             VALUES (:reference, :type, :state, :reason, :product_id, :warehouse_id, :to_warehouse_id, :quantity, :unit_cost, :balance_after,
+             VALUES (:reference, :type, :state, :reason, :product_id, :warehouse_id, :to_warehouse_id, :quantity, :unit_cost, :cost_currency, :cost_amount, :balance_after,
                      :supplier_id, :document, :moved_on, :notes, :created_by, :transfer_id)',
-            $m + ['transfer_id' => null]
+            $m + ['transfer_id' => null, 'cost_currency' => null, 'cost_amount' => null]
         );
     }
 

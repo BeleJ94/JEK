@@ -182,11 +182,19 @@
 <ol class="steps">
   <li>Menu Articles &amp; stock, bouton de création.</li>
   <li>Renseignez la référence, le nom, la catégorie et l'unité (pièce, carton, sac…).</li>
-  <li>Indiquez le prix de vente et le seuil d'alerte : en dessous de cette quantité, l'article passe en « Stock bas ».</li>
+  <li>Indiquez le prix de vente, avec sa monnaie, et le seuil d'alerte : en dessous de cette quantité, l'article passe en « Stock bas ».</li>
   <li>Réglez la TVA : activée ou non pour cet article, avec son taux (16 % proposé par défaut).</li>
   <li>Enregistrez. Le stock se constitue ensuite par une entrée (chapitre 6).</li>
 </ol>
 <div class="note"><b>TVA par article</b>Si la TVA est activée sur un article, elle est calculée automatiquement sur chaque réservation et chaque facture qui le contient. Le taux en vigueur au moment de la réservation est conservé sur la facture.</div>
+<h2>Prix de vente et coût en francs ou en euros <span class="new">NOUVEAU</span></h2>
+<figure><img src="img/prix-devise.png" alt=""><figcaption>Fiche d'un article : prix et coût en francs, avec leur équivalent en dollars (chiffres d'exemple).</figcaption></figure>
+<p>À côté du prix et du coût, choisissez <b>$</b>, <b>FC</b> ou <b>€</b>. L'équivalent en dollars s'affiche aussitôt. Ce choix apparaît dès que la Direction a saisi un taux de change (chapitre 14).</p>
+<ul>
+  <li><strong>Prix de vente</strong> : il reste fixe dans la monnaie choisie. Un article à 500 FC reste à 500 FC quand le taux change ; c'est son équivalent en dollars qui suit.</li>
+  <li><strong>Coût d'achat</strong> : il est converti en dollars au taux du jour, puis conservé en dollars.</li>
+</ul>
+<div class="note warn"><b>Changer la monnaie d'un article</b>Le chiffre saisi n'est pas converti : 5 $ devient 5 FC. Saisissez le nouveau prix et vérifiez l'équivalent affiché dessous.</div>
 <h2>La liste des articles et sa fenêtre d'aperçu</h2>
 <p>La liste occupe la partie principale de la page. Un clic sur une ligne ouvre la <strong>fiche de stock</strong> de l'article dans une fenêtre : stock en bon état, réservé, disponible, mauvais état, stock par dépôt et 8 derniers mouvements. Les boutons <strong>Voir plus de détails</strong>, <strong>Excel</strong> et <strong>PDF</strong> sont en bas de la fenêtre.</p>
 <h2>Le panneau Tendance des ventes <span class="new">NOUVEAU</span></h2>
@@ -238,7 +246,7 @@
   <li>Vérifiez la sélection à droite, puis Enregistrer. Le logiciel crée le bon de stock de cette saisie et affiche sa fiche, prête à imprimer.</li>
 </ol>
 <div class="note warn"><b>Une vente ne se saisit pas ici</b>La sortie de stock d'une vente est créée automatiquement par la livraison d'une réservation. Une sortie manuelle avec le motif « Vente » est refusée, pour éviter de sortir deux fois la même marchandise.</div>
-<div class="note"><b>Coût d'achat</b>À chaque entrée d'achat, le coût unitaire saisi met à jour le coût moyen pondéré de l'article, qui sert à valoriser le stock. Le Magasinier saisit les quantités ; le coût est vu et renseigné par la Direction.</div>
+<div class="note"><b>Coût d'achat</b>À chaque entrée d'achat, le coût unitaire saisi met à jour le coût moyen pondéré de l'article, qui sert à valoriser le stock. Le Magasinier saisit les quantités ; le coût est vu et renseigné par la Direction. Si l'achat est en francs ou en euros, choisissez la <b>Monnaie des coûts</b> : elle vaut pour toute l'entrée. Les coûts sont convertis en dollars au taux de la date du mouvement, et le bon garde les deux montants.</div>
 <h2>Transferts entre sites <span class="new">NOUVEAU</span></h2>
 <figure><img src="img/transfert.png" alt=""><figcaption>Un transfert en transit : le site d'arrivée contrôle les quantités reçues et valide ; tant que rien n'est reçu, l'expédition peut être annulée.</figcaption></figure>
 <p>Un transfert entre deux dépôts du même site se fait immédiatement. Entre deux sites, il se fait en deux temps, pour que la marchandise sur la route ne soit comptée nulle part par erreur.</p>
@@ -285,6 +293,7 @@
 <figure><img src="img/cf-liste.png" alt=""><figcaption>Les commandes fournisseurs : à recevoir, en retard, montant commandé et dû aux fournisseurs.</figcaption></figure>
 <div class="grid2"><figure><img src="img/cf-nouvelle.png" alt=""><figcaption>Nouvelle commande : fournisseur, dépôt de livraison, articles avec quantité et coût.</figcaption></figure><figure><img src="img/cf-fiche.png" alt=""><figcaption>Fiche d'une commande en partie reçue : réception, paiement au fournisseur, clôture et suivi.</figcaption></figure></div>
 <p>Menu <b>Commandes fournisseurs</b>. La Direction passe la commande : fournisseur, dépôt de livraison, date prévue, articles avec quantité et coût unitaire. Le bon de commande s'imprime en PDF.</p>
+<p>Si le fournisseur facture en francs ou en euros, choisissez la <b>Monnaie des coûts</b> <span class="new">NOUVEAU</span>. Elle vaut pour toute la commande, au taux de la date de commande. Ce taux ne change plus : la marchandise reçue plus tard entre en stock au coût de la commande.</p>
 <ul>
 <li><b>Réceptionner</b> (Magasinier, Direction) : on saisit les quantités arrivées, même partielles. Elles entrent en stock en bon état, au coût de la commande, sur un bon d'entrée. La commande passe à « Reçue en partie », puis « Reçue ». On ne reçoit jamais plus que le reste commandé.</li>
 <li><b>Payer le fournisseur</b> (Direction, Financier) : la dépense sort d'un compte de trésorerie. Une avance est possible jusqu'au total commandé ; une fois la commande reçue, le paiement est limité à la valeur reçue.</li>
@@ -301,7 +310,7 @@
   <li>Menu Réservations, nouvelle réservation (ou bouton Réserver depuis la fiche d'un article).</li>
   <li>Choisissez le client, le dépôt, la date, et au besoin la référence du bon de commande du client et la date de livraison prévue.</li>
   <li>Ajoutez les articles avec la barre de recherche (touche <b>/</b> pour y aller) : tapez une partie du nom, la référence ou le code-barres, dans n'importe quel ordre. Chaque résultat indique, <b>pour le dépôt choisi</b>, le disponible (pastille verte, orange si faible, rouge en rupture), le <b>stock réel</b> et la quantité déjà réservée, ainsi que le prix. ↑ ↓ pour choisir, Entrée pour ajouter. L'option <b>En stock</b> masque les articles sans disponible ; décochez-la pour tout voir. Un article en rupture signale ce qui reste dans les autres dépôts.</li>
-  <li>Chaque ligne rappelle le stock du dépôt (disponible, réel, réservé) ; il se recalcule si vous changez de dépôt, et passe en rouge si la quantité demandée dépasse le disponible. Saisissez la quantité, le prix unitaire (le prix de vente est proposé) et la remise éventuelle. La TVA de chaque article s'applique seule.</li>
+  <li>Chaque ligne rappelle le stock du dépôt (disponible, réel, réservé) ; il se recalcule si vous changez de dépôt, et passe en rouge si la quantité demandée dépasse le disponible. Saisissez la quantité, le prix unitaire (le prix de vente est proposé, dans sa monnaie) et la remise éventuelle. Vous pouvez changer la monnaie du prix sur la ligne : le montant est converti. La TVA de chaque article s'applique seule.</li>
   <li>Si le client verse un acompte, saisissez-le avec son mode de paiement.</li>
   <li>Enregistrez. La réservation reçoit son numéro (RES-AAAA-0001) et sa facture (FAC-AAAA-0001).</li>
 </ol>
@@ -350,9 +359,17 @@
 </ol>
 <p>Modes de paiement : espèces, mobile money, virement, chèque, autre. Une facture peut recevoir autant de paiements que nécessaire, avant la livraison, ou après si la livraison à crédit est autorisée (chapitre 10).</p>
 <p>Chaque paiement entre aussitôt en <strong>trésorerie</strong>, dans le compte de son mode de paiement et de sa monnaie (chapitre 16).</p>
+<h2>Une facture avec des prix en francs ou en euros <span class="new">NOUVEAU</span></h2>
+<figure><img src="img/facture-devise.png" alt=""><figcaption>100 savons à 500 FC : le prix en francs, le taux gardé par la facture, le total en dollars et en francs (chiffres d'exemple).</figcaption></figure>
+<p>Un article dont le prix est en francs apparaît en francs sur la facture, avec le taux utilisé. Les totaux sont en dollars. Si tous les prix sont dans la même monnaie, le total est aussi donné dans cette monnaie, sur la ligne « Au taux de la facture ».</p>
+<ul>
+  <li>La facture garde le prix et le taux de la <strong>date de réservation</strong>, même si le taux change ensuite.</li>
+  <li>Modifier le prix d'une ligne garde sa monnaie et ce taux.</li>
+</ul>
+<div class="note warn"><b>Paiement un autre jour</b>Le reste à payer est en dollars. Si le taux a changé entre la réservation et le paiement, la somme à payer en francs change aussi.</div>
 <h2>Recevoir des francs ou des euros <span class="new">NOUVEAU</span></h2>
 <figure><img src="img/paiement-francs.png" alt=""><figcaption>Paiement en francs : la somme remise par le client, ce qu'elle règle en dollars et le taux utilisé (chiffres d'exemple).</figcaption></figure>
-<p>La facture reste en <strong>dollars</strong>, mais le client peut payer en francs ou en euros. À côté du montant, choisissez <b>$</b>, <b>FC</b> ou <b>€</b> : le reste à payer est converti au taux du jour. Si le client donne moins, saisissez la somme reçue ; l'écran indique ce qu'elle règle en dollars.</p>
+<p>Le total de la facture reste en <strong>dollars</strong>, mais le client peut payer en francs ou en euros. À côté du montant, choisissez <b>$</b>, <b>FC</b> ou <b>€</b> : le reste à payer est converti au taux du jour. Si le client donne moins, saisissez la somme reçue ; l'écran indique ce qu'elle règle en dollars.</p>
 <ul>
   <li>Une même facture peut être payée en plusieurs monnaies, versement après versement.</li>
   <li>Le taux est celui de la <strong>date du paiement</strong>. Il est gardé avec le versement et ne change plus. Seule la Direction saisit les taux.</li>
@@ -478,7 +495,7 @@
 <p>Le <strong>dollar est la monnaie de référence</strong>. La Direction saisit dans <b>Administration › Taux de change</b> combien de francs vaut 1 dollar, et combien de dollars vaut 1 euro. Le taux est le même pour tous les sites. Il ne se modifie pas : en cas d'erreur, on en saisit un nouveau à la même date, et c'est le dernier qui compte. L'historique garde la date, la variation et l'auteur.</p>
 <figure><img src="img/valeur-devise.png" alt=""><figcaption>Produits en bon état, valeurs affichées en francs (chiffres d'exemple).</figcaption></figure>
 <p>Dès qu'un taux est saisi, les boutons <b>USD / CDF / EUR</b> apparaissent sur le tableau de bord, les articles, les rapports Bon état et Mauvais état, les sites et les dépôts. Ils changent la monnaie de la <strong>valeur du stock</strong> et de la <strong>valeur de vente potentielle</strong>, exports compris. Le taux utilisé est toujours rappelé. Chacun choisit pour lui, jusqu'à sa déconnexion.</p>
-<div class="note"><b>Ce qui reste en dollars</b>Les prix, les coûts, les factures et ce que doivent les clients. Un paiement peut être reçu en francs ou en euros (chapitre 9), et une caisse peut être tenue dans ces monnaies (chapitre 16). La valeur en francs bouge donc avec le taux, même si le stock n'a pas changé. La courbe de la valeur du stock est convertie en entier au taux du jour.</div>
+<div class="note"><b>Ce qui reste en dollars</b>Les totaux des factures, le coût moyen, la valeur du stock et ce que doivent les clients. Un prix de vente ou un coût peut être saisi en francs ou en euros (chapitres 5 à 8). Un paiement peut être reçu en francs ou en euros (chapitre 9), et une caisse peut être tenue dans ces monnaies (chapitre 16). La valeur en francs bouge donc avec le taux, même si le stock n'a pas changé. La courbe de la valeur du stock est convertie en entier au taux du jour.</div>
 <h2>Numéros par site <span class="new">NOUVEAU</span></h2>
 <p>Sous la liste des sites, la case <strong>Préfixer les numéros par le code du site</strong> fait porter aux nouveaux documents le code de leur site, avec un compteur par site : FAC-2026-0001 devient FAC-LSH-2026-0001. Cela vaut pour les réservations, factures, bons de livraison, avoirs, mouvements et bons de stock, transferts entre sites, mouvements et clôtures de trésorerie. Les numéros déjà attribués ne changent pas. Le code d'un site ne contient que des lettres et des chiffres (10 au plus) ; le changer démarre une nouvelle série pour ce site.</p>
 <h2>Utilisateurs</h2>
@@ -489,7 +506,7 @@
 <p>Pour démarrer vite, ou ajouter beaucoup de fiches d'un coup, la Direction encode les référentiels dans Excel puis les importe : <b>Administration › Import des référentiels</b>.</p>
 <ol>
   <li><strong>Télécharger le modèle Excel</strong> (bouton en haut à droite). Une feuille par référentiel : Sites, Dépôts, Catégories, Caisses, Utilisateurs, Accès sites, Accès dépôts, Accès caisses, Articles, Stock initial, Clients, Fournisseurs. La feuille <em>Mode d'emploi</em> explique chaque colonne ; les colonnes marquées <b>*</b> sont obligatoires.</li>
-  <li><strong>Remplir le fichier.</strong> Les liaisons se font par code : un dépôt indique le code de son site, un article le nom de sa catégorie, le stock initial la référence de l'article et le code du dépôt. Pour une caisse en francs ou en euros, remplissez la colonne <em>Monnaie</em> (vide : dollars) ; le taux de change doit déjà être saisi. Les listes déroulantes proposent les valeurs ; « ⚠ introuvable » et les doublons en rouge signalent une erreur dès la saisie.</li>
+  <li><strong>Remplir le fichier.</strong> Les liaisons se font par code : un dépôt indique le code de son site, un article le nom de sa catégorie, le stock initial la référence de l'article et le code du dépôt. Pour une caisse en francs ou en euros, remplissez la colonne <em>Monnaie</em> (vide : dollars) ; le taux de change doit déjà être saisi. Dans la feuille Articles, <em>Monnaie du coût</em> et <em>Monnaie du prix</em> fonctionnent de la même façon. Les listes déroulantes proposent les valeurs ; « ⚠ introuvable » et les doublons en rouge signalent une erreur dès la saisie.</li>
   <li><strong>Déposer le fichier</strong> sur la page (glisser-déposer ou clic). Le logiciel le vérifie sans rien enregistrer.</li>
   <li><strong>Lire l'aperçu.</strong> Chaque ligne est classée <em>À créer</em>, <em>À mettre à jour</em> (le code existe déjà), <em>Ignorée</em> ou <em>Erreur</em>. Un clic sur une feuille ouvre ses lignes ; un clic sur une erreur de la liste mène à la ligne concernée.</li>
   <li><strong>Importer maintenant</strong> : possible seulement quand il n'y a plus aucune erreur. Tout le fichier est enregistré d'un bloc, ou rien.</li>
@@ -585,7 +602,7 @@
 </ol>
 <ul>
   <li>Dépenses, recettes, Caisse du jour, comptage des billets et clôture se font dans la monnaie de la caisse.</li>
-  <li>Un paiement à un fournisseur peut sortir d'une caisse en francs ou en euros ; la commande reste en dollars.</li>
+  <li>Un paiement à un fournisseur peut sortir d'une caisse en francs ou en euros ; ce qui lui est dû reste compté en dollars.</li>
   <li>Les totaux de plusieurs caisses sont en dollars, au taux du jour.</li>
 </ul>
 <h2>Changer de l'argent <span class="new">NOUVEAU</span></h2>

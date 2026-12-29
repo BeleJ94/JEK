@@ -8,6 +8,7 @@ use App\Core\Database;
 use App\Core\HttpException;
 use App\Core\ValidationException;
 use App\Core\Validator;
+use App\Domain\Currency;
 use App\Domain\Movement;
 use App\Domain\StockSettings;
 use App\Repositories\ProductRepository;
@@ -52,6 +53,7 @@ final class StockService
         private readonly VoucherRepository $vouchers,
         private readonly SiteScope $sites,
         private readonly \App\Core\Numbering $numbering,
+        private readonly RateService $rates,
     ) {
     }
 
@@ -61,7 +63,7 @@ final class StockService
     /**
      * Enregistre le même mouvement pour plusieurs articles (sortie de plusieurs articles, réception d'une livraison,
      * inventaire d'un rayon…) : tout est enregistré, ou rien. $common porte les champs partagés (type, state,
-     * warehouse_id, to_warehouse_id, reason, supplier_id, document, moved_on, notes) ; $lines est indexé par article :
+     * warehouse_id, to_warehouse_id, reason, supplier_id, document, moved_on, notes, cost_currency) ; $lines est indexé par article :
      * [id => ['quantity' => …, 'unit_cost' => …]] (ou 'counted' pour un inventaire). Les lignes sans quantité sont ignorées.
      *
      * Les articles du lot forment un seul bon de stock.
@@ -198,7 +200,7 @@ final class StockService
 
     /**
      * Enregistre un mouvement. Champs : type, state (good | bad), product_id, warehouse_id, quantity (ou counted pour
-     * un ajustement), to_warehouse_id (transfert), unit_cost et supplier_id (entrée), reason, document, moved_on, notes.
+     * un ajustement), to_warehouse_id (transfert), unit_cost, cost_currency et supplier_id (entrée), reason, document, moved_on, notes.
      *
      * @param float $release quantité réservée que ce mouvement livre : elle est libérée du dépôt avant le contrôle du
      *                       disponible (appel réservé à ReservationService)
@@ -224,6 +226,7 @@ final class StockService
             'quantity' => ($adjust ? '' : 'required|') . 'numeric|min:0.001|max:99999999',
             'counted' => ($adjust ? 'required|' : '') . 'numeric|min:0|max:99999999',
             'unit_cost' => 'numeric|min:0|max:99999999',
+            'cost_currency' => 'string|in:' . implode(',', Currency::codes()),
             'supplier_id' => 'int|min:1',
             'reason' => 'string|in:' . implode(',', Movement::reasonsFor($type, $state)),
             'document' => 'string|max:60',
@@ -269,12 +272,20 @@ final class StockService
         // Seuls ceux qui voient les coûts peuvent en saisir un ; sinon l'entrée est valorisée au coût actuel de l'article.
         // Coût saisi par qui voit les coûts ; coût d'une commande fournisseur quel que soit l'utilisateur (le magasinier réceptionne).
         $unitCost = $type === Movement::IN && ($user === null || $user->can('costs.view') || $this->purchaseCost) ? $data['unit_cost'] : null;
+        // Coût en francs ou en euros : converti au taux du jour de l'entrée ; la saisie est gardée sur le mouvement.
+        $costCurrency = null;
+        $costAmount = null;
+        if ($unitCost !== null && ($data['cost_currency'] ?? Currency::REFERENCE) !== Currency::REFERENCE) {
+            $costCurrency = $data['cost_currency'];
+            $costAmount = round((float) $unitCost, 4);
+            $unitCost = Currency::unitUsd($costCurrency, $costAmount, $this->rates->rate($costCurrency, $data['moved_on'], 'cost_currency'));
+        }
 
         if (!$this->stock->lock(self::NUMBERING_LOCK)) {
             throw new HttpException(503, 'errors.busy');
         }
         try {
-            return $this->db->transaction(function () use ($type, $state, $data, $warehouse, $destination, $supplier, $unitCost, $user, $release, $transferId): int {
+            return $this->db->transaction(function () use ($type, $state, $data, $warehouse, $destination, $supplier, $unitCost, $costCurrency, $costAmount, $user, $release, $transferId): int {
                 $product = $this->products->lock($data['product_id']);
                 if ($product === null || (int) $product['is_active'] !== 1) {
                     throw Validator::fail('product_id', 'in');
@@ -346,7 +357,7 @@ final class StockService
                     'reference' => $this->numbering->forWarehouse('stock_movements', 'MV', $data['moved_on'], $warehouseId, 'Ym'),
                     'type' => $type, 'state' => $state, 'reason' => $data['reason'], 'product_id' => $productId, 'warehouse_id' => $warehouseId,
                     'to_warehouse_id' => $destination !== null ? (int) $destination['id'] : null,
-                    'quantity' => $quantity, 'unit_cost' => round($cost, 4), 'balance_after' => $after,
+                    'quantity' => $quantity, 'unit_cost' => round($cost, 4), 'cost_currency' => $costCurrency, 'cost_amount' => $costAmount, 'balance_after' => $after,
                     'supplier_id' => $supplier !== null ? (int) $supplier['id'] : null,
                     'document' => $data['document'], 'moved_on' => $data['moved_on'], 'notes' => $data['notes'],
                     'created_by' => $user?->id, 'transfer_id' => $transferId,

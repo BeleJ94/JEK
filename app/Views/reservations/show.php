@@ -96,7 +96,7 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, '.', '
                             <td class="num nowrap"><?= (float) $l['remaining'] > 0 && !$cancelled ? '<strong>' . e(format_qty($l['remaining'])) . '</strong>' : '<span class="muted">—</span>' ?></td>
                             <?php if ($returned > 0): ?><td class="num nowrap"><?= (float) $l['returned_quantity'] > 0 ? e(format_qty($l['returned_quantity'])) : '<span class="muted">—</span>' ?></td><?php endif; ?>
                             <?php if ($amounts): ?>
-                            <td class="num nowrap"><?= e(format_money($l['unit_price'])) ?></td>
+                            <td class="num nowrap"><?= e(format_price($l)) ?><?php if (($note = price_rate_note($l)) !== ''): ?><span class="cell-id__sub"><?= e($note) ?></span><?php endif; ?></td>
                             <td class="num nowrap"><?= (float) $l['discount'] > 0 ? e(format_qty($l['discount'])) . ' %' : '<span class="muted">—</span>' ?></td>
                             <td class="num nowrap"><?= (float) $l['tax_rate'] > 0 ? e(format_qty($l['tax_rate'])) . ' %' : '<span class="muted">—</span>' ?></td>
                             <td class="num nowrap"><strong><?= e(format_money($l['line_total'])) ?></strong></td>
@@ -118,6 +118,7 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, '.', '
                     <div><dt><?= e(t('invoices.total_net')) ?></dt><dd><?= e(format_money($totals['net'])) ?></dd></div>
                     <?php if ($totals['tax'] > 0): ?><div><dt><?= e($totals['tax_label']) ?></dt><dd><?= e(format_money($totals['tax'])) ?></dd></div><?php endif; ?>
                     <div class="sd-totals__grand"><dt><?= e(t('invoices.total_ttc')) ?></dt><dd><?= e(format_money($totals['total'])) ?></dd></div>
+                    <?php if (($native = price_total($lines, (float) $totals['total'])) !== ''): ?><div><dt><?= e(t('invoices.native_total')) ?></dt><dd><?= e($native) ?></dd></div><?php endif; ?>
                     <div><dt><?= e(t('invoices.total_paid')) ?></dt><dd><?= $totals['paid'] > 0 ? '− ' : '' ?><?= e(format_money($totals['paid'])) ?></dd></div>
                     <div class="sd-totals__due"><dt><?= e(t($totals['balance'] < 0 ? 'credits.refund' : 'invoices.balance')) ?></dt><dd><?= e(format_money(abs($totals['balance']))) ?></dd></div>
                 </dl>

@@ -172,6 +172,9 @@ final class InvoiceController extends Controller
             $summary[] = [$totals['tax_label'], format_money($totals['tax'])];
         }
         $summary[] = [t('invoices.total_ttc'), format_money($totals['total'])];
+        if (($native = price_total($lines, (float) $totals['total'])) !== '') {
+            $summary[] = [t('invoices.native_total'), $native];
+        }
         if ($totals['paid'] > 0) {
             $summary[] = [t('invoices.total_paid'), '− ' . format_money($totals['paid'])];
         }

@@ -80,7 +80,7 @@ final class VoucherController extends Controller
         $lines = $this->vouchers->lines((int) $voucher['id']);
         if (!$costs) {
             foreach ($lines as &$line) {
-                unset($line['unit_cost']);
+                unset($line['unit_cost'], $line['cost_currency'], $line['cost_amount']);
             }
             unset($line);
         }

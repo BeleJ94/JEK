@@ -3,7 +3,8 @@
  *  - [data-fx-pay] : règlement d'un montant dû en dollars (data-fx-due). La monnaie vient d'une liste [data-fx-currency] ou du
  *    compte choisi (data-fx-accounts : { compte: monnaie }) ; en changer convertit le montant déjà saisi ;
  *  - [data-fx-transfer] : virement ; entre deux monnaies, la somme reçue apparaît avec le taux qu'elle représente ;
- *  - [data-fx-plan] : échéance, dans la monnaie de son compte.
+ *  - [data-fx-plan] : échéance, dans la monnaie de son compte ;
+ *  - [data-fx-equiv] : prix ou coût d'un article, avec son équivalent en dollars au taux du jour.
  * Les taux sont dans [data-fx-rates]. Les écouteurs sont posés sur le document : ils suivent les fiches rafraîchies.
  */
 (function ($, Core) {
@@ -118,6 +119,18 @@
     Array.prototype.forEach.call(select.options, function (o) { o.disabled = !!code && o.value !== code; });
   }
 
+  // ---- Prix ou coût dans une monnaie : équivalent en dollars
+  function equiv(box) {
+    var code = box.querySelector('select').value;
+    var hint = box.querySelector('[data-fx-equiv-hint]');
+    var value = parse(box.querySelector('input'));
+    var day = new Date().toISOString().slice(0, 10);
+    hint.hidden = code === USD || !isFinite(value);
+    if (hint.hidden) return;
+    hint.textContent = t('js.fx_equiv', { amount: Core.formatNumber(Core.fxUnitUsd(table(), code, value, day), locale, value > 0 && Core.fxUnitUsd(table(), code, value, day) < 1 ? 4 : 2) + ' ' + Core.currencySymbolOf(USD),
+      rate: Core.fxSentence(table(), code, Core.fxRate(table(), code, day), locale) });
+  }
+
   function refresh(form) {
     if (form.matches('[data-fx-pay]')) payHint(form);
     if (form.matches('[data-fx-transfer]')) transfer(form);
@@ -140,6 +153,8 @@
     }
     refresh(form);
   });
+  $(document).on('input change', '[data-fx-equiv]', function () { equiv(this); });
+  document.querySelectorAll('[data-fx-equiv]').forEach(equiv);
   document.addEventListener('live:refreshed', start);
   window.JEK.fx = { payUsd: payUsd, refresh: refresh, table: table };
   start();

@@ -69,7 +69,7 @@ final class SalesDocuments
     {
         $rows = [];
         foreach ($lines as $i => $line) {
-            $sub = $line['sku'] . ' · ' . format_money($line['unit_price']) . ' / ' . $line['unit'];
+            $sub = $line['sku'] . ' · ' . format_price($line) . ' / ' . $line['unit'] . (($rate = price_rate_note($line)) !== '' ? ' (' . $rate . ')' : '');
             if ((float) $line['discount'] > 0) {
                 $sub .= ' · ' . t('invoices.discount_of', ['rate' => format_qty($line['discount'])]);
             }
@@ -119,7 +119,7 @@ final class SalesDocuments
             'totals' => array_values(array_filter([
                 $tax > 0 ? [t('invoices.total_net'), format_money($net)] : null,
                 $tax > 0 ? [t('invoices.total_tax_mixed'), format_money($tax)] : null,
-                [t('partials.invoice_total'), format_money($p['total'])],
+                [t('partials.invoice_total'), format_money($p['total']) . (($native = price_total($s['lines'], (float) $p['total'])) !== '' ? ' (' . $native . ')' : '')],
                 (float) $p['paid_before'] > 0 ? [t('partials.paid_before'), '− ' . format_money($p['paid_before'])] : null,
                 [t('partials.paid_now'), '− ' . format_money($p['amount'])],
             ])),
@@ -145,7 +145,7 @@ final class SalesDocuments
             $total += abs($q);
             $value += round(abs($q) * (float) $line['unit_cost'], 2);
             $sign = $type === 'adjust' ? ($q < 0 ? '− ' : '+ ') : '';
-            $rows[] = ['no' => (string) ($i + 1), 'label' => $line['product_name'], 'sub' => $line['sku'],
+            $rows[] = ['no' => (string) ($i + 1), 'label' => $line['product_name'], 'sub' => $line['sku'] . ($costs && ($line['cost_amount'] ?? null) !== null ? ' · ' . format_currency($line['cost_amount'], $line['cost_currency']) . ' / ' . $line['unit'] : ''),
                 'visits' => $sign . format_qty(abs($q)) . ' ' . $line['unit'],
                 'amount' => $costs ? format_money(abs($q) * (float) $line['unit_cost']) : ''];
         }
@@ -229,7 +229,7 @@ final class SalesDocuments
         $rows = [];
         foreach ($lines as $i => $line) {
             $rows[] = ['no' => (string) ($i + 1), 'label' => $line['product_name'],
-                'sub' => $line['sku'] . ($amounts ? ' · ' . format_money((float) $line['unit_cost']) . ' / ' . $line['unit'] : ''),
+                'sub' => $line['sku'] . ($amounts ? ' · ' . ($line['cost_amount'] !== null ? format_currency($line['cost_amount'], $o['currency']) : format_money((float) $line['unit_cost'])) . ' / ' . $line['unit'] : ''),
                 'visits' => format_qty($line['quantity']) . ' ' . $line['unit'],
                 'amount' => $amounts ? format_money((float) $line['amount']) : format_qty($line['received_quantity']) . ' ' . $line['unit']];
         }
@@ -249,7 +249,8 @@ final class SalesDocuments
             'head' => ['#', t('fields.product_id'), t('fields.quantity'), $amounts ? t('vouchers.amount') : t('purchases.received')],
             'lines' => $rows,
             'notes' => array_values(array_filter([$o['notes']])),
-            'totals' => [[t('vouchers.items'), (string) count($rows)]],
+            'totals' => array_values(array_filter([[t('vouchers.items'), (string) count($rows)],
+                $amounts && $o['rate'] !== null ? [\App\Domain\Currency::sentence($o['currency'], (float) $o['rate']), format_currency(array_sum(array_column($lines, 'amount_foreign')), $o['currency'])] : null])),
             'due' => $amounts ? [t('purchases.total'), format_money((float) $o['total'])] : [t('vouchers.items'), (string) count($rows)],
             'footer' => $o['reference'] . ' · ' . format_date($o['ordered_on']),
         ] + self::signatures([[t('sign.issued_by'), null], [t('purchases.supplier'), $o['supplier_name']]]);

@@ -88,7 +88,7 @@ $reason = in_array($type, ['in', 'out', 'downgrade', 'restore'], true) ? t('move
                         <td><a href="<?= e(url('/products/' . $l['product_id'])) ?>"><strong><?= e($l['product_name']) ?></strong></a><span class="cell-id__sub"><?= e($l['sku']) ?></span></td>
                         <td class="num nowrap"><strong><?= e($signedQty($l)) ?></strong> <span class="muted"><?= e($l['unit']) ?></span></td>
                         <?php if ($costs): ?>
-                            <td class="num nowrap"><?= e(format_money($l['unit_cost'])) ?></td>
+                            <td class="num nowrap"><?= e(format_money($l['unit_cost'])) ?><?php if ($l['cost_amount'] !== null): ?><span class="cell-id__sub"><?= e(format_currency($l['cost_amount'], $l['cost_currency'])) ?></span><?php endif; ?></td>
                             <td class="num nowrap"><?= e(format_money(abs((float) $l['quantity']) * (float) $l['unit_cost'])) ?></td>
                         <?php endif; ?>
                         <td class="nowrap muted small"><?= e($l['reference']) ?></td>

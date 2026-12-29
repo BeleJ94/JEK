@@ -185,7 +185,7 @@ final class ReservationReportTest extends DatabaseTestCase
         $first = $this->reserve($product, '6');
         $r = $this->row('SELECT * FROM reservations WHERE id = :id', ['id' => $first]);
         self::assertSame(['RES-' . date('Y') . '-0001', 'open', null, '30.00'], [$r['reference'], $r['status'], $r['paid_on'], $r['total']]);
-        self::assertSame('5.00', $this->value('SELECT unit_price FROM reservation_lines WHERE reservation_id = :id', ['id' => $first]), 'Prix de vente de l\'article par défaut');
+        self::assertSame('5.000000', $this->value('SELECT unit_price FROM reservation_lines WHERE reservation_id = :id', ['id' => $first]), 'Prix de vente de l\'article par défaut');
         self::assertSame([10.0, 6.0, 0.0], $this->levels($product), 'Réserver ne sort rien du stock');
 
         // Ce qui est retenu n'est plus disponible : ni pour un autre client, ni pour une sortie, un transfert ou un déclassement.
@@ -501,7 +501,7 @@ final class ReservationReportTest extends DatabaseTestCase
         $edit = fn (array $input, array $headers = []) => $this->http($session, 'POST', '/invoices/' . $invoice['id'], ['lines' => $input], $headers);
         self::assertSame(302, $edit([$lines[$soap] => ['unit_price' => '12', 'discount' => ''], $lines[$sponge] => ['unit_price' => '2', 'discount' => '50']])->status);
         self::assertSame(['79.60', '78.00', null], array_values($this->row('SELECT total, paid_amount, paid_on FROM reservations WHERE id = :id', ['id' => $id])), 'Le payé ne couvre plus le total : de nouveau à payer');
-        self::assertSame([['12.00', '0.00'], ['2.00', '50.00']], array_map('array_values', $this->db->fetchAll('SELECT unit_price, discount FROM reservation_lines WHERE reservation_id = :id ORDER BY product_id', ['id' => $id])));
+        self::assertSame([['12.000000', '0.00'], ['2.000000', '50.00']], array_map('array_values', $this->db->fetchAll('SELECT unit_price, discount FROM reservation_lines WHERE reservation_id = :id ORDER BY product_id', ['id' => $id])));
         self::assertSame([50.0, 5.0, 0.0], $this->levels($soap), 'Modifier la facture ne touche pas au stock');
         self::assertStringContainsString('SAV-1', (string) $this->value("SELECT after_data FROM activity_log WHERE entity_type = 'reservation' AND entity_id = :id ORDER BY id DESC LIMIT 1", ['id' => $id]), 'Changement tracé au journal');
 

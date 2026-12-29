@@ -31,7 +31,7 @@ final class PurchaseRepository extends Repository
 
     private const ARTICLES = "(SELECT GROUP_CONCAT(p.name ORDER BY l.id SEPARATOR ', ') FROM purchase_order_lines l JOIN products p ON p.id = l.product_id WHERE l.order_id = o.id)";
 
-    private const SELECT = "o.id, o.reference, o.supplier_id, o.warehouse_id, o.status, o.ordered_on, o.expected_on, o.supplier_ref, o.notes,
+    private const SELECT = "o.id, o.reference, o.supplier_id, o.warehouse_id, o.status, o.ordered_on, o.expected_on, o.supplier_ref, o.notes, o.currency, o.rate,
         o.total, o.received_value, o.paid_amount, ROUND(o.received_value - o.paid_amount, 2) AS due, o.close_reason, o.created_at, o.closed_at,
         (o.status IN ('open', 'partial') AND o.expected_on IS NOT NULL AND o.expected_on < CURDATE()) AS late,
         s.name AS supplier_name, s.phone AS supplier_phone, w.name AS warehouse_name, st.id AS site_id, st.name AS site_name,
@@ -123,7 +123,7 @@ final class PurchaseRepository extends Repository
     public function lines(int $id): array
     {
         return $this->db->fetchAll(
-            'SELECT l.id, l.product_id, l.quantity, l.received_quantity, ROUND(l.quantity - l.received_quantity, 3) AS remaining, l.unit_cost,
+            'SELECT l.id, l.product_id, l.quantity, l.received_quantity, ROUND(l.quantity - l.received_quantity, 3) AS remaining, l.unit_cost, l.cost_amount, ROUND(l.quantity * l.cost_amount, 2) AS amount_foreign,
                     ROUND(l.quantity * l.unit_cost, 2) AS amount, p.sku, p.name AS product_name, p.unit
                FROM purchase_order_lines l JOIN products p ON p.id = l.product_id WHERE l.order_id = :id ORDER BY l.id',
             ['id' => $id]
@@ -187,16 +187,16 @@ final class PurchaseRepository extends Repository
     public function insert(array $o): int
     {
         return $this->db->insert(
-            'INSERT INTO purchase_orders (reference, supplier_id, warehouse_id, ordered_on, expected_on, supplier_ref, notes, total, created_by)
-             VALUES (:reference, :supplier_id, :warehouse_id, :ordered_on, :expected_on, :supplier_ref, :notes, :total, :created_by)',
+            'INSERT INTO purchase_orders (reference, supplier_id, warehouse_id, ordered_on, expected_on, supplier_ref, notes, currency, rate, total, created_by)
+             VALUES (:reference, :supplier_id, :warehouse_id, :ordered_on, :expected_on, :supplier_ref, :notes, :currency, :rate, :total, :created_by)',
             $o
         );
     }
 
-    public function insertLine(int $orderId, int $productId, float $quantity, float $unitCost): void
+    public function insertLine(int $orderId, int $productId, float $quantity, float $unitCost, ?float $costAmount = null): void
     {
-        $this->db->execute('INSERT INTO purchase_order_lines (order_id, product_id, quantity, unit_cost) VALUES (:o, :p, :q, :c)',
-            ['o' => $orderId, 'p' => $productId, 'q' => round($quantity, 3), 'c' => round($unitCost, 4)]);
+        $this->db->execute('INSERT INTO purchase_order_lines (order_id, product_id, quantity, unit_cost, cost_amount) VALUES (:o, :p, :q, :c, :a)',
+            ['o' => $orderId, 'p' => $productId, 'q' => round($quantity, 3), 'c' => round($unitCost, 6), 'a' => $costAmount]);
     }
 
     public function addReceived(int $lineId, float $quantity): void

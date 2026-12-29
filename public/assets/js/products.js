@@ -38,7 +38,7 @@
       [t('fields.barcode'), row.barcode || '—'],
       [t('fields.category_id'), row.category_name || '—'],
       [t('fields.unit'), row.unit],
-    ].concat(can.amounts ? [[t('fields.price'), money(row.price)]] : []).concat([
+    ].concat(can.amounts ? [[t('fields.price'), row.price_amount !== null && row.price_amount !== undefined ? Core.formatCurrency(row.price_amount, row.price_currency, locale) + ' = ' + money(row.price) : money(row.price)]] : []).concat([
       [t('fields.alert_threshold'), Number(row.alert_threshold) > 0 ? qty(row.alert_threshold, row.unit) : '—']
     ]);
     if (can.costs) {

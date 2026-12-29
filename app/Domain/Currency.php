@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Domain;
 
 /**
- * Monnaies : le dollar est la référence (prix, factures, totaux) ; les autres sont celles de certaines caisses et de certains
- * paiements, et servent à afficher un équivalent.
+ * Monnaies : le dollar est la référence (factures, totaux, valeurs) ; les autres sont celles de certaines caisses, de certains
+ * paiements, prix et coûts, et servent à afficher un équivalent.
  * Un taux s'écrit comme on le dit : perUsd = true, unités pour 1 dollar (1 $ = 2 800 FC) ; false, dollars pour 1 unité (1 € = 1,08 $).
  */
 final class Currency
 {
     public const REFERENCE = 'USD';
+    private const ROUND_STEPS = [10000, 5000, 1000, 500, 100, 50, 10, 5, 1];
 
     /** code => symbole, sens du taux, décimales affichées, taux minimal et maximal acceptés (garde-fou contre une faute de frappe) */
     public const FOREIGN = [
@@ -47,11 +48,29 @@ final class Currency
         return round($code === self::REFERENCE || $rate === null ? $amount : $amount / self::perUsd($code, $rate), 2);
     }
 
-    /** Somme dans la monnaie pour un montant en dollars ; $up : arrondie au-dessus, pour couvrir tout le montant. */
+    /** Prix unitaire en dollars, sans l'arrondir au centime : 500 FC à 2 800 font 0,178571 $. */
+    public static function unitUsd(string $code, float $amount, ?float $rate): float
+    {
+        return $code === self::REFERENCE || $rate === null ? $amount : round($amount / self::perUsd($code, $rate), 6);
+    }
+
+    /**
+     * Somme dans la monnaie pour un montant en dollars ; $up : somme à demander pour régler tout le montant. En francs, c'est la
+     * somme la plus ronde qui le règle au centime près (17,86 $ à 2 800 : 50 000 FC et non 50 008).
+     */
     public static function fromUsd(string $code, float $usd, ?float $rate, bool $up = false): float
     {
         if ($code === self::REFERENCE || $rate === null) {
             return round($usd, 2);
+        }
+        $per = self::perUsd($code, $rate);
+        if ($up && self::decimals($code) === 0) {
+            foreach (self::ROUND_STEPS as $step) {
+                $nice = round($usd * $per / $step) * $step;
+                if ($nice > 0 && abs($nice / $per - $usd) <= 0.0049) {
+                    return (float) $nice;
+                }
+            }
         }
         $unit = 10 ** self::decimals($code);
         $scaled = round($usd * self::perUsd($code, $rate) * $unit, 4);

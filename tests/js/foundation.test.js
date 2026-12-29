@@ -250,7 +250,10 @@ test('monnaies : taux du jour, conversion et arrondi comme sur le serveur', () =
   assert.equal(Core.fxRate(table, 'CDF', '2026-02-01'), 2500);
   assert.equal(Core.fxRate(table, 'CDF', '2025-12-31'), null);
   assert.equal(Core.fxToUsd(table, 'CDF', 140000, '2026-01-15'), 50);
-  assert.equal(Core.fxFromUsd(table, 'CDF', 3.33, '2026-01-15', true), 9324);
+  assert.equal(Core.fxFromUsd(table, 'CDF', 3.33, '2026-01-15', true), 9320, 'La somme la plus ronde qui règle 3,33 $');
+  assert.equal(Core.fxFromUsd(table, 'CDF', 17.86, '2026-01-15', true), 50000);
+  assert.equal(Core.fxFromUsd(table, 'CDF', 3.33, '2026-01-15'), 9324);
+  assert.equal(Core.fxUnitUsd(table, 'CDF', 500, '2026-01-15'), 0.178571);
   assert.equal(Core.fxFromUsd(table, 'EUR', 10, '2026-01-15'), 8);
   assert.equal(Core.fxFromUsd(table, 'USD', 10, '2026-01-15'), 10);
   assert.equal(plain(Core.formatCurrency(140000, 'CDF', 'fr')), '140 000 FC');

@@ -54,6 +54,16 @@
     return checked ? checked.value : 'in';
   }
 
+  /** Coûts saisis dans une autre monnaie que le dollar, au taux de la date du mouvement. */
+  var currency = one('[data-mv-currency]');
+  function code() { return currency && type() === 'in' ? currency.value : 'USD'; }
+  function day() { return one('[name="moved_on"]').value || new Date().toISOString().slice(0, 10); }
+  function costUsd(cost) { return code() === 'USD' ? cost : Core.fxUnitUsd(window.JEK.fx.table(), code(), cost, day()); }
+  function costHint(p) {
+    if (!(Number(p.cost) > 0)) return '';
+    return code() === 'USD' ? Core.formatNumber(p.cost, locale, 2) : Core.formatNumber(Core.fxFromUsd(window.JEK.fx.table(), code(), Number(p.cost), day()), locale, code() === 'CDF' ? 0 : 2);
+  }
+
   /** État du stock touché : celui choisi, ou imposé par le type (un déclassement part du bon état, une remise en état du mauvais). */
   function state() {
     var current = type();
@@ -177,7 +187,7 @@
         return mode === 'display' ? inputHtml(p, 'q', '0') + ' <span class="muted mv-unit">' + esc(p.unit) + '</span>' : '';
       } },
       { data: null, title: t('js.mv_cost'), className: 'dt-right nowrap mv-col-in', orderable: false, visible: false, render: function (v, mode, p) {
-        return mode === 'display' ? inputHtml(p, 'cost', Number(p.cost) > 0 ? Core.formatNumber(p.cost, locale, 2) : '') : '';
+        return mode === 'display' ? inputHtml(p, 'cost', costHint(p)) : '';
       } },
       { data: null, title: t('js.mv_after'), className: 'dt-right nowrap mv-col-after', orderable: false, render: function (v, mode, p) { return mode === 'display' ? afterHtml(p) : ''; } }
     ],
@@ -217,6 +227,9 @@
     var head = $(table.column(3).header());
     var title = head.find('.dt-column-title');
     (title.length ? title : head).text(current === 'adjust' ? t('js.mv_counted') : t('js.mv_qty'));
+    var costHead = $(table.column(4).header());
+    var costTitle = costHead.find('.dt-column-title');
+    (costTitle.length ? costTitle : costHead).text(t('js.mv_cost') + (currency ? ' (' + Core.currencySymbolOf(code()) + ')' : ''));
     table.column(4).visible(current === 'in' && !!data.costs, false);
     // Avec une recherche, l'ordre est celui de la pertinence ; sinon, tri de l'utilisateur (nom par défaut).
     if (found.ranked) table.order([]);
@@ -256,7 +269,7 @@
       if (!e.valid) invalid = true;
       var q = number(line.q);
       var cost = number(line.cost);
-      if (current === 'in' && isFinite(q)) total += q * (isFinite(cost) ? cost : Number(p.cost) || 0);
+      if (current === 'in' && isFinite(q)) total += q * (isFinite(cost) ? costUsd(cost) : Number(p.cost) || 0);
       fields.push('<input name="lines[' + id + '][' + field + ']" value="' + esc(line.q) + '" aria-label="' + esc(p.name + ' (' + p.unit + ')') + '">');
       if (current === 'in' && data.costs && String(line.cost || '').trim() !== '') {
         fields.push('<input name="lines[' + id + '][unit_cost]" value="' + esc(line.cost) + '" aria-label="' + esc(t('js.mv_cost') + ' — ' + p.name) + '">');
@@ -349,6 +362,7 @@
   form.addEventListener('change', function (e) {
     if (e.target.matches('[data-mv-type]')) applyType();
     else if (e.target.matches('[data-mv-state]')) { applyReasons(); redraw(true); }
+    else if (e.target === currency || e.target.name === 'moved_on') redraw(true);
     else if (e.target === warehouse) { syncDestination(); redraw(true); }
   });
   // Rien à enregistrer sans au moins une ligne : le message s'affiche au-dessus du tableau (avant la confirmation).

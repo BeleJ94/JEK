@@ -160,6 +160,35 @@ function payment_currency_note(array $payment): string
         : format_currency($payment['received'], $code) . ' · ' . \App\Domain\Currency::sentence($code, (float) $payment['rate']);
 }
 
+/** Prix unitaire d'une ligne ou d'un article dans la monnaie où il a été fixé : « 500 FC » ou « 4,10 $ ». */
+function format_price(array $line, string $usd = 'unit_price'): string
+{
+    $code = (string) ($line['price_currency'] ?? '');
+
+    return isset(\App\Domain\Currency::FOREIGN[$code]) && ($line['price_amount'] ?? null) !== null
+        ? format_currency($line['price_amount'], $code) : format_money($line[$usd] ?? null);
+}
+
+/** Taux figé d'une ligne dont le prix est en francs ou en euros : « 1 $ = 2 800 FC » ; vide en dollars. */
+function price_rate_note(array $line): string
+{
+    $code = (string) ($line['price_currency'] ?? '');
+
+    return isset(\App\Domain\Currency::FOREIGN[$code]) && (float) ($line['price_rate'] ?? 0) > 0 ? \App\Domain\Currency::sentence($code, (float) $line['price_rate']) : '';
+}
+
+/** Total d'une facture dans la monnaie de ses prix, au taux de la facture ; vide si les prix sont en dollars ou en plusieurs monnaies. */
+function price_total(array $lines, float $total): string
+{
+    $codes = array_unique(array_map(static fn (array $l): string => (string) ($l['price_currency'] ?? 'USD') . '|' . (float) ($l['price_rate'] ?? 0), $lines));
+    $first = reset($lines);
+    if (count($codes) !== 1 || $total <= 0 || price_rate_note($first) === '') {
+        return '';
+    }
+
+    return format_currency(\App\Domain\Currency::fromUsd($first['price_currency'], $total, (float) $first['price_rate'], true), $first['price_currency']);
+}
+
 /** Nom d'un compte de trésorerie, avec sa monnaie si ce n'est pas le dollar. */
 function account_label(array $account): string
 {

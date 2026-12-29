@@ -9,9 +9,9 @@
  * @var list<string> $types types que l'utilisateur peut saisir  @var string $type  @var string $state état prérempli  @var int|string|null $productId
  * @var int|string|null $warehouseId  @var int|null $back article vers lequel revenir  @var list<array> $products  @var array $lines saisie à reprendre
  * @var list<array> $warehouses dépôts d'origine  @var list<array> $destinations dépôts de destination (tous sites)
- * @var list<array> $suppliers  @var bool $canCosts
+ * @var list<array> $suppliers  @var bool $canCosts  @var \App\Domain\RateTable $rates
  */
-$view->share('pageScripts', ['js/movement.js']);
+$view->share('pageScripts', ['js/currency.js', 'js/movement.js']);
 $destinationsBySite = [];
 foreach ($destinations as $w) {
     $destinationsBySite[$w['site_name']][] = $w;
@@ -109,6 +109,16 @@ $linesError = field_error('lines') ?? field_error('quantity') ?? field_error('co
                 </select>
                 <?= $err('supplier_id') ?>
             </div>
+            <?php if ($canCosts && $rates->codes() !== []): ?>
+            <div class="field" data-mv-for="in">
+                <label for="mv-currency"><?= e(t('purchases.currency')) ?></label>
+                <select id="mv-currency" name="cost_currency" class="input" data-mv-currency>
+                    <?php foreach (['USD', ...$rates->codes()] as $code): ?><option value="<?= e($code) ?>"<?= old('cost_currency') === $code ? ' selected' : '' ?>><?= e(t('currency.' . $code)) ?></option><?php endforeach; ?>
+                </select>
+                <?= $view->partial('partials/fx_rates', ['rates' => $rates]) ?>
+                <?= $err('cost_currency') ?>
+            </div>
+            <?php endif; ?>
             <div class="field">
                 <label for="mv-document"><?= e(t('fields.document')) ?></label>
                 <input id="mv-document" name="document" class="input" maxlength="60" value="<?= e(old('document')) ?>" placeholder="<?= e(t('movements.document_placeholder')) ?>">

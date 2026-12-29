@@ -72,6 +72,7 @@ final class PurchaseController extends Controller
             'supplierId' => old('supplier_id', $request->int('supplier_id')),
             'productId' => $request->int('product_id'),
             'lines' => $lines,
+            'rates' => $this->treasury->rates(),
         ]);
     }
 

@@ -5,9 +5,9 @@
  * le serveur refait tous les contrôles.
  *
  * @var list<array> $suppliers  @var list<array> $warehouses  @var list<array> $products
- * @var int|string|null $supplierId  @var int|null $productId  @var array $lines [idArticle => [quantity, unit_cost]]
+ * @var int|string|null $supplierId  @var int|null $productId  @var array $lines [idArticle => [quantity, unit_cost]]  @var \App\Domain\RateTable $rates
  */
-$view->share('pageScripts', ['js/smart-select.js', 'js/purchase.js']);
+$view->share('pageScripts', ['js/smart-select.js', 'js/currency.js', 'js/purchase.js']);
 $err = static fn (string $name): string => field_error($name) ? '<span class="error">' . e(field_error($name)) . '</span>' : '';
 $today = date('Y-m-d');
 if ($lines === [] && $productId !== null) {
@@ -68,6 +68,17 @@ $warehouseId = old('warehouse_id', $warehouses[0]['id'] ?? null);
                 <input id="po-expected" type="date" name="expected_on" class="input" value="<?= e(old('expected_on')) ?>">
                 <?= $err('expected_on') ?>
             </div>
+            <?php if ($rates->codes() !== []): ?>
+            <div class="field">
+                <label for="po-currency"><?= e(t('purchases.currency')) ?></label>
+                <select id="po-currency" name="currency" class="input" data-po-currency>
+                    <?php foreach (['USD', ...$rates->codes()] as $code): ?><option value="<?= e($code) ?>"<?= old('currency') === $code ? ' selected' : '' ?>><?= e(t('currency.' . $code)) ?></option><?php endforeach; ?>
+                </select>
+                <span class="hint" data-po-rate hidden></span>
+                <?= $view->partial('partials/fx_rates', ['rates' => $rates]) ?>
+                <?= $err('currency') ?>
+            </div>
+            <?php endif; ?>
         </div>
     </section>
 
@@ -107,7 +118,7 @@ $warehouseId = old('warehouse_id', $warehouses[0]['id'] ?? null);
             </div>
         </section>
         <section class="card sd-totals" aria-live="polite">
-            <dl><div class="sd-totals__grand"><dt><?= e(t('purchases.total')) ?></dt><dd data-po-total>—</dd></div></dl>
+            <dl><div class="sd-totals__grand"><dt><?= e(t('purchases.total')) ?></dt><dd data-po-total>—</dd></div><div data-po-usd hidden><dt><?= e(t('purchases.total_usd')) ?></dt><dd></dd></div></dl>
         </section>
     </div>
 
