@@ -229,7 +229,7 @@
 <table>
   <tr><th>Type</th><th>Effet sur le stock</th><th>Exemples de motif</th></tr>
   <tr><td>Entrée</td><td>Augmente le stock d'un dépôt, en bon ou en mauvais état</td><td>Achat, production, stock initial</td></tr>
-  <tr><td>Sortie</td><td>Diminue le stock d'un dépôt</td><td>Consommation interne, perte ou casse, périmé, retour fournisseur</td></tr>
+  <tr><td>Sortie</td><td>Diminue le stock d'un dépôt</td><td>Vente (réservation à livrer), consommation interne, perte ou casse, périmé, retour fournisseur</td></tr>
   <tr><td>Transfert</td><td>Déplace une quantité d'un dépôt vers un autre</td><td>Du dépôt principal vers le magasin</td></tr>
   <tr><td>Inventaire</td><td>Aligne le stock du logiciel sur la quantité réellement comptée</td><td>Écart d'inventaire</td></tr>
   <tr><td>Déclassement</td><td>Fait passer une quantité du bon état au mauvais état</td><td>Abîmé ou cassé, périmé, défaut de fabrication</td></tr>
@@ -245,8 +245,16 @@
   <li>Recherchez les articles et saisissez la quantité sur chaque ligne concernée. Plusieurs articles peuvent être traités en une fois.</li>
   <li>Vérifiez la sélection à droite, puis Enregistrer. Le logiciel crée le bon de stock de cette saisie et affiche sa fiche, prête à imprimer.</li>
 </ol>
-<div class="note warn"><b>Une vente ne se saisit pas ici</b>La sortie de stock d'une vente est créée automatiquement par la livraison d'une réservation. Une sortie manuelle avec le motif « Vente » est refusée, pour éviter de sortir deux fois la même marchandise.</div>
-<div class="note"><b>Coût d'achat</b>À chaque entrée d'achat, le coût unitaire saisi met à jour le coût moyen pondéré de l'article, qui sert à valoriser le stock. Le Magasinier saisit les quantités ; le coût est vu et renseigné par la Direction. Si l'achat est en francs ou en euros, choisissez la <b>Monnaie des coûts</b> : elle vaut pour toute l'entrée. Les coûts sont convertis en dollars au taux de la date du mouvement, et le bon garde les deux montants.</div>
+<h2>Sortir une vente <span class="new">NOUVEAU</span></h2>
+<figure><img src="img/sortie-vente.png" alt=""><figcaption>Sortie, motif « Vente » : on choisit la réservation du client et on livre (données d'exemple).</figcaption></figure>
+<ol class="steps">
+  <li>Menu Mouvements, nouveau mouvement, type <b>Sortie</b>, motif <b>Vente</b>.</li>
+  <li>Choisissez le dépôt. Les réservations à livrer s'affichent à la place des articles, sans aucun montant.</li>
+  <li>Cliquez sur celle du client, vérifiez les quantités (diminuez-les pour une livraison partielle) et la date, puis <b>Livrer</b>.</li>
+</ol>
+<p>Le stock sort et le bon de livraison est créé, exactement comme depuis le menu Livraisons (chapitre 10). Une réservation en attente de paiement est visible, mais ne se livre pas.</p>
+<div class="note warn"><b>Pas de réservation, pas de vente</b>Si le client n'est pas dans la liste, demandez au Financier de créer sa réservation. N'utilisez pas le motif « Autre » : la vente n'aurait ni client ni facture, et la marchandise pourrait sortir deux fois.</div>
+<div class="note"><b>Coût d'achat</b>À chaque entrée d'achat, le coût unitaire saisi met à jour le coût moyen pondéré de l'article, qui sert à valoriser le stock. Le Magasinier saisit les quantités ; le coût est vu et renseigné par la Direction. Si l'achat est en francs ou en euros, choisissez la <strong>Monnaie des coûts</strong> : elle vaut pour toute l'entrée. Les coûts sont convertis en dollars au taux de la date du mouvement, et le bon garde les deux montants.</div>
 <h2>Transferts entre sites <span class="new">NOUVEAU</span></h2>
 <figure><img src="img/transfert.png" alt=""><figcaption>Un transfert en transit : le site d'arrivée contrôle les quantités reçues et valide ; tant que rien n'est reçu, l'expédition peut être annulée.</figcaption></figure>
 <p>Un transfert entre deux dépôts du même site se fait immédiatement. Entre deux sites, il se fait en deux temps, pour que la marchandise sur la route ne soit comptée nulle part par erreur.</p>
@@ -699,7 +707,7 @@
   <tr><td>Une vente commence toujours par une réservation.</td><td>C'est elle qui crée la facture, les bons et la sortie de stock : une seule saisie.</td></tr>
   <tr><td>Tout mouvement saisi a son bon de stock.</td><td>Le bon réunit les articles de la saisie et reçoit le justificatif signé : chaque variation de stock est prouvée.</td></tr>
   <tr><td>Un bon enregistré ne se modifie pas.</td><td>On le corrige par un bon inverse ou un inventaire, pour que rien ne disparaisse de l'historique.</td></tr>
-  <tr><td>Pas de sortie manuelle « Vente ».</td><td>La livraison sort déjà la marchandise ; une sortie manuelle la sortirait deux fois.</td></tr>
+  <tr><td>Une vente sort toujours par une réservation.</td><td>Le motif « Vente » livre la réservation choisie. La livraison sort déjà la marchandise ; une sortie manuelle la sortirait deux fois.</td></tr>
   <tr><td>Une réservation non soldée ne se livre pas sans l'accord du Financier ou de la Direction.</td><td>Aucune marchandise ne part à crédit par erreur ; on sait qui l'a autorisé.</td></tr>
   <tr><td>On ne réserve que le stock non réservé.</td><td>Pour ne pas promettre la même marchandise à deux clients.</td></tr>
   <tr><td>Le mauvais état ne se vend pas.</td><td>Il est compté à part et sort par destruction, retour fournisseur ou remise en état.</td></tr>

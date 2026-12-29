@@ -3585,6 +3585,14 @@ table[data-table="products"] .qty--out { color: var(--st-danger); }
 .mv-head__fields .segmented--sm span { padding: 6px 10px; white-space: nowrap; }
 .mv-head__notes { grid-column: auto; }
 .mv-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-3); align-items: start; }
+.mv-sale { padding: 12px 14px; }
+.mv-sale__search { max-width: 420px; margin-bottom: 10px; }
+.mv-sale__item { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 8px; padding: 0 12px; }
+.mv-sale__item[open] { padding-bottom: 12px; border-color: var(--accent); }
+.mv-sale__item summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 0; cursor: pointer; }
+.mv-sale__who { display: grid; flex: 0 1 300px; }
+.mv-sale__who .muted { font-size: .8125rem; }
+.mv-sale__what { flex: 1 1 220px; }
 @media (max-width: 1100px) { .mv-body { grid-template-columns: 1fr; } .mv-head__notes { grid-column: auto; } }
 .mv-items { padding: 12px 14px 8px; }
 .mv-items__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }

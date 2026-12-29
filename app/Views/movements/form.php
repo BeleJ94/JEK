@@ -9,6 +9,7 @@
  * @var list<string> $types types que l'utilisateur peut saisir  @var string $type  @var string $state état prérempli  @var int|string|null $productId
  * @var int|string|null $warehouseId  @var int|null $back article vers lequel revenir  @var list<array> $products  @var array $lines saisie à reprendre
  * @var list<array> $warehouses dépôts d'origine  @var list<array> $destinations dépôts de destination (tous sites)
+ * @var bool $canSell motif « Vente » proposé  @var list<array> $sales réservations à livrer  @var ?int $saleId
  * @var list<array> $suppliers  @var bool $canCosts  @var \App\Domain\RateTable $rates
  */
 $view->share('pageScripts', ['js/currency.js', 'js/movement.js']);
@@ -25,13 +26,17 @@ $reasons = [];
 foreach (\App\Domain\Movement::manualReasons() + ['out_bad' => array_values(array_diff(\App\Domain\Movement::BAD_OUT_REASONS, [\App\Domain\Movement::TRANSIT]))] as $key => $list) {
     $reasons[$key] = array_map(static fn (string $r): array => ['value' => $r, 'label' => t('movement_reason.' . $r)], $list);
 }
+// Une vente sort par la livraison de sa réservation : ce motif remplace le tableau des articles par la liste à livrer (_sale).
+if ($canSell) {
+    array_unshift($reasons['out'], ['value' => \App\Domain\Movement::SALE, 'label' => t('movement_reason.sale')]);
+}
 $err = static fn (string $name): string => field_error($name) ? '<span class="error">' . e(field_error($name)) . '</span>' : '';
 $help = ['in' => t('movements.help_in'), 'out' => t('movements.help_out'), 'transfer' => t('movements.help_transfer'), 'adjust' => t('movements.help_adjust'),
     'downgrade' => t('movements.help_downgrade'), 'restore' => t('movements.help_restore')];
 $categories = array_values(array_unique(array_filter(array_column($products, 'category'))));
 sort($categories);
 // Erreur d'une saisie à un seul article (ancien envoi) : montrée au même endroit que celles du tableau.
-$linesError = field_error('lines') ?? field_error('quantity') ?? field_error('counted') ?? field_error('product_id');
+$linesError = $saleId !== null ? null : field_error('lines') ?? field_error('quantity') ?? field_error('counted') ?? field_error('product_id');
 ?>
 <div class="page-header">
     <div class="page-title">
@@ -91,10 +96,10 @@ $linesError = field_error('lines') ?? field_error('quantity') ?? field_error('co
             </div>
             <div class="field" data-mv-for="in out downgrade restore">
                 <label for="mv-reason" class="required"><?= e(t('fields.reason')) ?></label>
-                <select id="mv-reason" name="reason" class="input" required data-mv-reason data-value="<?= e(old('reason')) ?>"></select>
+                <select id="mv-reason" name="reason" class="input" required data-mv-reason data-value="<?= e($saleId !== null ? 'sale' : old('reason')) ?>"></select>
                 <?= $err('reason') ?>
             </div>
-            <div class="field">
+            <div class="field" data-mv-nosale>
                 <label for="mv-date" class="required"><?= e(t('fields.moved_on')) ?></label>
                 <input id="mv-date" type="date" name="moved_on" class="input" required value="<?= e(old('moved_on', date('Y-m-d'))) ?>" max="<?= e(date('Y-m-d')) ?>">
                 <?= $err('moved_on') ?>
@@ -119,12 +124,12 @@ $linesError = field_error('lines') ?? field_error('quantity') ?? field_error('co
                 <?= $err('cost_currency') ?>
             </div>
             <?php endif; ?>
-            <div class="field">
+            <div class="field" data-mv-nosale>
                 <label for="mv-document"><?= e(t('fields.document')) ?></label>
                 <input id="mv-document" name="document" class="input" maxlength="60" value="<?= e(old('document')) ?>" placeholder="<?= e(t('movements.document_placeholder')) ?>">
                 <?= $err('document') ?>
             </div>
-            <div class="field mv-head__notes">
+            <div class="field mv-head__notes" data-mv-nosale>
                 <label for="mv-notes"><?= e(t('fields.notes')) ?></label>
                 <input id="mv-notes" name="notes" class="input" maxlength="255" value="<?= e(old('notes')) ?>">
                 <?= $err('notes') ?>
@@ -132,7 +137,7 @@ $linesError = field_error('lines') ?? field_error('quantity') ?? field_error('co
         </div>
     </section>
 
-    <div class="mv-body">
+    <div class="mv-body" data-mv-nosale>
         <section class="card mv-items">
             <div class="mv-items__bar">
                 <div class="mv-search">
@@ -174,6 +179,7 @@ $linesError = field_error('lines') ?? field_error('quantity') ?? field_error('co
     <?php /* Lignes envoyées : une saisie par article sélectionné, tenue à jour par js/movement.js. */ ?>
     <div hidden data-confirm-parked data-mv-lines></div>
 </form>
+<?php if ($canSell) { echo $view->partial('movements/_sale', ['sales' => $sales, 'saleId' => $saleId]); } ?>
 <script type="application/json" id="movement-data"><?= json_for_html([
     'selected' => $productId !== null && $productId !== '' ? (int) $productId : null,
     'products' => array_values($products),

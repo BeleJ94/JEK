@@ -27,6 +27,7 @@ final class MovementController extends Controller
         private readonly StockService $service,
         private readonly TransferService $transfers,
         private readonly \App\Services\RateService $rates,
+        private readonly \App\Repositories\ReservationRepository $reservations,
     ) {
         parent::__construct($ctx);
     }
@@ -68,17 +69,27 @@ final class MovementController extends Controller
         $type = $request->string('type');
         $type = in_array($type, $types, true) ? $type : $types[0];
         $back = $request->int('product_id');
+        // Motif « Vente » d'une sortie : les réservations à livrer. sale_id : livraison refusée, à reprendre au même endroit.
+        $canSell = $this->user()->can('deliveries.manage') && in_array(Movement::OUT, $types, true);
+        $sales = $canSell ? $this->reservations->pendingSales() : [];
+        $saleId = (int) old('sale_id', 0);
+        $sale = array_column($sales, null, 'id')[$saleId] ?? null;
 
         return $this->render('movements/form', [
             'title' => t('movements.new'),
             'types' => $types,
-            'type' => (string) old('type', $type),
+            'type' => $sale !== null ? Movement::OUT : (string) old('type', $type),
             'state' => Movement::state('', (string) old('state', $request->string('state'))),
             'productId' => old('product_id', $back),
-            'lines' => is_array(old('lines')) ? old('lines') : [],
-            'warehouseId' => old('warehouse_id', $request->int('warehouse_id')),
+            'lines' => $saleId === 0 && is_array(old('lines')) ? old('lines') : [],
+            'warehouseId' => $sale['warehouse_id'] ?? old('warehouse_id', $request->int('warehouse_id')),
+            'canSell' => $canSell,
+            'sales' => $sales,
+            'saleId' => $sale['id'] ?? null,
             'back' => $back,
-            'products' => $this->products->options(),
+            // Sans droit sur les coûts (Magasinier), ni prix ni coût dans les données de la page.
+            'products' => $this->user()->can('costs.view') ? $this->products->options()
+                : array_map(static fn (array $p): array => array_diff_key($p, array_flip(['cost', 'price', 'price_currency', 'price_amount'])), $this->products->options()),
             // Origine : dépôts du site choisi (ou des sites de l'utilisateur) ; destination d'un transfert : tout dépôt actif.
             'warehouses' => $this->reference->scopedWarehouses(true),
             'destinations' => $this->reference->warehouses(true),

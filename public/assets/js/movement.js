@@ -7,6 +7,7 @@
  * catégorie, meilleurs résultats en premier), une quantité par article concerné, stock avant et après en direct.
  * La sélection est gardée en mémoire (elle survit à la recherche et à la pagination), résumée à droite et recopiée
  * dans le bloc [data-mv-lines] : ce sont ces champs lines[article][…] qui sont envoyés.
+ * Sortie avec le motif « Vente » : le tableau laisse la place aux réservations à livrer du dépôt ([data-mv-sale]).
  * Le serveur refait tous les contrôles à l'enregistrement.
  */
 (function (Core, Tables, $) {
@@ -115,7 +116,42 @@
       return '<option value="' + esc(r.value) + '">' + esc(r.label) + '</option>';
     }).join('');
     if (wanted && reason.querySelector('option[value="' + wanted + '"]')) reason.value = wanted;
+    // Venu de la fiche d'un article, ou articles déjà saisis : la vente reste proposée, sans remplacer le tableau.
+    else if (reason.value === 'sale' && (data.selected || Object.keys(sel).length) && reason.options[1]) reason.selectedIndex = 1;
+    applySale();
   }
+
+  // ---------------------------------------------------------------- Vente : réservations à livrer
+
+  var salePanel = document.querySelector('[data-mv-sale]');
+  function selling() { return !!salePanel && type() === 'out' && reason.value === 'sale'; }
+  function applySale() {
+    if (!salePanel) return;
+    var on = selling();
+    salePanel.hidden = !on;
+    all('[data-mv-nosale]').forEach(function (block) {
+      block.hidden = on;
+      if (block.classList.contains('field')) Array.prototype.forEach.call(block.querySelectorAll('input'), function (input) { input.disabled = on; });
+    });
+    if (!on) return;
+    var words = plain(salePanel.querySelector('[data-mv-sale-search]').value).split(/\s+/).filter(Boolean);
+    var here = 0, shown = 0, elsewhere = 0;
+    Array.prototype.forEach.call(salePanel.querySelectorAll('[data-mv-sale-item]'), function (item) {
+      var mine = item.dataset.warehouse === warehouse.value;
+      var hay = plain(item.dataset.hay);
+      var show = mine && words.every(function (w) { return hay.indexOf(w) !== -1; });
+      item.hidden = !show;
+      if (mine) here++; else elsewhere++;
+      if (show) shown++;
+    });
+    salePanel.querySelector('[data-mv-sale-count]').textContent = here;
+    salePanel.querySelector('.mv-sale__search').hidden = here < 2;
+    salePanel.querySelector('[data-mv-sale-empty]').hidden = shown > 0;
+    var other = salePanel.querySelector('[data-mv-sale-elsewhere]');
+    other.hidden = elsewhere === 0;
+    other.textContent = other.dataset.text.replace(':count', elsewhere);
+  }
+  if (salePanel) salePanel.querySelector('[data-mv-sale-search]').addEventListener('input', applySale);
 
   /** Champs propres à un type : visibles et actifs seulement pour lui. */
   function applyType() {
@@ -363,10 +399,12 @@
     if (e.target.matches('[data-mv-type]')) applyType();
     else if (e.target.matches('[data-mv-state]')) { applyReasons(); redraw(true); }
     else if (e.target === currency || e.target.name === 'moved_on') redraw(true);
-    else if (e.target === warehouse) { syncDestination(); redraw(true); }
+    else if (e.target === reason) { applySale(); if (!selling()) redraw(true); }
+    else if (e.target === warehouse) { syncDestination(); applySale(); redraw(true); }
   });
   // Rien à enregistrer sans au moins une ligne : le message s'affiche au-dessus du tableau (avant la confirmation).
   form.addEventListener('submit', function (e) {
+    if (selling()) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (Object.keys(sel).length) return;
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -376,5 +414,5 @@
 
   applyType();
   if (data.selected && byId[data.selected]) goTo(data.selected);
-  else search.focus();
+  else if (!selling()) search.focus();
 })(window.JEKCore, window.JEKTables, window.jQuery);

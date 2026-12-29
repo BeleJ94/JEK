@@ -109,6 +109,31 @@ final class ReservationRepository extends Repository
             self::HEADER_FROM, [], [], $where, $params, ['r.reference', 'c.name', 'c.phone', 'i.reference', self::ARTICLES]);
     }
 
+    /**
+     * Réservations en cours à remettre, avec leurs lignes, pour la sortie « Vente » (movements/_sale) : livrables d'abord, puis
+     * les plus anciennes. Aucun montant.
+     *
+     * @return list<array>
+     */
+    public function pendingSales(): array
+    {
+        [$where, $params] = $this->conditions(['status' => 'open']);
+        $rows = $this->db->fetchAll('SELECT r.id, r.reference, r.warehouse_id, COALESCE(r.due_on, r.reserved_on) AS wanted_on, ' . self::READY . ' AS deliverable,
+                c.name AS customer_name, c.phone AS customer_phone, i.reference AS invoice_reference,
+                l.id AS line_id, l.quantity - l.delivered_quantity AS remaining, p.sku, p.name AS product_name, p.unit
+            FROM ' . self::HEADER_FROM . self::LINE_FROM . '
+            WHERE l.quantity > l.delivered_quantity AND ' . implode(' AND ', $where) . ' ORDER BY deliverable DESC, wanted_on, r.id, l.id', $params);
+        $sales = [];
+        foreach ($rows as $row) {
+            $id = (int) $row['id'];
+            $sales[$id] ??= ['id' => $id, 'deliverable' => (bool) $row['deliverable'], 'lines' => []]
+                + array_intersect_key($row, array_flip(['reference', 'warehouse_id', 'wanted_on', 'customer_name', 'customer_phone', 'invoice_reference']));
+            $sales[$id]['lines'][] = array_intersect_key($row, array_flip(['line_id', 'remaining', 'sku', 'product_name', 'unit']));
+        }
+
+        return array_values($sales);
+    }
+
     /** @return array{ready: int, waiting: int} réservations en cours livrables, et celles qui attendent le paiement ou l'accord */
     public function pendingCounts(): array
     {

@@ -368,7 +368,6 @@ final class ReservationReportTest extends DatabaseTestCase
                 self::assertArrayHasKey('reason', $e->errors);
             }
         }
-        self::assertStringNotContainsString('"value":"sale"', $this->http($session, 'GET', '/movements/create')->body, 'Motif « vente » retiré de la saisie');
         // Sans motif, une sortie manuelle n'est pas une vente.
         $out = $this->move(['type' => 'out', 'product_id' => $sponge, 'quantity' => '1']);
         self::assertSame('consumption', $this->value('SELECT reason FROM stock_movements WHERE id = :id', ['id' => $out]));
@@ -892,6 +891,43 @@ final class ReservationReportTest extends DatabaseTestCase
         self::assertSame(1, (int) $pending()[0]['deliverable']);
         $service->deliver($credit, ['delivered_on' => $today]);
         self::assertSame([13.0, 0.0, 0.0], $this->levels($product));
+    }
+
+    /** Sortie, motif « Vente » : le Magasinier livre une réservation, sans montant ni sortie libre. */
+    public function testSaleReasonDeliversAReservation(): void
+    {
+        $today = date('Y-m-d');
+        $product = $this->product(['name' => 'Savon', 'price' => 7.77]);
+        $this->move(['type' => 'in', 'product_id' => $product, 'quantity' => '20', 'reason' => 'purchase']);
+        $ready = $this->reserve($product, '4', ['paid' => '1']);
+        $waiting = $this->reserve($product, '3');
+        $clerk = $this->sessionFor($this->createUser('clerk'));
+        $page = fn (): string => $this->http($clerk, 'GET', '/movements/create', ['type' => 'out'])->body;
+        $html = $page();
+        self::assertStringContainsString('"value":"sale"', $html);
+        self::assertStringContainsString("/reservations/$ready/deliver", $html);
+        self::assertStringNotContainsString("/reservations/$waiting/deliver", $html, 'Non payée : visible mais bloquée');
+        self::assertSame(2, substr_count($html, 'data-mv-sale-item'));
+        self::assertDoesNotMatchRegularExpression('/"(cost|price)"|7[.,]77|31[.,]08|23[.,]31/', $html, 'Aucun montant');
+
+        // Trop demandé : refusé, la saisie revient sur la même réservation et ne devient pas une sortie d'articles.
+        $line = (int) $this->value('SELECT id FROM reservation_lines WHERE reservation_id = :r', ['r' => $ready]);
+        $send = fn (string $q): int => $this->http($clerk, 'POST', "/reservations/$ready/deliver", ['sale_id' => (string) $ready, 'delivered_on' => $today, 'lines' => [$line => $q]])->status;
+        self::assertSame(302, $send('9'));
+        self::assertSame([20.0, 7.0, 0.0], $this->levels($product));
+        $html = $page();
+        self::assertStringContainsString('data-value="sale"', $html);
+        self::assertStringContainsString('value="9"', $html);
+        self::assertStringContainsString('"lines":[]', $html);
+
+        // Livrée en deux fois : elle reste dans la liste avec le reste, puis la quitte.
+        self::assertSame(302, $send('1'));
+        self::assertSame([19.0, 6.0, 0.0], $this->levels($product));
+        self::assertStringContainsString('Savon × 3', $page());
+        self::assertSame(302, $send('3'));
+        self::assertSame([16.0, 3.0, 0.0], $this->levels($product));
+        self::assertSame(1, substr_count($page(), 'data-mv-sale-item'));
+        self::assertSame('2', (string) $this->value('SELECT COUNT(*) FROM deliveries'));
     }
 
     public function testReportsGiveGoodBadSupplyMovementsAndReservedPaidFree(): void
