@@ -29,9 +29,10 @@ if ($amounts) {
 // Prochaine étape conseillée.
 $next = null;
 if (!$cancelled) {
-    if ($open && $remainingQty > 0 && $canDeliver) { $next = ['package-check', t('reservations.next_deliver', ['qty' => format_qty($remainingQty)]), $deliverHref]; }
+    if ($open && $remainingQty > 0 && $canDeliver && \App\Domain\Reservation::deliverable($r)) { $next = ['package-check', t('reservations.next_deliver', ['qty' => format_qty($remainingQty)]), $deliverHref]; }
     elseif ($unsigned > 0 && $canDeliver) { $next = ['file-signature', t('reservations.next_sign', ['n' => $unsigned]), '#sd-deliveries']; }
     elseif ($amounts && $balance > 0 && $canPay) { $next = ['hand-coins', t('reservations.next_pay', ['amount' => format_money($balance)]), '#sd-payments']; }
+    elseif ($open && $remainingQty > 0 && $canDeliver) { $next = ['lock', t('reservations.next_wait'), $deliverHref]; }
     elseif ($remainingQty <= 0 && $unsigned === 0 && (!$amounts || $balance <= 0)) { $next = ['circle-check', t('reservations.next_done'), null]; }
 }
 ?>

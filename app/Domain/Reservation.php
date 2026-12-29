@@ -24,6 +24,12 @@ final class Reservation
     /** États affichés (reservation_state.*) : statut et paiement réunis. */
     public const STATES = ['unpaid', 'paid', 'delivered', 'delivered_unpaid', 'cancelled'];
 
+    /** Livrable : entièrement payée, ou livraison à crédit autorisée par le Financier ou la Direction. $r : en-tête de la réservation. */
+    public static function deliverable(array $r): bool
+    {
+        return $r['paid_on'] !== null || $r['credit_at'] !== null || round((float) $r['total'] - (float) $r['paid_amount'], 2) <= 0;
+    }
+
     public static function state(string $status, ?string $paidOn): string
     {
         return match ($status) {

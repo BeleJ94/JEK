@@ -50,10 +50,15 @@ final class ReservationRepository extends Repository
     /** Montant TTC d'une ligne : hors taxe (remise déduite) arrondi, puis TVA de la ligne. */
     public const LINE_AMOUNT = 'ROUND(ROUND((l.quantity - l.returned_quantity) * l.unit_price * (1 - l.discount / 100), 2) * (1 + l.tax_rate / 100), 2)';
 
+    /** Livrable : entièrement payée, ou livraison à crédit autorisée. Même règle que Reservation::deliverable(). */
+    private const READY = '(r.paid_on IS NOT NULL OR r.paid_amount >= r.total OR r.credit_at IS NOT NULL)';
+
     private const HEADER = "r.id, r.reference, r.customer_id, r.customer_ref, r.warehouse_id, r.reserved_on, r.due_on, r.total, r.paid_amount,
         r.total - r.paid_amount AS balance, r.status, r.paid_on, r.delivered_on, r.cancel_reason, r.notes, r.created_at,
         c.name AS customer_name, c.phone AS customer_phone, c.contact AS customer_contact, c.address AS customer_address, w.name AS warehouse_name,
-        CONCAT(u.first_name, ' ', u.last_name) AS user_name, i.id AS invoice_id, i.reference AS invoice_reference";
+        CONCAT(u.first_name, ' ', u.last_name) AS user_name, i.id AS invoice_id, i.reference AS invoice_reference,
+        r.credit_at, r.credit_note, (SELECT CONCAT(cu.first_name, ' ', cu.last_name) FROM users cu WHERE cu.id = r.credit_by) AS credit_user,
+        CASE WHEN r.paid_on IS NOT NULL OR r.paid_amount >= r.total THEN 'paid' WHEN r.paid_amount > 0 THEN 'partial' ELSE 'unpaid' END AS payment_state, " . self::READY . ' AS deliverable';
 
     private const HEADER_FROM = 'reservations r
         JOIN customers c ON c.id = r.customer_id
@@ -82,6 +87,43 @@ final class ReservationRepository extends Repository
             (SELECT COUNT(*) FROM reservation_lines l WHERE l.reservation_id = r.id) AS items, ' . self::ARTICLES . ' AS articles,
             (SELECT ROUND(100 * SUM(l.delivered_quantity) / NULLIF(SUM(l.quantity), 0)) FROM reservation_lines l WHERE l.reservation_id = r.id) AS delivered_pct',
             self::HEADER_FROM, [], [], $where, $params, ['r.reference', 'c.name', 'r.customer_ref', 'r.notes', 'i.reference', self::ARTICLES]);
+    }
+
+    /** Tri de la liste « À livrer » : ready = livrables d'abord, puis la plus ancienne date prévue. */
+    public const PENDING_SORTABLE = [
+        'reference' => 'r.reference',
+        'wanted_on' => 'wanted_on',
+        'customer_name' => 'c.name',
+        'warehouse_name' => 'w.name',
+        'payment_state' => 'deliverable',
+    ];
+
+    /** Réservations en cours qui ont encore de la marchandise à remettre, avec le reste de chaque article (to_deliver). */
+    public function pendingDatatable(DataTableRequest $dt): array
+    {
+        [$where, $params] = $this->conditions(['status' => 'open']);
+
+        return $this->paginate($dt, self::HEADER . ", COALESCE(r.due_on, r.reserved_on) AS wanted_on,
+            (SELECT GROUP_CONCAT(CONCAT(p.name, '|', l.quantity - l.delivered_quantity, '|', p.unit) ORDER BY l.id SEPARATOR '\n')
+               FROM reservation_lines l JOIN products p ON p.id = l.product_id WHERE l.reservation_id = r.id AND l.quantity > l.delivered_quantity) AS to_deliver",
+            self::HEADER_FROM, [], [], $where, $params, ['r.reference', 'c.name', 'c.phone', 'i.reference', self::ARTICLES]);
+    }
+
+    /** @return array{ready: int, waiting: int} réservations en cours livrables, et celles qui attendent le paiement ou l'accord */
+    public function pendingCounts(): array
+    {
+        [$where, $params] = $this->conditions(['status' => 'open']);
+        $row = $this->db->fetchOne('SELECT COUNT(*) AS n, COALESCE(SUM(' . self::READY . '), 0) AS ready FROM reservations r WHERE ' . implode(' AND ', $where), $params) ?? [];
+        $ready = (int) ($row['ready'] ?? 0);
+
+        return ['ready' => $ready, 'waiting' => (int) ($row['n'] ?? 0) - $ready];
+    }
+
+    /** Autorise ($userId, $note) ou retire ($allow = false) la livraison à crédit. */
+    public function setCredit(int $id, bool $allow, ?int $userId, ?string $note): void
+    {
+        $this->db->execute('UPDATE reservations SET credit_at = ' . ($allow ? 'NOW()' : 'NULL') . ', credit_by = :u, credit_note = :n WHERE id = :id',
+            ['u' => $allow ? $userId : null, 'n' => $allow ? $note : null, 'id' => $id]);
     }
 
     /** Une ligne par article réservé (détail d'un article depuis les rapports). Mêmes filtres que datatable(). */
@@ -303,7 +345,7 @@ final class ReservationRepository extends Repository
     /** En-tête verrouillé jusqu'à la fin de la transaction ; hors des sites autorisés : introuvable. */
     public function lock(int $id): ?array
     {
-        return $this->db->fetchOne('SELECT id, reference, customer_id, warehouse_id, status, paid_on, total, paid_amount FROM reservations WHERE id = :id AND ' . $this->scope->allowedSql('warehouse_id') . ' FOR UPDATE', ['id' => $id]);
+        return $this->db->fetchOne('SELECT id, reference, customer_id, warehouse_id, status, paid_on, total, paid_amount, credit_at, credit_note FROM reservations WHERE id = :id AND ' . $this->scope->allowedSql('warehouse_id') . ' FOR UPDATE', ['id' => $id]);
     }
 
     /** Réservations ouvertes d'un article, ce qui reste à livrer (fiche de l'article). */

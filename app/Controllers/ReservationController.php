@@ -77,6 +77,7 @@ final class ReservationController extends Controller
             'productId' => $request->int('product_id'),
             'warehouseId' => old('warehouse_id', $request->int('warehouse_id')),
             'lines' => is_array(old('lines')) ? old('lines') : [],
+            'canCredit' => $this->user()->can('credit.approve'),
         ]);
     }
 
@@ -112,6 +113,7 @@ final class ReservationController extends Controller
             'canManage' => $this->user()->can('reservations.manage'),
             'canDeliver' => $this->user()->can('deliveries.manage'),
             'canPay' => $this->user()->can('payments.manage'),
+            'canCredit' => $this->user()->can('credit.approve'),
             'canInvoice' => $this->user()->can('invoices.manage'),
             // Sans ce droit (magasinier) : la fiche ne montre que les quantités, ni prix, ni totaux, ni paiements.
             'amounts' => $this->user()->can('amounts.view'),
@@ -130,6 +132,14 @@ final class ReservationController extends Controller
         $this->service->deliver($this->id($params), $request->body);
 
         return $this->saved($request, '/reservations/' . $this->id($params), t('reservations.delivered_saved'));
+    }
+
+    /** Livraison à crédit : autoriser (allow = 1) ou retirer l'autorisation. */
+    public function credit(Request $request, array $params): Response
+    {
+        $allowed = $this->service->credit($this->id($params), $request->body);
+
+        return $this->saved($request, $this->back($request, $params), t($allowed ? 'credit.saved_allowed' : 'credit.saved_withdrawn'));
     }
 
     public function cancel(Request $request, array $params): Response

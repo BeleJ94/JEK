@@ -64,7 +64,7 @@ final class ReservationReportTest extends DatabaseTestCase
             $this->move(['type' => 'in', 'product_id' => $p, 'quantity' => '100', 'reason' => 'purchase']);
         }
         // Savon : 90 livrés puis 5 rendus = 85 ; riz : 15 livrés ; sel : rien. Une sortie « consommation » ne compte pas.
-        $id = $service->create(['customer_id' => $this->customer, 'warehouse_id' => 1, 'reserved_on' => $today, 'lines' => [$soap => ['quantity' => '90'], $rice => ['quantity' => '15']]]);
+        $id = $service->create(['customer_id' => $this->customer, 'warehouse_id' => 1, 'reserved_on' => $today, 'lines' => [$soap => ['quantity' => '90'], $rice => ['quantity' => '15']], 'credit' => '1']);
         $service->deliver($id, ['delivered_on' => $today]);
         $soapLine = (int) $this->value('SELECT id FROM reservation_lines WHERE reservation_id = :id AND product_id = :p', ['id' => $id, 'p' => $soap]);
         $service->returnGoods($id, ['reason' => 'Abîmé', 'state' => 'good', 'returned_on' => $today, 'lines' => [$soapLine => '5']]);
@@ -292,6 +292,7 @@ final class ReservationReportTest extends DatabaseTestCase
 
         self::assertSame(['FAC-' . date('Y') . '-0001', $today], array_values($this->row('SELECT reference, invoiced_on FROM invoices WHERE reservation_id = :id', ['id' => $id])), 'La facture naît avec la réservation');
         // Livraison partielle : 1 savon, aucune éponge. La retenue ne baisse que de ce qui est sorti.
+        $service->credit($id, ['allow' => '1']); // acompte seulement : le Financier autorise
         $service->deliver($id, ['delivered_on' => $today, 'lines' => [$line[$soap] => '1', $line[$sponge] => '0']]);
         self::assertSame([[9.0, 3.0, 0.0], [50.0, 20.0, 0.0]], [$this->levels($soap), $this->levels($sponge)]);
         self::assertSame('open', $this->value('SELECT status FROM reservations WHERE id = :id', ['id' => $id]));
@@ -541,7 +542,7 @@ final class ReservationReportTest extends DatabaseTestCase
             $this->move(['type' => 'in', 'product_id' => $soap, 'quantity' => '10', 'reason' => 'purchase']);
             $service = $this->service($this->admin, ReservationService::class);
             $today = date('Y-m-d');
-            $id = $service->create(['customer_id' => $this->customer, 'warehouse_id' => 1, 'reserved_on' => $today, 'lines' => [$soap => ['quantity' => '4']]]);
+            $id = $service->create(['customer_id' => $this->customer, 'warehouse_id' => 1, 'reserved_on' => $today, 'lines' => [$soap => ['quantity' => '4']], 'credit' => '1']);
             $line = (int) $this->value('SELECT id FROM reservation_lines WHERE reservation_id = :id', ['id' => $id]);
             // Une réservation, deux livraisons : deux bons, chacun à faire signer.
             $service->deliver($id, ['delivered_on' => $today, 'lines' => [$line => '3']]);
@@ -678,7 +679,7 @@ final class ReservationReportTest extends DatabaseTestCase
 
             // Livraison d'une réservation et retour client : bon de livraison et avoir, pas de bon de stock.
             $service = $this->service($this->admin, ReservationService::class);
-            $id = $service->create(['customer_id' => $this->customer, 'warehouse_id' => 1, 'reserved_on' => $today, 'lines' => [$soap => ['quantity' => '2']]]);
+            $id = $service->create(['customer_id' => $this->customer, 'warehouse_id' => 1, 'reserved_on' => $today, 'lines' => [$soap => ['quantity' => '2']], 'credit' => '1']);
             $service->deliver($id, ['delivered_on' => $today]);
             $line = (int) $this->value('SELECT id FROM reservation_lines WHERE reservation_id = :id', ['id' => $id]);
             $service->returnGoods($id, ['reason' => 'Erreur', 'state' => 'good', 'lines' => [$line => '1']]);
@@ -784,6 +785,7 @@ final class ReservationReportTest extends DatabaseTestCase
         self::assertSame(422, $multi->status);
         self::assertStringContainsString('Savon 1 L', json_decode($multi->body, true)['errors']['lines']);
 
+        self::assertSame(302, $this->http($finance, 'POST', "/reservations/$id/credit", ['allow' => '1'])->status);
         $sheet = $this->http($clerk, 'GET', "/reservations/$id")->body;
         self::assertStringContainsString('Hôtel Lubumbashi', $sheet);
         self::assertStringContainsString("/reservations/$id/deliver", $sheet);
@@ -826,6 +828,62 @@ final class ReservationReportTest extends DatabaseTestCase
 
         self::assertSame(302, $this->http($clerk, 'POST', "/reservations/$id/deliver", ['delivered_on' => date('Y-m-d')])->status);
         self::assertSame([6.0, 0.0, 0.0], $this->levels($product));
+    }
+
+    public function testUnpaidGoodsLeaveOnlyWithFinanceApproval(): void
+    {
+        $today = date('Y-m-d');
+        $product = $this->product(['name' => 'Savon', 'price' => 10]);
+        $this->move(['type' => 'in', 'product_id' => $product, 'quantity' => '20', 'reason' => 'purchase']);
+        $id = $this->reserve($product, '4', ['deposit' => '15']);
+        $clerk = $this->sessionFor($this->createUser('clerk'));
+        $finance = $this->sessionFor($this->createUser('finance'));
+        $pending = fn (): array => json_decode($this->http($clerk, 'GET', '/deliveries/pending', ['draw' => '1'])->body, true)['data'];
+        $service = $this->service($this->admin, ReservationService::class);
+
+        // En attente : visible du magasinier, état du paiement sans aucune somme, et livraison refusée même à la Direction.
+        $row = $pending()[0];
+        self::assertSame(['partial', 0, 'Savon|4.000|'], [$row['payment_state'], (int) $row['deliverable'], substr($row['to_deliver'], 0, 12)]);
+        foreach (['total', 'paid_amount', 'balance', 'paid_on'] as $money) {
+            self::assertArrayNotHasKey($money, $row);
+        }
+        $sheet = $this->http($clerk, 'GET', "/reservations/$id")->body;
+        self::assertStringNotContainsString("/reservations/$id/deliver", $sheet);
+        self::assertStringNotContainsString("/reservations/$id/credit", $sheet);
+        try {
+            $service->deliver($id, ['delivered_on' => $today]);
+            self::fail('Livraison non payée acceptée sans accord');
+        } catch (ValidationException) {
+            self::assertSame([20.0, 4.0, 0.0], $this->levels($product));
+        }
+
+        // Le magasinier ne s'autorise pas lui-même ; le Financier autorise, retire, autorise de nouveau.
+        self::assertSame(403, $this->http($clerk, 'POST', "/reservations/$id/credit", ['allow' => '1'])->status);
+        self::assertStringContainsString("/reservations/$id/credit", $this->http($finance, 'GET', "/reservations/$id")->body);
+        foreach (['1' => 1, '0' => 0] as $allow => $expected) {
+            self::assertSame(302, $this->http($finance, 'POST', "/reservations/$id/credit", ['allow' => (string) $allow, 'credit_note' => 'Client fidèle'])->status);
+            self::assertSame($expected, (int) $pending()[0]['deliverable']);
+        }
+        $service->credit($id, ['allow' => '1']);
+        self::assertStringContainsString("/reservations/$id/deliver", $this->http($clerk, 'GET', "/reservations/$id")->body);
+        self::assertSame(302, $this->http($clerk, 'POST', "/reservations/$id/deliver", ['delivered_on' => $today])->status);
+        self::assertSame([16.0, 0.0, 0.0], $this->levels($product));
+        self::assertSame([], $pending(), 'Livrée : elle quitte la liste');
+        self::assertSame('25.00', $this->value('SELECT total - paid_amount FROM reservations WHERE id = :id', ['id' => $id]), 'La dette du client ne change pas');
+
+        // Payée en entier : livrable sans accord, et plus rien à autoriser.
+        $paid = $this->reserve($product, '2', ['paid' => '1']);
+        try {
+            $service->credit($paid, ['allow' => '1']);
+            self::fail('Crédit autorisé sur une réservation payée');
+        } catch (ValidationException) {
+        }
+        $service->deliver($paid, ['delivered_on' => $today]);
+        // Accord donné dès la réservation.
+        $credit = $this->reserve($product, '1', ['credit' => '1']);
+        self::assertSame(1, (int) $pending()[0]['deliverable']);
+        $service->deliver($credit, ['delivered_on' => $today]);
+        self::assertSame([13.0, 0.0, 0.0], $this->levels($product));
     }
 
     public function testReportsGiveGoodBadSupplyMovementsAndReservedPaidFree(): void

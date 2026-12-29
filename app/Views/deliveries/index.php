@@ -1,7 +1,7 @@
 <?php
 /**
  * Livraisons : répertoire des bons de livraison, avec ceux qui attendent encore le bon signé du client.
- * @var array $filters  @var list<array> $customers  @var int $toDeliver réservations en cours (restant à livrer)
+ * @var array $filters  @var list<array> $customers  @var array{ready: int, waiting: int} $pending réservations en cours, livrables ou en attente
  */
 $view->share('pageScripts', ['js/reports.js']);
 $sel = static fn (mixed $current, mixed $value): string => $current !== null && (string) $current === (string) $value ? ' selected' : '';
@@ -31,14 +31,25 @@ $today = date('Y-m-d');
         <div class="kpi__label"><?= e(t('deliveries.kpi_signed')) ?></div>
         <div class="kpi__value" data-report-total="signed">—</div>
     </div>
-    <a class="kpi" href="<?= e(url('/reservations', ['status' => 'open'])) ?>">
-        <div class="kpi__label"><?= e(t('deliveries.kpi_to_deliver')) ?></div>
-        <div class="kpi__value"><?= e(format_number($toDeliver)) ?></div>
-        <div class="kpi__hint"><?= e(t('deliveries.kpi_to_deliver_hint')) ?></div>
-    </a>
+    <div class="kpi">
+        <div class="kpi__label"><?= e(t('deliveries.to_deliver')) ?></div>
+        <div class="kpi__value"><?= e(format_number($pending['ready'])) ?></div>
+        <div class="kpi__hint"><?= e(t('deliveries.waiting_count', ['count' => $pending['waiting']])) ?></div>
+    </div>
 </div>
 
+<?php if ($pending['ready'] + $pending['waiting'] > 0): ?>
+<section class="card" id="to-deliver">
+    <h2><i data-lucide="package-check"></i> <?= e(t('deliveries.to_deliver')) ?></h2>
+    <p class="muted"><?= e(t('deliveries.to_deliver_hint')) ?></p>
+    <div class="table-wrap">
+        <table class="display" data-table="to_deliver" data-source="<?= e(url('/deliveries/pending')) ?>" data-row-link="<?= e(url('/reservations/{id}')) ?>"></table>
+    </div>
+</section>
+<?php endif; ?>
+
 <section class="card">
+    <h2><i data-lucide="file-check-2"></i> <?= e(t('deliveries.title')) ?></h2>
     <form class="filters" data-filters-for="deliveries">
         <?php if ($filters['reservation_id'] !== null): ?><input type="hidden" name="reservation_id" value="<?= e($filters['reservation_id']) ?>"><?php endif; ?>
         <div class="field">

@@ -139,6 +139,9 @@ foreach ($lines as $id => $line) {
                 </div>
                 <button type="button" class="btn btn--sm" data-res-pay-all><i data-lucide="hand-coins"></i><?= e(t('reservations.pay_all')) ?></button>
             </div>
+            <?php if ($canCredit): ?>
+            <label class="check"><input type="checkbox" name="credit" value="1"<?= old('credit') ? ' checked' : '' ?>> <?= e(t('credit.form')) ?></label>
+            <?php endif; ?>
         </section>
         <section class="card sd-totals" aria-live="polite">
             <dl>

@@ -62,6 +62,7 @@ final class ReservationService
      * Champs : customer_id, warehouse_id, reserved_on, due_on (livraison prévue), customer_ref, notes ; lines : [idArticle => ['quantity', 'unit_price', 'discount' (%)]] — la TVA de chaque ligne
      * est celle de l'article (activée ou non, à son taux) ;
      * deposit, deposit_method, deposit_reference : acompte reçu à la réservation.
+     * credit : livraison autorisée avant le paiement complet (droit credit.approve).
      * Forme courte à un seul article : product_id, quantity, unit_price, paid (payée en totalité à la réservation).
      */
     public function create(array $input): int
@@ -77,7 +78,11 @@ final class ReservationService
             'deposit_method' => 'string|in:' . implode(',', Reservation::PAYMENT_METHODS),
             'deposit_reference' => 'string|max:60',
             'paid' => 'bool',
+            'credit' => 'bool',
         ]);
+        if ($data['credit'] && !($this->auth->user()?->can('credit.approve') ?? false)) {
+            throw HttpException::forbidden();
+        }
         if ($data['reserved_on'] > date('Y-m-d')) {
             throw ValidationException::withMessage('reserved_on', t('stock.error_future'));
         }
@@ -175,6 +180,10 @@ final class ReservationService
                         throw ValidationException::withMessage('deposit', t('reservations.error_amount', ['balance' => format_money($total)]));
                     }
                     $this->addPayment($id, $reference, $total, 0.0, $deposit, $data['reserved_on'], $data['deposit_method'] ?? 'cash', $data['deposit_reference']);
+                }
+
+                if ($data['credit']) {
+                    $this->applyCredit($id, $reference, true, false, null);
                 }
 
                 return $id;
@@ -342,6 +351,10 @@ final class ReservationService
             if ($r['status'] !== Reservation::OPEN) {
                 throw ValidationException::withMessage('delivered_on', t('reservations.error_state'));
             }
+            // Pas entièrement payée : il faut l'accord du Financier ou de la Direction.
+            if (!Reservation::deliverable($r)) {
+                throw ValidationException::withMessage('delivered_on', t('credit.error_unpaid'));
+            }
             $customer = $this->customers->find((int) $r['customer_id']);
             $done = [];
             $delivered = [];
@@ -389,6 +402,32 @@ final class ReservationService
             $this->logger->log('update', 'reservation', $id, ['status' => Reservation::OPEN],
                 ['status' => $complete ? Reservation::DELIVERED : Reservation::OPEN, 'delivered_on' => $deliveredOn, 'lines' => implode(' ; ', $done), 'delivery' => $note], (string) $r['reference']);
         }));
+    }
+
+    /**
+     * Autorise la livraison d'une réservation pas encore soldée (allow = 1, credit_note facultative) ou retire cette
+     * autorisation (allow = 0). Sans effet sur ce qui est déjà livré ni sur la dette du client.
+     */
+    public function credit(int $id, array $input): bool
+    {
+        $data = Validator::validate($input, ['allow' => 'bool', 'credit_note' => 'string|max:255']);
+        $this->db->transaction(function () use ($id, $data): void {
+            $r = $this->reservations->lock($id) ?? throw HttpException::notFound();
+            if ($r['status'] !== Reservation::OPEN || round((float) $r['total'] - (float) $r['paid_amount'], 2) <= 0) {
+                throw ValidationException::withMessage('credit_note', t('credit.error_state'));
+            }
+            if (($r['credit_at'] !== null) !== (bool) $data['allow']) {
+                $this->applyCredit($id, (string) $r['reference'], (bool) $data['allow'], $r['credit_at'] !== null, $data['credit_note']);
+            }
+        });
+
+        return (bool) $data['allow'];
+    }
+
+    private function applyCredit(int $id, string $reference, bool $allow, bool $before, ?string $note): void
+    {
+        $this->reservations->setCredit($id, $allow, $this->auth->user()?->id, $note);
+        $this->logger->log('update', 'reservation', $id, ['credit' => $before ? 1 : 0], ['credit' => $allow ? 1 : 0] + ($note !== null ? ['credit_note' => $note] : []), $reference);
     }
 
     /**

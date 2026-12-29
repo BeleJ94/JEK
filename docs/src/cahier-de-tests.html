@@ -110,6 +110,8 @@ const SCENARIOS = [
   ['Menu Réservations.', 'La réservation occupe une seule ligne (et non une par article), avec ses 2 articles.'],
 ], ''],
 ['F', 'Livraisons et bon signé', '', [
+  ['<span class="new">NOUVEAU</span> Sur la réservation, pas encore payée, regarder le bloc Livrer.', 'La livraison est bloquée : il faut le paiement complet ou l\'accord du Financier. Dans Livraisons, liste « À livrer », la réservation est « En attente ».'],
+  ['<span class="new">NOUVEAU</span> Carte « Livraison à crédit » : Autoriser la livraison à crédit.', 'La carte passe à « Autorisée », avec le nom et la date. Dans Livraisons, la réservation est « À livrer ». Le solde du client ne change pas.'],
   ['Sur la réservation, bloc Livrer : Article A quantité 6, Article B quantité 0. Livrer.', 'Un bon BL-… est créé avec la seule ligne A × 6. Reste à livrer : A 4, B 5.'],
   ['Ouvrir la fiche de l\'Article A.', 'Bon état 38 (principal 28), réservé 4. Une sortie « Vente » de 6 figure dans les mouvements, avec la référence de la réservation.'],
   ['Tenter de livrer 50 pièces de l\'Article A.', 'Refus : on ne livre pas plus que le reste à livrer.'],

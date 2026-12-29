@@ -175,6 +175,7 @@ foreach ($credits as $c) {
             <?php endif; ?>
         </section>
         <?php endif; ?>
+        <?= $view->partial('partials/credit_delivery', ['r' => $r, 'canCredit' => $canCredit, 'invoiceId' => (int) $invoice['id']]) ?>
         <section class="card sd-side" id="sd-payments">
             <h2><i data-lucide="hand-coins"></i><?= e(t('invoices.payments')) ?> <span class="badge badge--muted"><?= e(count($payments)) ?></span></h2>
             <?= $view->partial('reservations/payments', ['r' => $r, 'payments' => $payments, 'balance' => $balance, 'canPay' => $canPay && $r['status'] !== 'cancelled' && $balance > 0, 'invoiceId' => (int) $invoice['id'], 'payUrl' => $payUrl]) ?>

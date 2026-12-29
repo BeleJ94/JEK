@@ -449,6 +449,35 @@
         ]
       },
 
+      // À livrer : ce qui reste à remettre, et si la marchandise peut partir (soldée ou crédit autorisé).
+      to_deliver: {
+        previewIcon: 'package-check',
+        previewSub: function (r) { return r.customer_name + ' · ' + Core.formatDate(r.wanted_on, locale); },
+        order: [[5, 'desc'], [1, 'asc']],
+        columns: [
+          { data: 'reference', title: t('fields.reference'), className: 'nowrap', html: function (r) {
+            return '<strong>' + esc(r.reference) + '</strong>' + (r.invoice_reference ? '<span class="cell-id__sub">' + esc(r.invoice_reference) + '</span>' : '');
+          }, text: function (r) { return r.reference; } },
+          { data: 'wanted_on', title: t('js.date'), className: 'nowrap', text: function (r) { return date(r.wanted_on); } },
+          { data: 'customer_name', title: t('fields.customer_id'), html: function (r) {
+            return '<strong>' + esc(r.customer_name) + '</strong>' + (r.customer_phone ? '<span class="cell-id__sub">' + esc(r.customer_phone) + '</span>' : '');
+          }, text: function (r) { return r.customer_name; } },
+          { data: 'to_deliver', title: t('js.to_deliver'), orderable: false, html: function (r) {
+            return remainingItems(r).map(function (i) { return '<div><strong>' + esc(Core.formatNumber(i.quantity, locale)) + ' ' + esc(i.unit) + '</strong> ' + esc(i.name) + '</div>'; }).join('');
+          }, text: function (r) {
+            return remainingItems(r).map(function (i) { return Core.formatNumber(i.quantity, locale) + ' ' + i.unit + ' ' + i.name; }).join(', ');
+          } },
+          { data: 'warehouse_name', title: t('fields.warehouse_id') },
+          { data: 'payment_state', title: t('js.payment'), html: function (r) {
+            var credit = r.payment_state !== 'paid' && Number(r.deliverable) === 1;
+            return Core.badge(r.payment_state === 'paid' ? 'success' : 'warning', t('payment_state.' + r.payment_state)) + (credit ? ' ' + Core.badge('info', t('js.credit_allowed')) : '');
+          }, text: function (r) { return t('payment_state.' + r.payment_state); } },
+          { data: 'deliverable', title: t('js.delivery'), orderable: false, className: 'nowrap', html: function (r) {
+            return Number(r.deliverable) === 1 ? Core.badge('success', t('js.deliver_ready')) : Core.badge('muted', t('js.deliver_waiting'));
+          }, text: function (r) { return t(Number(r.deliverable) === 1 ? 'js.deliver_ready' : 'js.deliver_waiting'); } }
+        ]
+      },
+
       deliveries: {
         previewIcon: 'truck',
         previewSub: function (r) { return r.customer_name + ' · ' + Core.formatDate(r.delivered_on, locale); },
@@ -752,9 +781,20 @@
   }
 
   /** État affiché d'une réservation : annulée > livrée (payée ou non) > réservée (payée ou non). */
+  // Reste à livrer d'une réservation : une ligne « article|quantité|unité » par article.
+  function remainingItems(row) {
+    return String(row.to_deliver || '').split('\n').filter(Boolean).map(function (line) {
+      var parts = line.split('|');
+      var unit = parts.pop();
+      var quantity = Number(parts.pop());
+      return { name: parts.join('|'), quantity: quantity, unit: unit };
+    });
+  }
+
   function reservationState(row) {
     if (row.status === 'cancelled') return 'cancelled';
-    // Sans le droit de voir les montants, le serveur ne transmet pas le paiement : l'état ne dit que réservé ou livré.
+    // Sans le droit de voir les montants, le serveur ne transmet que l'état du paiement (payment_state), jamais les sommes.
+    if (!('paid_on' in row) && row.payment_state && row.status === 'open') return row.payment_state === 'paid' ? 'paid' : 'unpaid';
     if (!('paid_on' in row)) return row.status === 'delivered' ? 'delivered' : 'reserved';
     if (row.status === 'delivered') return row.paid_on ? 'delivered' : 'delivered_unpaid';
     return row.paid_on ? 'paid' : 'unpaid';
@@ -851,7 +891,8 @@
     role: 'role',
     type: { stock_movement: 'movement_type' },
     state: { stock_movement: 'stock_state' },
-    reason: { stock_movement: 'movement_reason' }
+    reason: { stock_movement: 'movement_reason' },
+    credit: { reservation: 'credit_value' }
   };
 
   function fieldLabel(key, t) {

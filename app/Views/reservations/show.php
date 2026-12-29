@@ -6,7 +6,7 @@
  *
  * @var array $r en-tête  @var list<array> $lines  @var list<array> $payments  @var list<array> $deliveries bons de livraison  @var list<array> $credits avoirs
  * @var array $totals  @var string $state état affiché (reservation_state.*)
- * @var bool $canManage réserver, annuler  @var bool $canDeliver livrer, retour  @var bool $canPay  @var bool $canInvoice
+ * @var bool $canManage réserver, annuler  @var bool $canDeliver livrer, retour  @var bool $canPay  @var bool $canInvoice  @var bool $canCredit autoriser la livraison à crédit
  * @var bool $amounts sans ce droit (magasinier), la fiche ne montre que les quantités : ni prix, ni totaux, ni paiements, ni avoirs
  */
 $view->share('pageScripts', ['js/live-page.js', 'js/invoice.js']);
@@ -28,6 +28,7 @@ $id = (int) $r['id'];
 $tone = ['unpaid' => 'warning', 'paid' => 'success', 'delivered' => 'info', 'delivered_unpaid' => 'warning', 'cancelled' => 'muted'][$state];
 $open = $r['status'] === 'open';
 $cancelled = $r['status'] === 'cancelled';
+$ready = \App\Domain\Reservation::deliverable($r); // soldée, ou livraison à crédit autorisée
 $today = date('Y-m-d');
 $balance = max(0.0, $totals['balance']);
 $reserved = array_sum(array_map(static fn (array $l): float => (float) $l['quantity'], $lines));
@@ -40,7 +41,7 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, '.', '
     <div class="page-title">
         <span class="page-title__icon"><i data-lucide="bookmark-check"></i></span>
         <div>
-            <h1><?= e($r['reference']) ?> <?= $amounts ? badge($tone, t('reservation_state.' . $state)) : badge(['open' => 'warning', 'delivered' => 'info', 'cancelled' => 'muted'][$r['status']], t('reservation_status.' . $r['status'])) ?></h1>
+            <h1><?= e($r['reference']) ?> <?= $amounts ? badge($tone, t('reservation_state.' . $state)) : badge(['open' => 'warning', 'delivered' => 'info', 'cancelled' => 'muted'][$r['status']], t('reservation_status.' . $r['status'])) . ($cancelled ? '' : ' ' . badge(['paid' => 'success', 'partial' => 'warning', 'unpaid' => 'warning'][$r['payment_state']], t('payment_state.' . $r['payment_state']))) ?></h1>
             <div class="page-title__meta">
                 <span><i data-lucide="contact"></i><?= e($r['customer_name']) ?></span>
                 <span><i data-lucide="calendar"></i><?= e(format_date($r['reserved_on'])) ?></span>
@@ -126,7 +127,12 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, '.', '
 
         <?= $view->partial('partials/delivery_notes', ['r' => $r, 'deliveries' => $deliveries, 'canDeliver' => $canDeliver]) ?>
 
-        <?php if ($canDeliver && $open): ?>
+        <?php if ($canDeliver && $open && !$ready): ?>
+        <section class="card sd-lines" id="sd-deliver">
+            <div class="sd-lines__bar"><h2><i data-lucide="package-check"></i><?= e(t('reservations.deliver')) ?></h2></div>
+            <div class="alert alert--warning"><i data-lucide="lock"></i><span><?= e(t('credit.error_unpaid')) ?></span></div>
+        </section>
+        <?php elseif ($canDeliver && $open): ?>
         <section class="card sd-lines" id="sd-deliver">
             <div class="sd-lines__bar"><h2><i data-lucide="package-check"></i><?= e(t('reservations.deliver')) ?></h2><span class="muted sd-lines__hint"><?= e(t('reservations.deliver_hint')) ?></span></div>
             <form method="post" action="<?= e(url("/reservations/$id/deliver")) ?>" data-live data-confirm-title="<?= e(t('reservations.deliver')) ?>"
@@ -222,6 +228,8 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, '.', '
                 <dt><?= e(t('js.user')) ?></dt><dd><?= e($r['user_name'] ?? '—') ?> · <?= e(format_date($r['created_at'], true)) ?></dd>
             </dl>
         </section>
+
+        <?= $view->partial('partials/credit_delivery', ['r' => $r, 'canCredit' => $canCredit, 'invoiceId' => null]) ?>
 
         <?php if ($amounts): ?>
         <section class="card sd-side" id="sd-payments">

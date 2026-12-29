@@ -8,7 +8,6 @@ use App\Core\DataTableRequest;
 use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
-use App\Domain\Reservation;
 use App\Repositories\CustomerRepository;
 use App\Repositories\DeliveryRepository;
 use App\Repositories\ReservationRepository;
@@ -36,7 +35,7 @@ final class DeliveryController extends Controller
             'title' => t('nav.deliveries'),
             'filters' => $this->filters($request),
             'customers' => $this->customers->options(),
-            'toDeliver' => $this->reservations->totals(['status' => Reservation::OPEN])['count'],
+            'pending' => $this->reservations->pendingCounts(),
         ]);
     }
 
@@ -49,6 +48,14 @@ final class DeliveryController extends Controller
         return $this->json($this->deliveries->datatable($dt, $filters) + ['totals' => [
             'count' => format_number($t['count']), 'signed' => format_number($t['signed']), 'unsigned' => format_number($t['unsigned']),
         ]]);
+    }
+
+    /** Liste « À livrer » : réservations en cours, ce qui reste à remettre, et si la marchandise peut partir. */
+    public function pending(Request $request): Response
+    {
+        $dt = DataTableRequest::fromQuery($request->query, ReservationRepository::PENDING_SORTABLE, ['r.id', 'ASC']);
+
+        return $this->json($this->withoutAmounts($this->reservations->pendingDatatable($dt), ReservationController::MONEY_FIELDS));
     }
 
     public function show(Request $request, array $params): Response

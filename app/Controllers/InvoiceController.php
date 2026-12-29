@@ -84,6 +84,7 @@ final class InvoiceController extends Controller
             'canManage' => $isOrigin && $this->user()->can('invoices.manage'),
             'canPay' => ($isOrigin || $isCollector) && $this->user()->can('payments.manage'),
             'canDeliver' => $isOrigin && $this->user()->can('deliveries.manage'),
+            'canCredit' => $isOrigin && $this->user()->can('credit.approve'),
             'payUrl' => $isCollector ? '/invoices/' . $invoice['id'] . '/collect-pay' : null,
             'isOrigin' => $isOrigin,
             'isCollector' => $isCollector,

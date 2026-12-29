@@ -47,6 +47,7 @@ enum Role: string
         'invoices.view' => ['admin', 'manager', 'viewer', 'finance', 'audit'], // factures
         'invoices.manage' => ['admin', 'manager', 'finance'],     // émettre une facture, modifier ses prix et remises
         'payments.manage' => ['admin', 'manager', 'finance'],     // encaisser un paiement
+        'credit.approve' => ['admin', 'finance'],                 // autoriser la livraison d'une réservation pas encore soldée
         'customers.view' => ['admin', 'manager', 'finance', 'audit'],      // clients et leur compte
         'customers.manage' => ['admin', 'manager'],               // créer et modifier un client
         'settings.manage' => ['admin'],                           // catégories et dépôts

@@ -134,6 +134,7 @@
   <tr><td>Livrer, déposer un bon signé, enregistrer un retour</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td></tr>
   <tr><td>Réserver, annuler une réservation</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td></tr>
   <tr><td>Encaisser un paiement, modifier les montants d'une facture</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td></tr>
+  <tr><td>Autoriser une livraison à crédit</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td></tr>
   <tr><td>Voir les clients et leur compte</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
   <tr><td>Gérer les clients</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
   <tr><td>Créer et modifier les articles, faire un inventaire, une remise en état, gérer les fournisseurs</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
@@ -145,9 +146,9 @@
   <tr><td>Créer et paramétrer les comptes de trésorerie</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
   <tr><td>Auditer les mouvements (page Audit, rapport d'audit)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td></tr>
 </table>
-<div class="note"><b>Magasinier</b>Le Magasinier travaille en quantités : il ne voit aucun prix, montant, coût ni paiement, nulle part dans le logiciel (listes, fiches, fenêtres d'aperçu, exports, graphiques). Il reçoit, sort, transfère et livre la marchandise.</div>
+<div class="note"><b>Magasinier</b>Le Magasinier travaille en quantités : il ne voit aucun prix, montant ni coût, nulle part dans le logiciel (listes, fiches, fenêtres d'aperçu, exports, graphiques). D'une réservation, il sait seulement si elle est payée, payée en partie ou non payée. Il reçoit, sort, transfère et livre la marchandise.</div>
 <div class="note"><b>Audit</b>Le compte Audit voit tout, montants et coûts compris, mais n'enregistre rien. Il dispose de la page <strong>Audit des mouvements</strong> (chapitre 15). La Direction n'y a pas accès : le contrôle reste indépendant de ceux qui pilotent et saisissent.</div>
-<div class="note"><b>Financier</b>Le Financier suit l'argent : prix, factures, paiements, comptes clients, rapports <strong>Réservations</strong> et <strong>Approvisionnement</strong>, et trésorerie. Il réserve et annule des réservations, encaisse et corrige les montants des factures, mais ne livre pas. Il n'a pas accès aux menus <strong>Articles &amp; stock</strong> et <strong>Mouvements</strong> (articles, stock, mouvements et bons de stock), ni aux rapports de stock (Bon état, Mauvais état, Mouvements) ; à la connexion, il arrive sur le tableau de bord de la trésorerie.</div>
+<div class="note"><b>Financier</b>Le Financier suit l'argent : prix, factures, paiements, comptes clients, rapports <strong>Réservations</strong> et <strong>Approvisionnement</strong>, et trésorerie. Il réserve et annule des réservations, encaisse et corrige les montants des factures, autorise les livraisons à crédit, mais ne livre pas. Il n'a pas accès aux menus <strong>Articles &amp; stock</strong> et <strong>Mouvements</strong> (articles, stock, mouvements et bons de stock), ni aux rapports de stock (Bon état, Mauvais état, Mouvements) ; à la connexion, il arrive sur le tableau de bord de la trésorerie.</div>
 
 <!-- 4 -->
 <h1><span class="n">4</span>Tableau de bord <span class="new">NOUVEAU</span></h1>
@@ -306,7 +307,7 @@
 <h2>La fiche d'une réservation <span class="new">NOUVEAU</span></h2>
 <figure><img src="img/reservation.png" alt=""><figcaption>Fiche d'une réservation : chiffres clés, parcours de la vente et prochaine étape, puis articles, bons de livraison et livraison.</figcaption></figure>
 <p>En haut, le bandeau donne le total, le payé, le reste et l'avancement de la livraison. Dessous, le <b>parcours de la vente</b> montre où en est le dossier : <b>Réservée → Facturée → Livrée → Bons signés → Payée</b> (coche verte : fait ; bleu : en cours). La ligne <b>Prochaine étape</b> dit quoi faire maintenant (livrer le reste, faire signer un bon, encaisser) et son bouton <b>Y aller</b> descend au bon endroit.</p>
-<p>Tout se fait depuis cette fiche : livrer (chapitre 10), encaisser (chapitre 9), enregistrer un retour (chapitre 11), ouvrir la facture, annuler. Chacun n'y voit que les blocs que son rôle autorise : le Magasinier y voit les articles et les quantités à livrer, sans prix ni paiements.</p>
+<p>Tout se fait depuis cette fiche : livrer (chapitre 10), encaisser (chapitre 9), enregistrer un retour (chapitre 11), ouvrir la facture, annuler. Chacun n'y voit que les blocs que son rôle autorise : le Magasinier y voit les articles, les quantités à livrer et l'état du paiement, sans aucune somme.</p>
 <h2>États d'une réservation</h2>
 <table>
   <tr><th>État</th><th>Signification</th></tr>
@@ -316,7 +317,7 @@
   <tr><td>Livré</td><td>Tout est livré et payé.</td></tr>
   <tr><td>Annulé</td><td>Réservation annulée, le stock est redevenu disponible.</td></tr>
 </table>
-<p>Le Magasinier, qui ne voit pas les paiements, voit seulement « Réservé » ou « Livré ».</p>
+<p>Le Magasinier voit si la réservation est payée ou non, jamais les sommes.</p>
 <div class="note warn"><b>Annulation</b>Une réservation ne peut être annulée que si rien n'a encore été livré. Sa facture garde son numéro et passe à l'état « Annulée » ; elle ne compte plus dans les totaux.</div>
 
 <!-- 9 -->
@@ -345,7 +346,7 @@
   <li>Dans le bloc Paiements, saisissez le montant (le reste à payer est proposé), le mode de paiement, la date et la référence du paiement.</li>
   <li>Cliquez sur Encaisser.</li>
 </ol>
-<p>Modes de paiement : espèces, mobile money, virement, chèque, autre. Une facture peut recevoir autant de paiements que nécessaire, avant ou après la livraison.</p>
+<p>Modes de paiement : espèces, mobile money, virement, chèque, autre. Une facture peut recevoir autant de paiements que nécessaire, avant la livraison, ou après si la livraison à crédit est autorisée (chapitre 10).</p>
 <p>Chaque paiement entre aussitôt en <strong>trésorerie</strong>, dans le compte de son mode de paiement (chapitre 16).</p>
 <h2>La facture partielle <span class="new">NOUVEAU</span></h2>
 <p>Quand le client ne paie qu'une partie, le logiciel crée une <strong>facture partielle</strong> et l'ouvre aussitôt. Son numéro est celui de la facture suivi du rang du versement : <strong>FAC-2026-0001-1</strong>, puis <strong>FAC-2026-0001-2</strong>. Elle indique le montant versé ce jour, les versements précédents et le <strong>reste à payer</strong>. Le dernier versement donne un document marqué <strong>Soldée</strong>.</p>
@@ -369,9 +370,19 @@
   <li>Il ne voit que cette facture : pas la réservation, pas le stock de l'autre site, et il ne peut ni modifier les prix ni confier la facture ailleurs.</li>
   <li>Le site de la facture peut changer de compte ou <strong>reprendre la facture</strong> tant qu'elle n'est pas soldée. Chaque transfert est noté dans le journal d'activité.</li>
 </ul>
+<h2>La liste « À livrer » <span class="new">NOUVEAU</span></h2>
+<figure><img src="img/a-livrer.png" alt=""><figcaption>Menu Livraisons, vu par le Magasinier : ce qui peut partir, et ce qui attend le paiement.</figcaption></figure>
+<p>Dès qu'une réservation est enregistrée, elle apparaît en haut du menu <b>Livraisons</b> : numéro de facture, client, quantités restantes, dépôt et état du paiement. Le menu porte une pastille avec le nombre de réservations à livrer, et la cloche le signale. <b>Il n'est pas nécessaire d'imprimer la facture</b> : le client donne son nom ou son numéro de facture. Le seul papier à signer est le bon de livraison.</p>
+<ul>
+  <li><b>À livrer</b> : la réservation est entièrement payée, ou la livraison à crédit est autorisée.</li>
+  <li><b>En attente</b> : il reste un solde et personne n'a autorisé la livraison à crédit. Le logiciel refuse de livrer.</li>
+</ul>
+<h2>Livrer à crédit <span class="new">NOUVEAU</span></h2>
+<figure><img src="img/livraison-credit.png" alt=""><figcaption>Carte « Livraison à crédit » de la facture et de la réservation.</figcaption></figure>
+<p>Quand le client n'a pas tout payé, le <b>Financier</b> ou la <b>Direction</b> décide si la marchandise peut partir : carte <b>Livraison à crédit</b> de la facture ou de la réservation, bouton <b>Autoriser la livraison à crédit</b>. On peut aussi cocher la case dès la nouvelle réservation. L'autorisation se retire tant que tout n'est pas livré. Le client garde son solde à payer, et chaque décision est notée dans le journal d'activité.</p>
 <h2>Livrer</h2>
 <ol class="steps">
-  <li>Ouvrez la réservation, bloc Livrer.</li>
+  <li>Menu Livraisons, liste « À livrer » : ouvrez la réservation, bloc Livrer.</li>
   <li>Le reste à livrer de chaque article est proposé. Pour une livraison partielle, modifiez les quantités ; mettez 0 pour ne pas livrer un article cette fois.</li>
   <li>Indiquez la date et cliquez sur Livrer. Le bon de livraison est créé.</li>
 </ol>
@@ -637,6 +648,7 @@
   <tr><td>Tout mouvement saisi a son bon de stock.</td><td>Le bon réunit les articles de la saisie et reçoit le justificatif signé : chaque variation de stock est prouvée.</td></tr>
   <tr><td>Un bon enregistré ne se modifie pas.</td><td>On le corrige par un bon inverse ou un inventaire, pour que rien ne disparaisse de l'historique.</td></tr>
   <tr><td>Pas de sortie manuelle « Vente ».</td><td>La livraison sort déjà la marchandise ; une sortie manuelle la sortirait deux fois.</td></tr>
+  <tr><td>Une réservation non soldée ne se livre pas sans l'accord du Financier ou de la Direction.</td><td>Aucune marchandise ne part à crédit par erreur ; on sait qui l'a autorisé.</td></tr>
   <tr><td>On ne réserve que le stock non réservé.</td><td>Pour ne pas promettre la même marchandise à deux clients.</td></tr>
   <tr><td>Le mauvais état ne se vend pas.</td><td>Il est compté à part et sort par destruction, retour fournisseur ou remise en état.</td></tr>
   <tr><td>Une réservation livrée, même en partie, ne s'annule plus.</td><td>La marchandise est chez le client : on passe par un retour et un avoir.</td></tr>
@@ -652,6 +664,7 @@
   <div><strong>Je suis Magasinier et je ne vois aucun prix.</strong>C'est voulu : votre rôle travaille en quantités. Les montants sont gérés par le Financier et la Direction.</div>
   <div><strong>Le logiciel refuse ma réservation.</strong>La quantité demandée dépasse le stock non réservé du dépôt. Vérifiez la fiche de l'article : le stock est peut-être dans un autre dépôt (faites un transfert) ou déjà réservé.</div>
   <div><strong>Le client paie avant d'être livré. Que faire ?</strong>Encaissez normalement depuis la réservation ou la facture. La livraison se fera ensuite.</div>
+  <div><strong>Je suis Magasinier et je ne peux pas livrer une réservation.</strong>Elle n'est pas entièrement payée. Demandez au Financier d'encaisser le solde ou d'autoriser la livraison à crédit.</div>
   <div><strong>Le prix convenu a changé après la réservation.</strong>Ouvrez la facture et modifiez le prix unitaire ou la remise de la ligne. Les totaux sont recalculés.</div>
   <div><strong>Le client ne prend qu'une partie de sa commande.</strong>Livrez les quantités remises aujourd'hui. Le reste demeure réservé et fera l'objet d'un autre bon de livraison.</div>
   <div><strong>J'ai déposé le mauvais fichier comme bon signé.</strong>Déposez le bon fichier sur le même bon : il remplace le précédent.</div>

@@ -8,6 +8,7 @@ use App\Repositories\ActivityLogRepository;
 use App\Repositories\ProductRepository;
 use App\Repositories\InvoiceRepository;
 use App\Repositories\PurchaseRepository;
+use App\Repositories\ReservationRepository;
 use App\Repositories\TransferRepository;
 use App\Repositories\UserRepository;
 use App\Security\CurrentUser;
@@ -27,6 +28,7 @@ final class NotificationService
         private readonly TransferRepository $transfers,
         private readonly InvoiceRepository $invoices,
         private readonly PurchaseRepository $purchases,
+        private readonly ReservationRepository $reservations,
     ) {
     }
 
@@ -61,6 +63,26 @@ final class NotificationService
                     'key' => 'transfers_to_receive', 'count' => $incoming, 'level' => 'warn', 'icon' => 'truck',
                     'label' => t('notify.transfers_to_receive', ['count' => $incoming]),
                     'link' => url('/transfers', ['status' => 'transit', 'direction' => 'in']),
+                ];
+            }
+        }
+        if ($user->can('deliveries.manage')) {
+            // Réservations payées, ou à crédit autorisé : la marchandise peut être remise au client.
+            $ready = $this->reservations->pendingCounts()['ready'];
+            if ($ready > 0) {
+                $items[] = [
+                    'key' => 'to_deliver', 'count' => $ready, 'level' => 'warn', 'icon' => 'package-check',
+                    'label' => t('notify.to_deliver', ['count' => $ready]), 'link' => url('/deliveries'),
+                ];
+            }
+        }
+        if ($user->can('credit.approve')) {
+            // Réservations pas soldées et sans accord : le dépôt attend le paiement ou une autorisation.
+            $waiting = $this->reservations->pendingCounts()['waiting'];
+            if ($waiting > 0) {
+                $items[] = [
+                    'key' => 'credit_waiting', 'count' => $waiting, 'level' => 'info', 'icon' => 'handshake',
+                    'label' => t('notify.credit_waiting', ['count' => $waiting]), 'link' => url('/deliveries'),
                 ];
             }
         }
