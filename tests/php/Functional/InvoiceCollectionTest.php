@@ -47,6 +47,10 @@ final class InvoiceCollectionTest extends DatabaseTestCase
         // Avant le transfert, Kinshasa ne voit pas la facture.
         self::assertSame(404, $this->http($kinSession, 'GET', "/invoices/$invoice")->status);
         self::assertSame(0, json_decode($this->http($kinSession, 'GET', '/invoices/data?draw=1&start=0&length=10')->body, true)['recordsFiltered']);
+        // Ni dans les ventes à encaisser de sa trésorerie, où la choisir est refusé.
+        $sale = ['type' => 'in', 'category' => 'sale', 'reservation_id' => (string) $reservation, 'account_id' => (string) $kin, 'amount' => '2', 'moved_on' => $today];
+        self::assertStringNotContainsString('data-due=', $this->http($kinSession, 'GET', '/treasury/create?type=in')->body);
+        self::assertSame(422, $this->http($kinSession, 'POST', '/treasury', $sale, self::AJAX)->status);
         // Kinshasa ne peut pas confier une facture de Lubumbashi.
         self::assertSame(404, $this->http($kinSession, 'POST', "/invoices/$invoice/collect", ['account_id' => (string) $kin], self::AJAX)->status);
 
@@ -68,7 +72,13 @@ final class InvoiceCollectionTest extends DatabaseTestCase
         self::assertStringContainsString("/invoices/$invoice/collect-pay", $show->body);
         self::assertStringNotContainsString("/invoices/$invoice/collect\"", $show->body, 'Kinshasa ne re-transfère pas');
         self::assertSame(404, $this->http($kinSession, 'GET', "/reservations/$reservation")->status, 'La réservation reste au site d\'origine');
-        self::assertSame(302, $this->http($kinSession, 'POST', "/invoices/$invoice/collect-pay", ['amount' => '12', 'method' => 'cash', 'paid_on' => $today])->status);
+        self::assertSame(302, $this->http($kinSession, 'POST', "/invoices/$invoice/collect-pay", ['amount' => '10', 'method' => 'cash', 'paid_on' => $today])->status);
+        // Le reste passe par la recette « Vente » : le compte à qui la facture est confiée est imposé.
+        self::assertStringContainsString('<option value="' . $reservation . '" data-due="10.00" data-account="' . $kin . '"', $this->http($kinSession, 'GET', '/treasury/create?type=in')->body);
+        $second = $account(1, 'KIN2');
+        $this->db->execute('INSERT INTO user_accounts (user_id, account_id) SELECT user_id, :b FROM user_accounts WHERE account_id = :a', ['a' => $kin, 'b' => $second]);
+        self::assertSame(422, $this->http($kinSession, 'POST', '/treasury', ['account_id' => (string) $second] + $sale, self::AJAX)->status);
+        self::assertSame(302, $this->http($kinSession, 'POST', '/treasury', $sale)->status);
         self::assertSame(12.0, (float) $this->value('SELECT balance FROM treasury_accounts WHERE id = :id', ['id' => $kin]));
         self::assertSame(0.0, (float) $this->value('SELECT balance FROM treasury_accounts WHERE id = :id', ['id' => $lsh]));
         self::assertSame(12.0, (float) $this->value('SELECT paid_amount FROM reservations WHERE id = :id', ['id' => $reservation]));

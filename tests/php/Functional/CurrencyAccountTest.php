@@ -261,6 +261,63 @@ final class CurrencyAccountTest extends DatabaseTestCase
         self::assertStringContainsString('"equivalents":null', $page);
     }
 
+    /** Trésorerie, recette « Vente » : encaisse une réservation dans le compte choisi, comme sur sa fiche. */
+    public function testSaleIncomePaysTheReservation(): void
+    {
+        $id = $this->sale('100');
+        $paid = $this->sale('10');
+        $invoice = (int) $this->value('SELECT id FROM invoices WHERE reservation_id = :r', ['r' => $id]);
+        $fin = $this->sessionFor($this->createFinance([$this->usd, $this->cdf], 'fin-sale@test.local'));
+        $sale = fn (array $extra): array => $extra + ['type' => 'in', 'category' => 'sale', 'reservation_id' => (string) $id, 'account_id' => (string) $this->usd, 'amount' => '40', 'moved_on' => $this->today];
+
+        $form = $this->http($fin, 'GET', '/treasury/create?type=in')->body;
+        self::assertStringContainsString('type=in', $this->http($fin, 'GET', '/treasury')->body, 'Bouton Recette du tableau de bord');
+        self::assertStringContainsString('<option value="sale"', $form);
+        self::assertMatchesRegularExpression('/<option value="' . $id . '" data-due="100.00" data-account=""/', $form);
+        self::assertStringNotContainsString('<option value="sale"', $this->http($fin, 'GET', '/treasury/create?type=out')->body);
+
+        // Saisies refusées, sur le bon champ : rien n'est enregistré.
+        $error = function (array $extra) use ($fin, $sale): array {
+            $r = $this->http($fin, 'POST', '/treasury', $sale($extra), self::AJAX);
+            self::assertSame(422, $r->status);
+
+            return array_keys(json_decode($r->body, true)['errors']);
+        };
+        self::assertSame(['reservation_id'], $error(['reservation_id' => '']));
+        self::assertSame(['reservation_id'], $error(['reservation_id' => '999999']));
+        self::assertSame(['amount'], $error(['amount' => '150']));
+        self::assertSame(['amount'], $error(['amount' => '']));
+        self::assertSame(['moved_on'], $error(['moved_on' => date('Y-m-d', strtotime('+1 day'))]));
+        $other = $this->account('AUTRE', 'USD', 0);
+        self::assertSame(['account_id'], $error(['account_id' => (string) $other]), 'Caisse que je ne tiens pas');
+        self::assertSame(['category'], $error(['category' => 'customer_payment', 'label' => 'x']), 'Le paiement client ne se saisit pas sans réservation');
+        self::assertSame(0, (int) $this->value('SELECT COUNT(*) FROM reservation_payments'));
+
+        // Une partie en dollars : dette, reçu, facture partielle, et retour sur la facture.
+        $r = $this->http($fin, 'POST', '/treasury', $sale(['document' => 'BRD-7']));
+        self::assertSame(302, $r->status);
+        self::assertStringEndsWith("/invoices/$invoice", $r->headers['Location']);
+        self::assertSame(1040.0, $this->balance($this->usd));
+        self::assertSame('40.00', $this->value('SELECT paid_amount FROM reservations WHERE id = :i', ['i' => $id]));
+        $p = $this->row('SELECT method, reference, receipt FROM reservation_payments');
+        self::assertSame(['cash', 'BRD-7'], [$p['method'], $p['reference']]);
+        self::assertStringStartsWith('REC-', $p['receipt']);
+        self::assertSame(1, (int) $this->value('SELECT COUNT(*) FROM partial_invoices'));
+        self::assertStringContainsString($p['receipt'], $this->http($fin, 'GET', "/invoices/$invoice")->body);
+
+        // Le reste en francs : réglée, elle quitte la liste.
+        self::assertSame(302, $this->http($fin, 'POST', '/treasury', $sale(['account_id' => (string) $this->cdf, 'amount' => '168000']))->status);
+        self::assertSame(168000.0, $this->balance($this->cdf));
+        self::assertNotNull($this->value('SELECT paid_on FROM reservations WHERE id = :i', ['i' => $id]));
+        self::assertSame(['customer_payment'], array_values(array_unique(array_column($this->db->fetchAll('SELECT category FROM treasury_movements'), 'category'))));
+        $form = $this->http($fin, 'GET', '/treasury/create?type=in')->body;
+        self::assertStringNotContainsString('<option value="' . $id . '" data-due', $form);
+        self::assertStringContainsString('<option value="' . $paid . '" data-due="10.00"', $form);
+
+        // Les autres rôles n'encaissent pas.
+        self::assertSame(403, $this->http($this->sessionFor($this->createUser('clerk')), 'POST', '/treasury', $sale([]), self::AJAX)->status);
+    }
+
     public function testFinancierOnlyReceivesInHisOwnCurrencies(): void
     {
         $id = $this->sale('100');

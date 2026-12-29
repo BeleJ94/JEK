@@ -28,6 +28,8 @@ final class TreasuryController extends Controller
         private readonly TreasuryService $service,
         private readonly SupplierRepository $suppliers,
         private readonly \App\Security\SiteScope $scope,
+        private readonly \App\Repositories\ReservationRepository $reservations,
+        private readonly \App\Services\ReservationService $sales,
     ) {
         parent::__construct($ctx);
     }
@@ -178,6 +180,10 @@ final class TreasuryController extends Controller
             'rates' => $this->treasury->rates(),
             'canTransfer' => $canTransfer,
             'suppliers' => $this->suppliers->options(),
+            // Recette « Vente » : les réservations et factures qui restent à payer.
+            'sales' => $type === Treasury::IN && $this->user()->can('payments.manage') ? $this->reservations->unpaidSales() : null,
+            'canReserve' => $this->user()->can('reservations.manage'),
+            'presetCategory' => $request->string('category'),
             'accountId' => $request->int('account_id'),
             'toAccountId' => $request->int('to_account_id'),
             'presetAmount' => is_numeric($request->string('amount')) ? $request->string('amount') : null,
@@ -190,6 +196,13 @@ final class TreasuryController extends Controller
     public function store(Request $request): Response
     {
         $type = (string) ($request->body['type'] ?? '');
+        if ($type === Treasury::IN && ($request->body['category'] ?? '') === Treasury::SALE) {
+            $this->authorize('payments.manage');
+            $sale = $this->sales->paySale($request->body);
+
+            // La fiche s'ouvre : le reçu et la facture partielle s'y impriment.
+            return $this->saved($request, $sale['invoice'] !== null ? '/invoices/' . $sale['invoice'] : '/reservations/' . $sale['reservation'], t('treasury.sale_saved', ['receipt' => $sale['receipt']]));
+        }
         $id = $type === 'transfer' ? $this->service->transfer($request->body) : $this->service->record($request->body);
         $movement = $this->treasury->find($id);
 

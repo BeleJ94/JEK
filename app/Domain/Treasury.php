@@ -26,6 +26,10 @@ final class Treasury
         self::OUT => ['supplier_purchase', 'transport', 'salaries', 'rent', 'utilities', 'taxes', 'bank_fees', 'maintenance', 'customer_refund', 'other_expense'],
     ];
     public const CUSTOMER_PAYMENT = 'customer_payment';
+    /** Recette « Vente » du formulaire : encaisse une réservation (ReservationService::paySale) et s'enregistre en customer_payment. */
+    public const SALE = 'sale';
+    /** Nature du compte choisi → mode de paiement de la vente encaissée. */
+    public const KIND_METHOD = ['cash' => 'cash', 'mobile' => 'mobile', 'bank' => 'bank'];
     public const TRANSFER = 'transfer';
     public const CASH_DIFFERENCE = 'cash_difference';
 

@@ -147,6 +147,25 @@ final class ReservationRepository extends Repository
         return ['ready' => $ready, 'waiting' => (int) ($row['n'] ?? 0) - $ready];
     }
 
+    /**
+     * Ventes qui restent à payer (recette « Vente » de la trésorerie) : réservations des dépôts affichés, et factures d'un autre
+     * site confiées à un de mes comptes (collect_account_id : le seul compte qui peut alors les encaisser, sinon null).
+     *
+     * @return list<array>
+     */
+    public function unpaidSales(): array
+    {
+        $own = $this->scope->sql('r.warehouse_id');
+
+        return $this->db->fetchAll('SELECT r.id, r.reference, r.total - r.paid_amount AS balance, r.due_on, c.name AS customer_name, c.phone AS customer_phone,
+                w.name AS warehouse_name, i.reference AS invoice_reference, IF(' . $own . ", NULL, i.collect_account_id) AS collect_account_id
+            FROM reservations r JOIN customers c ON c.id = r.customer_id JOIN warehouses w ON w.id = r.warehouse_id
+            LEFT JOIN invoices i ON i.reservation_id = r.id LEFT JOIN treasury_accounts ca ON ca.id = i.collect_account_id
+            WHERE r.status <> 'cancelled' AND r.paid_on IS NULL AND r.total > r.paid_amount
+              AND ($own OR (ca.id IS NOT NULL AND " . $this->scope->siteSql('ca.site_id') . ' AND ' . $this->scope->accountSql('ca.id') . '))
+            ORDER BY c.name, r.id');
+    }
+
     /** Autorise ($userId, $note) ou retire ($allow = false) la livraison à crédit. */
     public function setCredit(int $id, bool $allow, ?int $userId, ?string $note): void
     {

@@ -4,11 +4,11 @@
  * Le solde du compte choisi s'affiche sous la liste (treasury.js) ; une sortie ne peut pas rendre un compte négatif.
  *
  * @var string $day date proposée  @var ?string $back page de retour
- * @var string $type in|out|transfer  @var list<array> $accounts comptes actifs des sites affichés  @var list<array> $targets comptes de tous les sites (virement)  @var list<array> $suppliers  @var int|null $accountId
+ * @var string $type in|out|transfer  @var ?list<array> $sales ventes à encaisser (recette)  @var bool $canReserve  @var ?string $presetCategory  @var list<array> $accounts comptes actifs des sites affichés  @var list<array> $targets comptes de tous les sites (virement)  @var list<array> $suppliers  @var int|null $accountId
  */
 use App\Domain\Treasury;
 
-$view->share('pageScripts', ['js/currency.js', 'js/treasury.js']);
+$view->share('pageScripts', ['js/smart-select.js', 'js/currency.js', 'js/treasury.js']);
 $f = static fn (string $name, string $labelKey, string $type = 'text', array $extra = []) => $view->partial('partials/field', [
     'name' => $name, 'labelKey' => $labelKey, 'type' => $type, 'value' => old($name, $extra['value'] ?? null),
 ] + $extra);
@@ -62,7 +62,7 @@ foreach ($suppliers as $s) {
     <?php if ($back): ?><input type="hidden" name="back" value="<?= e($back) ?>"><?php endif; ?>
     <div class="form-grid">
         <?= $f('moved_on', 'treasury.moved_on', 'date', ['required' => true, 'value' => $day, 'attrs' => ['max' => date('Y-m-d')]]) ?>
-        <?= $f('amount', 'treasury.amount', 'number', ['required' => true, 'value' => $presetAmount ?? null, 'attrs' => ['min' => '0.01', 'step' => '0.01', 'inputmode' => 'decimal', 'autofocus' => 'autofocus']]) ?>
+        <?= $f('amount', 'treasury.amount', 'number', ['required' => true, 'value' => $presetAmount ?? null, 'attrs' => ['min' => '0.01', 'step' => '0.01', 'inputmode' => 'decimal', 'autofocus' => 'autofocus', 'data-fx-amount' => '']]) ?>
         <?= $f('account_id', $type === 'transfer' ? 'treasury.from_account' : 'treasury.account', 'select', [
             'required' => true, 'options' => $accountOptions, 'value' => $accountId,
             'hint' => ' ', 'attrs' => ['data-balance-for' => $type === 'in' ? 'in' : 'out'],
@@ -74,11 +74,35 @@ foreach ($suppliers as $s) {
         <?php else: ?>
             <?php
             $categories = ['' => t('treasury.choose_category')];
+            if ($sales !== null) {
+                $categories[Treasury::SALE] = t('treasury_category.sale');
+            }
             foreach (Treasury::CATEGORIES[$type] as $c) {
                 $categories[$c] = t('treasury_category.' . $c);
             }
             ?>
-            <?= $f('category', 'treasury.category', 'select', ['required' => true, 'options' => $categories]) ?>
+            <?= $f('category', 'treasury.category', 'select', ['required' => true, 'options' => $categories, 'value' => isset($categories[$presetCategory ?? '']) ? $presetCategory : null]) ?>
+            <?php if ($sales !== null): /* Vente : on encaisse une réservation ; js/treasury.js montre ce bloc et masque libellé et payeur. */ ?>
+            <div class="span-2 tr-sale" data-tr-sale hidden>
+                <?php if ($sales === []): ?>
+                    <p class="empty"><?= e(t('treasury.sale_none')) ?></p>
+                <?php else: ?>
+                <div class="field">
+                    <label for="tr-sale" class="required"><?= e(t('treasury.sale_which')) ?></label>
+                    <select id="tr-sale" name="reservation_id" class="input" required disabled data-smart data-smart-placeholder="<?= e(t('treasury.sale_search')) ?>" data-smart-empty="<?= e(t('treasury.sale_no_match')) ?>">
+                        <option value=""></option>
+                        <?php foreach ($sales as $s): ?>
+                            <option value="<?= e($s['id']) ?>" data-due="<?= e(number_format((float) $s['balance'], 2, '.', '')) ?>" data-account="<?= e($s['collect_account_id'] ?? '') ?>" data-hint="<?= e(implode(' · ', array_filter([t('treasury.sale_due', ['amount' => format_money($s['balance'])]), $s['warehouse_name'], $s['customer_phone']]))) ?>"<?= (string) old('reservation_id') === (string) $s['id'] ? ' selected' : '' ?>><?= e(implode(' · ', array_filter([$s['customer_name'], $s['reference'], $s['invoice_reference']]))) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <?php if (field_error('reservation_id')): ?><span class="error"><?= e(field_error('reservation_id')) ?></span><?php endif; ?>
+                </div>
+                <?= $view->partial('partials/fx_simulation', ['states' => array_combine(\App\Domain\Currency::codes(), array_map(static fn (string $c): string => $c === \App\Domain\Currency::REFERENCE || $rates->rate($c, $day) !== null ? 'ok' : 'no_rate', \App\Domain\Currency::codes())), 'rates' => $rates, 'due' => 0.0, 'day' => $day, 'selected' => 'USD', 'choice' => false]) ?>
+                <span class="hint" data-fx-hint hidden></span>
+                <?php endif; ?>
+                <p class="hint"><?= e(t('treasury.sale_hint')) ?><?php if ($canReserve): ?> <a href="<?= e(url('/reservations/create')) ?>"><?= e(t('treasury.sale_new')) ?></a><?php endif; ?></p>
+            </div>
+            <?php endif; ?>
             <?= $f('label', 'treasury.label', 'text', ['required' => true, 'attrs' => ['maxlength' => 160, 'placeholder' => ($type === 'in' ? t('treasury.label_placeholder_in') : t('treasury.label_placeholder_out'))]]) ?>
             <?= $f('counterpart', $type === 'in' ? 'treasury.payer' : 'treasury.payee', 'text', ['attrs' => ['maxlength' => 120]]) ?>
             <?php if ($type === 'out' && $suppliers !== []): ?>

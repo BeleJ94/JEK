@@ -127,6 +127,49 @@
     $(amount).on('input', showBalance);
     showBalance();
 
+    // Recette « Vente » : on choisit la réservation à encaisser ; le montant dû se remplit dans la monnaie du compte (currency.js).
+    var saleBox = entry.querySelector('[data-tr-sale]');
+    if (saleBox) {
+      var sale = entry.elements.reservation_id;
+      var submit = entry.querySelector('[type="submit"]');
+      var onSale = function () { return entry.elements.category.value === 'sale'; };
+      var chosen = function () { return sale && sale.value !== '' ? sale.selectedOptions[0] : null; };
+      var applyKind = function () {
+        var on = onSale();
+        saleBox.hidden = !on;
+        if (sale) sale.disabled = !on;
+        ['label', 'counterpart'].forEach(function (name) {
+          var input = entry.elements[name];
+          input.disabled = on;
+          input.closest('.field').hidden = on;
+        });
+        submit.disabled = on && !sale; // aucune vente à encaisser
+        entry.toggleAttribute('data-fx-pay', on && !!chosen());
+      };
+      var applySale = function (keepAmount) {
+        applyKind();
+        var option = onSale() ? chosen() : null;
+        if (!option) {
+          entry.dataset.fxDue = '0';
+          saleBox.querySelectorAll('[data-fx-sim], [data-fx-hint]').forEach(function (el) { el.hidden = true; });
+          return;
+        }
+        entry.dataset.fxDue = option.dataset.due;
+        // Facture confiée par un autre site : son compte est imposé.
+        if (option.dataset.account && account.value !== option.dataset.account) account.value = option.dataset.account;
+        var code = currencies[account.value] || 'USD';
+        entry.dataset.fxFrom = code;
+        if (!keepAmount) {
+          var date = entry.elements.moved_on.value;
+          amount.value = code === 'USD' || Core.fxRate(window.JEK.fx.table(), code, date) ? Core.fxFromUsd(window.JEK.fx.table(), code, Number(option.dataset.due), date, true) : '';
+        }
+        amount.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      $(entry.elements.category).on('change', function () { applySale(false); });
+      $(sale).on('change', function () { applySale(false); });
+      applySale(amount.value !== '');
+    }
+
     // Le fournisseur n'a de sens que pour un achat.
     var supplier = entry.querySelector('[data-supplier-for]');
     var category = entry.elements.category;

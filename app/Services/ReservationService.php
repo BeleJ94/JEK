@@ -11,6 +11,7 @@ use App\Core\Validator;
 use App\Domain\Movement;
 use App\Domain\Currency;
 use App\Domain\Reservation;
+use App\Domain\Treasury;
 use App\Domain\StockSettings;
 use App\Repositories\CustomerRepository;
 use App\Repositories\InvoiceRepository;
@@ -288,6 +289,56 @@ final class ReservationService
 
             return $this->payLocked($r, $data, $paidOn, (int) $invoice['collect_account_id']);
         }));
+    }
+
+    /**
+     * Recette « Vente » saisie en trésorerie : le paiement d'une réservation, dans le compte choisi et dans sa monnaie. Mêmes
+     * règles et mêmes pièces (reçu, facture partielle) qu'un encaissement sur la fiche. Champs : reservation_id, account_id,
+     * amount, moved_on, document (référence du paiement).
+     *
+     * @return array{receipt: string, reservation: int, invoice: ?int}
+     */
+    public function paySale(array $input): array
+    {
+        $day = $this->day($input, 'moved_on');
+        if (!is_numeric($input['reservation_id'] ?? null)) {
+            throw ValidationException::withMessage('reservation_id', t('treasury.error_sale_choose'));
+        }
+        $data = Validator::validate($input, ['reservation_id' => 'int|min:1', 'account_id' => 'required|int|min:1', 'amount' => 'required|numeric|min:0.01|max:999999999', 'document' => 'string|max:60']);
+        $id = (int) $data['reservation_id'];
+        $accountId = (int) $data['account_id'];
+        $this->treasury->currencyOf($accountId); // compte hors de mes caisses : refusé
+        try {
+            $payment = $this->locked([self::RECEIPT_LOCK], fn (): int => $this->db->transaction(function () use ($id, $accountId, $data, $day): int {
+                $r = $this->reservations->lock($id);
+                if ($r === null) {
+                    // Réservation d'un autre site : seulement si sa facture est confiée à ce compte.
+                    $collect = $this->db->fetchValue('SELECT collect_account_id FROM invoices WHERE reservation_id = :r', ['r' => $id]);
+                    if (!$collect || !$this->sites->allowsAccount((int) $collect)) {
+                        throw ValidationException::withMessage('reservation_id', t('treasury.error_sale_choose'));
+                    }
+                    if ((int) $collect !== $accountId) {
+                        throw ValidationException::withMessage('account_id', t('treasury.error_sale_account'));
+                    }
+                    $r = $this->reservations->lockForCollection($id) ?? throw HttpException::notFound();
+                }
+                $kind = (string) $this->db->fetchValue('SELECT kind FROM treasury_accounts WHERE id = :a', ['a' => $accountId]);
+
+                return $this->payLocked($r, ['amount' => (float) $data['amount'], 'currency' => null, 'method' => Treasury::KIND_METHOD[$kind] ?? 'cash', 'reference' => $data['document']], $day, $accountId);
+            }));
+        } catch (ValidationException $e) {
+            // Le formulaire de trésorerie nomme sa date autrement.
+            if (isset($e->errors['paid_on'])) {
+                throw ValidationException::withMessage('moved_on', (string) $e->errors['paid_on']);
+            }
+            throw $e;
+        }
+
+        return [
+            'receipt' => (string) $this->db->fetchValue('SELECT receipt FROM reservation_payments WHERE id = :p', ['p' => $payment]),
+            'reservation' => $id,
+            'invoice' => ((int) $this->db->fetchValue('SELECT id FROM invoices WHERE reservation_id = :r', ['r' => $id])) ?: null,
+        ];
     }
 
     /** Versement sur une réservation verrouillée ; $accountId : compte imposé (facture transférée), sinon selon le mode. */

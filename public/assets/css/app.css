@@ -4189,6 +4189,9 @@ button.tr-account:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rg
 .tr-bars__fill--danger { background: var(--st-danger); }
 .tr-accounts-table td { vertical-align: middle; }
 .tr-accounts-table svg { width: 15px; height: 15px; vertical-align: -2px; }
+.tr-sale { display: grid; gap: .6rem; }
+.tr-sale .hint { margin: 0; font-size: .82rem; color: var(--text-muted); }
+.tr-sale .hint.text-danger { color: var(--danger); }
 .tr-switch a[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 
 /* ------------------------------------------------------------------ Composants « fx » (disposition Fiori, couleurs JEK)
