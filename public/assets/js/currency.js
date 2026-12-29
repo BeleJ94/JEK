@@ -2,6 +2,8 @@
  * Saisies en plusieurs monnaies ; le serveur refait tous les calculs (TreasuryService).
  *  - [data-fx-pay] : règlement d'un montant dû en dollars (data-fx-due). La monnaie vient d'une liste [data-fx-currency] ou du
  *    compte choisi (data-fx-accounts : { compte: monnaie }) ; en changer convertit le montant déjà saisi ;
+ *  - [data-fx-sim] : ce que le client doit payer dans chaque monnaie ; [data-fx-pick] choisit celle du paiement ;
+ *  - [data-fx-change] : somme remise en espèces et monnaie à rendre (aide au caissier, rien n'est envoyé) ;
  *  - [data-fx-transfer] : virement ; entre deux monnaies, la somme reçue apparaît avec le taux qu'elle représente ;
  *  - [data-fx-plan] : échéance, dans la monnaie de son compte ;
  *  - [data-fx-equiv] : prix ou coût d'un article, avec son équivalent en dollars au taux du jour.
@@ -46,7 +48,16 @@
     var code = payCurrency(form);
     if (unit) unit.textContent = Core.currencySymbolOf(code);
     if (!hint) return;
-    hint.hidden = code === USD;
+    var over = tooMuch(form);
+    var go = form.querySelector('[data-fx-go]');
+    if (go) go.closest('button').disabled = over;
+    hint.hidden = code === USD && !over;
+    if (over) {
+      hint.classList.add('text-danger');
+      hint.textContent = t('js.fx_over', { amount: show(Core.fxFromUsd(table(), code, Number(form.dataset.fxDue), dayOf(form), true), code) });
+      return;
+    }
+    hint.classList.remove('text-danger');
     if (code === USD) return;
     var rate = Core.fxRate(table(), code, dayOf(form));
     var value = parse(form.querySelector('[data-fx-amount]'));
@@ -63,6 +74,13 @@
     var due = Number(form.dataset.fxDue);
     return code !== USD && isFinite(due) && usd > due && usd <= due + 0.0501 ? due : usd;
   }
+  /** La somme saisie dépasse ce que le client doit. */
+  function tooMuch(form) {
+    var due = Number(form.dataset.fxDue);
+    var code = payCurrency(form);
+    if (!(due > 0) || (code !== USD && !Core.fxRate(table(), code, dayOf(form)))) return false;
+    return payUsd(form) > due + 0.001;
+  }
   function payConvert(form) {
     var input = form.querySelector('[data-fx-amount]');
     var from = form.dataset.fxFrom || USD;
@@ -73,10 +91,52 @@
     var day = dayOf(form);
     var due = Number(form.dataset.fxDue);
     var usd = Core.fxToUsd(table(), from, value, day);
-    if (isFinite(due) && Math.abs(usd - due) <= 0.05) usd = due;
+    // Jamais plus que ce qui est dû : une somme laissée dans une autre monnaie ne doit pas être convertie deux fois.
+    if (isFinite(due) && due > 0 && usd > due - 0.05) usd = due;
     if (to !== USD && !Core.fxRate(table(), to, day)) return;
     write(input, Core.fxFromUsd(table(), to, usd, day, true));
     input.dispatchEvent(new Event('input', { bubbles: true })); // les totaux de la page suivent
+  }
+
+  // ---- Ce que le client doit payer, dans chaque monnaie, et la monnaie à rendre
+  function simulate(form) {
+    var sim = form.querySelector('[data-fx-sim]');
+    if (!sim) return;
+    var due = Number(form.dataset.fxDue);
+    var day = dayOf(form);
+    var current = payCurrency(form);
+    sim.hidden = !(due > 0);
+    Array.prototype.forEach.call(sim.querySelectorAll('[data-fx-sim-row]'), function (row) {
+      var code = row.dataset.fxSimRow;
+      var entry = code === USD ? null : ((table()[code] || {}).rates || []).filter(function (r) { return r[0] <= day; })[0];
+      var known = code === USD || !!entry;
+      row.querySelector('[data-fx-sim-amount]').textContent = known ? show(Core.fxFromUsd(table(), code, due, day, true), code) : Core.currencySymbolOf(code);
+      var note = row.querySelector('[data-fx-sim-rate]');
+      if (note && table()[code]) {
+        note.textContent = known ? Core.fxSentence(table(), code, Number(entry[1]), locale) : t('js.fx_no_rate_short');
+        note.title = known ? t('js.fx_since', { day: Core.formatDate(entry[0], locale) }) : t('js.fx_no_rate');
+      }
+      row.classList.toggle('is-on', code === current);
+      if (row.dataset.fxPick) { row.setAttribute('aria-pressed', String(code === current)); row.disabled = !known; }
+    });
+    // Le bouton dit ce qui sera encaissé.
+    var go = form.querySelector('[data-fx-go]');
+    var asked = parse(form.querySelector('[data-fx-amount]'));
+    if (go) go.textContent = asked > 0 ? show(asked, current) : '';
+  }
+  function change(form) {
+    var box = form.querySelector('[data-fx-change]');
+    if (!box) return;
+    var method = form.querySelector('[name="method"], [name="deposit_method"]');
+    box.hidden = !!method && method.value !== 'cash';
+    var out = box.querySelector('[data-fx-change-out]');
+    var given = parse(box.querySelector('[data-fx-given]'));
+    var asked = parse(form.querySelector('[data-fx-amount]'));
+    var code = payCurrency(form);
+    if (!isFinite(given) || !isFinite(asked)) { out.textContent = ''; return; }
+    var left = Math.round((given - asked) * 100) / 100;
+    out.classList.toggle('text-danger', left < 0);
+    out.textContent = left === 0 ? t('js.fx_exact') : t(left > 0 ? 'js.fx_change' : 'js.fx_missing', { amount: show(Math.abs(left), code) });
   }
 
   // ---- Virement et change
@@ -132,7 +192,7 @@
   }
 
   function refresh(form) {
-    if (form.matches('[data-fx-pay]')) payHint(form);
+    if (form.matches('[data-fx-pay]')) { payHint(form); simulate(form); change(form); }
     if (form.matches('[data-fx-transfer]')) transfer(form);
     if (form.matches('[data-fx-plan]')) plan(form);
   }
@@ -152,6 +212,23 @@
       else if (/account_id$/.test(e.target.name)) form.elements.received.dataset.touched = '';
     }
     refresh(form);
+  });
+  $(document).on('click', '[data-fx-pick]', function () {
+    var form = this.closest('[data-fx-pay]');
+    var select = form && form.querySelector('[data-fx-currency]');
+    if (!select) return;
+    // Encaissement : la case annonce ce que le client doit, c'est ce montant qui est repris (un versement partiel se saisit ensuite).
+    var whole = form.hasAttribute('data-fx-whole');
+    if (!whole && select.value === this.dataset.fxPick) return;
+    select.value = this.dataset.fxPick;
+    if (whole) {
+      form.dataset.fxFrom = select.value;
+      write(form.querySelector('[data-fx-amount]'), Core.fxFromUsd(table(), select.value, Number(form.dataset.fxDue), dayOf(form), true));
+    }
+    // La somme remise était dans l'autre monnaie.
+    var given = form.querySelector('[data-fx-given]');
+    if (given) given.value = '';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
   });
   $(document).on('input change', '[data-fx-equiv]', function () { equiv(this); });
   document.querySelectorAll('[data-fx-equiv]').forEach(equiv);

@@ -47,7 +47,7 @@
   <li><span>18</span>Questions fréquentes</li>
 </ul>
 <div class="note"><b>Nouveautés de cette version</b>
-<strong>Commandes fournisseurs</strong> : commande, réceptions partielles, paiement en trésorerie (chapitre 7) · <strong>Paramètres</strong> : une page par répertoire (Sites, Dépôts, Catégories d'articles, Comptes de trésorerie) dans le menu Administration (chapitre 14) · <strong>Import des référentiels</strong> depuis le modèle Excel, avec aperçu avant import, et <strong>Réinitialisation</strong> sélective des données avec sauvegarde (chapitre 14) · page <strong>Mon mot de passe</strong> pour chaque utilisateur (chapitre 14) · <strong>Sites</strong> : chaque site regroupe ses dépôts, chaque utilisateur est rattaché à ses sites, et un sélecteur en haut de l'écran affiche un site ou tous (chapitres 2 et 14) · <strong>Transferts entre sites</strong> en deux temps : expédition, marchandise en transit, puis réception par le site destinataire (chapitre 6) · <strong>Trésorerie par site</strong> : chaque compte appartient à un site, et un virement peut aller vers le compte d'un autre site (chapitre 16) · <strong>Numéros par site</strong> en option : FAC-LSH-2026-0001 (chapitre 14) · <strong>Soldes entre sites</strong> : qui doit combien à qui, avec un règlement par virement (chapitre 16) · <strong>Facture à encaisser dans un autre site</strong> : la facture est confiée à un compte de l'autre site, qui la voit et l'encaisse (chapitre 9) · Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 3) · tableau de bord à cinq graphiques interactifs (chapitre 4) · panneau <strong>Tendance des ventes</strong> et fenêtres d'aperçu sur les listes (chapitre 5) · colonne <strong>Stock avant</strong> dans le journal des mouvements (chapitre 6) · connexion en deux étapes (type de compte, puis nom d'utilisateur ou e-mail) (chapitre 2) · rôle <strong>Audit</strong> et page <strong>Audit des mouvements</strong>, réservée au compte Audit (chapitre 15) · <strong>Trésorerie</strong> : tableau de bord (à traiter, courbe de liquidité détaillée au clic, échéances), répertoire des comptes avec exports et caisse du jour, mouvements et synthèse comparée à la période précédente, position avec point bas (chapitre 16).</div>
+<strong>Reçu de caisse</strong> pour chaque paiement, visible au dépôt et inscrit sur le bon de livraison (chapitres 9 et 10) · <strong>Demandes de sortie</strong> : une sortie sans vente attend l'accord de la Direction (chapitre 6) · <strong>Commandes fournisseurs</strong> : commande, réceptions partielles, paiement en trésorerie (chapitre 7) · <strong>Paramètres</strong> : une page par répertoire (Sites, Dépôts, Catégories d'articles, Comptes de trésorerie) dans le menu Administration (chapitre 14) · <strong>Import des référentiels</strong> depuis le modèle Excel, avec aperçu avant import, et <strong>Réinitialisation</strong> sélective des données avec sauvegarde (chapitre 14) · page <strong>Mon mot de passe</strong> pour chaque utilisateur (chapitre 14) · <strong>Sites</strong> : chaque site regroupe ses dépôts, chaque utilisateur est rattaché à ses sites, et un sélecteur en haut de l'écran affiche un site ou tous (chapitres 2 et 14) · <strong>Transferts entre sites</strong> en deux temps : expédition, marchandise en transit, puis réception par le site destinataire (chapitre 6) · <strong>Trésorerie par site</strong> : chaque compte appartient à un site, et un virement peut aller vers le compte d'un autre site (chapitre 16) · <strong>Numéros par site</strong> en option : FAC-LSH-2026-0001 (chapitre 14) · <strong>Soldes entre sites</strong> : qui doit combien à qui, avec un règlement par virement (chapitre 16) · <strong>Facture à encaisser dans un autre site</strong> : la facture est confiée à un compte de l'autre site, qui la voit et l'encaisse (chapitre 9) · Rôle <strong>Financier</strong> et Magasinier limité aux quantités (chapitre 3) · tableau de bord à cinq graphiques interactifs (chapitre 4) · panneau <strong>Tendance des ventes</strong> et fenêtres d'aperçu sur les listes (chapitre 5) · colonne <strong>Stock avant</strong> dans le journal des mouvements (chapitre 6) · connexion en deux étapes (type de compte, puis nom d'utilisateur ou e-mail) (chapitre 2) · rôle <strong>Audit</strong> et page <strong>Audit des mouvements</strong>, réservée au compte Audit (chapitre 15) · <strong>Trésorerie</strong> : tableau de bord (à traiter, courbe de liquidité détaillée au clic, échéances), répertoire des comptes avec exports et caisse du jour, mouvements et synthèse comparée à la période précédente, position avec point bas (chapitre 16).</div>
 
 <!-- 1 -->
 <h1><span class="n">1</span>Présentation du logiciel</h1>
@@ -131,7 +131,8 @@
   <tr><td>Voir les réservations et leurs bons de livraison</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
   <tr><td>Menu Livraisons : liste « À livrer » et liste des bons</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td></tr>
   <tr><td>Voir les prix, montants et factures</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-  <tr><td>Enregistrer une entrée, une sortie, un transfert, un déclassement</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Enregistrer une entrée, un transfert, un déclassement ; demander une sortie hors vente</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td></tr>
+  <tr><td>Accepter ou refuser une sortie hors vente</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
   <tr><td>Livrer, déposer un bon signé, enregistrer un retour</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td></tr>
   <tr><td>Réserver, annuler une réservation</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td></tr>
   <tr><td>Encaisser un paiement, modifier les montants d'une facture</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td></tr>
@@ -250,10 +251,23 @@
 <ol class="steps">
   <li>Menu Mouvements, nouveau mouvement, type <b>Sortie</b>, motif <b>Vente</b>.</li>
   <li>Choisissez le dépôt. Les réservations à livrer s'affichent à la place des articles, sans aucun montant.</li>
-  <li>Cliquez sur celle du client, vérifiez les quantités (diminuez-les pour une livraison partielle) et la date, puis <b>Livrer</b>.</li>
+  <li>Cliquez sur celle du client, vérifiez les quantités (diminuez-les pour une livraison partielle), le reçu de caisse et la date, puis <b>Livrer</b>.</li>
 </ol>
-<p>Le stock sort et le bon de livraison est créé, exactement comme depuis le menu Livraisons (chapitre 10). Une réservation en attente de paiement est visible, mais ne se livre pas.</p>
+<p>La recherche accepte aussi le <strong>numéro du reçu de caisse</strong> présenté par le client. Le stock sort et le bon de livraison est créé, exactement comme depuis le menu Livraisons (chapitre 10). Une réservation en attente de paiement est visible, mais ne se livre pas.</p>
 <div class="note warn"><b>Pas de réservation, pas de vente</b>Si le client n'est pas dans la liste, demandez au Financier de créer sa réservation. N'utilisez pas le motif « Autre » : la vente n'aurait ni client ni facture, et la marchandise pourrait sortir deux fois.</div>
+<h2>Sortir sans vente : la demande à la Direction <span class="new">NOUVEAU</span></h2>
+<p>Consommation interne, perte, péremption, destruction : ces sorties n'ont ni client ni reçu de caisse. Elles demandent l'accord de la <strong>Direction</strong>, en bon comme en mauvais état.</p>
+<figure><img src="img/demandes-sortie.png" alt=""><figcaption>Mouvements › Demandes de sortie, vu par la Direction : accepter ou refuser chaque demande (données d'exemple).</figcaption></figure>
+<ol class="steps">
+  <li><b>Le Magasinier demande</b> : nouveau mouvement, type Sortie, motif, articles et quantités, puis <b>Envoyer la demande</b>. Avec le motif « Autre », une note est obligatoire. Le stock ne bouge pas.</li>
+  <li><b>La Direction décide</b> : la cloche et une pastille signalent la demande. Elle l'accepte, ou la refuse en donnant la raison.</li>
+  <li><b>Après l'accord</b>, le stock sort à la date du jour et le bon de sortie est créé. Le Magasinier l'ouvre depuis les demandes traitées et remet la marchandise.</li>
+</ol>
+<ul>
+  <li>Tant que la Direction n'a pas décidé, le Magasinier peut retirer sa demande.</li>
+  <li>Une demande ne met pas le stock de côté : s'il a été réservé entre-temps, l'accord est refusé par le logiciel.</li>
+  <li>Une sortie saisie par la Direction est enregistrée directement. Les transferts entre dépôts ne demandent pas d'accord.</li>
+</ul>
 <div class="note"><b>Coût d'achat</b>À chaque entrée d'achat, le coût unitaire saisi met à jour le coût moyen pondéré de l'article, qui sert à valoriser le stock. Le Magasinier saisit les quantités ; le coût est vu et renseigné par la Direction. Si l'achat est en francs ou en euros, choisissez la <strong>Monnaie des coûts</strong> : elle vaut pour toute l'entrée. Les coûts sont convertis en dollars au taux de la date du mouvement, et le bon garde les deux montants.</div>
 <h2>Transferts entre sites <span class="new">NOUVEAU</span></h2>
 <figure><img src="img/transfert.png" alt=""><figcaption>Un transfert en transit : le site d'arrivée contrôle les quantités reçues et valide ; tant que rien n'est reçu, l'expédition peut être annulée.</figcaption></figure>
@@ -362,11 +376,18 @@
 <p>L'encaissement est fait par la Direction ou le Financier.</p>
 <ol class="steps">
   <li>Ouvrez la réservation ou sa facture.</li>
-  <li>Dans le bloc Paiements, saisissez le montant (le reste à payer est proposé), le mode de paiement, la date et la référence du paiement.</li>
-  <li>Cliquez sur Encaisser.</li>
+  <li>Dans le bloc Paiements, saisissez le montant (le reste à payer est proposé), et le mode de paiement. La date (aujourd'hui) et la référence se changent dans <b>Monnaie à rendre, date, référence</b>.</li>
+  <li>Cliquez sur Encaisser. Le reçu de caisse s'ouvre, prêt à imprimer.</li>
 </ol>
 <p>Modes de paiement : espèces, mobile money, virement, chèque, autre. Une facture peut recevoir autant de paiements que nécessaire, avant la livraison, ou après si la livraison à crédit est autorisée (chapitre 10).</p>
 <p>Chaque paiement entre aussitôt en <strong>trésorerie</strong>, dans le compte de son mode de paiement et de sa monnaie (chapitre 16).</p>
+<h2>Le reçu de caisse <span class="new">NOUVEAU</span></h2>
+<figure><img src="img/recu-caisse.png" alt=""><figcaption>Un reçu de caisse : numéro, facture, caisse, somme reçue et reste à payer (données d'exemple).</figcaption></figure>
+<p>Chaque paiement, même partiel, reçoit un numéro : <strong>REC-2026-0001</strong>. Le dépôt voit aussitôt ce numéro, la date et la caisse, sans aucun montant. Il n'y a donc rien à envoyer : le client peut présenter son reçu imprimé, ou simplement donner son nom.</p>
+<ul>
+  <li>Le reçu se réimprime depuis le bloc Paiements de la réservation ou de la facture.</li>
+  <li>Les paiements déjà enregistrés ont aussi reçu leur numéro.</li>
+</ul>
 <h2>Une facture avec des prix en francs ou en euros <span class="new">NOUVEAU</span></h2>
 <figure><img src="img/facture-devise.png" alt=""><figcaption>100 savons à 500 FC : le prix en francs, le taux gardé par la facture, le total en dollars et en francs (chiffres d'exemple).</figcaption></figure>
 <p>Un article dont le prix est en francs apparaît en francs sur la facture, avec le taux utilisé. Les totaux sont en dollars. Si tous les prix sont dans la même monnaie, le total est aussi donné dans cette monnaie, sur la ligne « Au taux de la facture ».</p>
@@ -376,18 +397,25 @@
 </ul>
 <div class="note warn"><b>Paiement un autre jour</b>Le reste à payer est en dollars. Si le taux a changé entre la réservation et le paiement, la somme à payer en francs change aussi.</div>
 <h2>Recevoir des francs ou des euros <span class="new">NOUVEAU</span></h2>
-<figure><img src="img/paiement-francs.png" alt=""><figcaption>Paiement en francs : la somme remise par le client, ce qu'elle règle en dollars et le taux utilisé (chiffres d'exemple).</figcaption></figure>
-<p>Le total de la facture reste en <strong>dollars</strong>, mais le client peut payer en francs ou en euros. À côté du montant, choisissez <b>$</b>, <b>FC</b> ou <b>€</b> : le reste à payer est converti au taux du jour. Si le client donne moins, saisissez la somme reçue ; l'écran indique ce qu'elle règle en dollars.</p>
+<figure><img src="img/paiement-francs.png" alt=""><figcaption>Bloc Paiements : une case par monnaie ; le bouton rappelle la somme qui sera encaissée (chiffres d'exemple).</figcaption></figure>
+<p>Le total de la facture reste en <strong>dollars</strong>, mais le client peut payer en francs ou en euros. Le cadre <strong>Le client doit payer</strong> donne la somme dans chaque monnaie, avec le taux et sa date : vous pouvez l'annoncer avant d'encaisser.</p>
+<ol class="steps">
+  <li>Cliquez sur la case de la monnaie. Le montant est converti au taux du jour.</li>
+  <li>Si le client ne paie qu'une partie, corrigez le montant ; l'écran indique ce qu'il règle en dollars.</li>
+  <li>Pour la monnaie à rendre, ouvrez <b>Monnaie à rendre, date, référence</b> et saisissez la somme remise par le client, dans la même monnaie : l'écran indique ce qu'il faut rendre, ou ce qui manque. Cette aide n'est pas enregistrée.</li>
+  <li>Cliquez sur Encaisser.</li>
+</ol>
 <ul>
   <li>Une même facture peut être payée en plusieurs monnaies, versement après versement.</li>
   <li>Le taux est celui de la <strong>date du paiement</strong>. Il est gardé avec le versement et ne change plus. Seule la Direction saisit les taux.</li>
   <li>La fiche et la facture partielle montrent la somme reçue, le taux et sa valeur en dollars.</li>
-  <li>L'acompte d'une nouvelle réservation se saisit de la même façon.</li>
+  <li>Une nouvelle réservation affiche aussi le total à payer dans chaque monnaie, avant l'enregistrement. L'acompte se saisit de la même façon.</li>
+  <li>La facture, à l'écran et imprimée, rappelle le <strong>reste à payer</strong> en francs et en euros au taux du jour. Si le taux change, réimprimez-la.</li>
 </ul>
-<div class="note"><b>Une monnaie n'est pas proposée ?</b>Il faut un taux saisi, une caisse dans cette monnaie sur le site de la facture, et que cette caisse soit cochée sur votre fiche d'utilisateur.</div>
+<div class="note"><b>Une monnaie n'est pas proposée ?</b>L'écran dit ce qui manque, avec un lien pour la Direction. Il faut un taux saisi, une caisse dans cette monnaie sur le site de la facture, et que cette caisse soit cochée sur votre fiche d'utilisateur.</div>
 <h2>La facture partielle <span class="new">NOUVEAU</span></h2>
-<p>Quand le client ne paie qu'une partie, le logiciel crée une <strong>facture partielle</strong> et l'ouvre aussitôt. Son numéro est celui de la facture suivi du rang du versement : <strong>FAC-2026-0001-1</strong>, puis <strong>FAC-2026-0001-2</strong>. Elle indique le montant versé ce jour, les versements précédents et le <strong>reste à payer</strong>. Le dernier versement donne un document marqué <strong>Soldée</strong>.</p>
-<figure><img src="img/facture-partielle.png" alt=""><figcaption>Bloc Paiements : chaque versement porte le numéro de sa facture partielle, le reste à payer ce jour-là et un bouton pour l'imprimer.</figcaption></figure>
+<p>Quand le client ne paie qu'une partie, le logiciel crée aussi une <strong>facture partielle</strong>, à ouvrir depuis le bloc Paiements. Son numéro est celui de la facture suivi du rang du versement : <strong>FAC-2026-0001-1</strong>, puis <strong>FAC-2026-0001-2</strong>. Elle indique le montant versé ce jour, les versements précédents et le <strong>reste à payer</strong>. Le dernier versement donne un document marqué <strong>Soldée</strong>.</p>
+<figure><img src="img/facture-partielle.png" alt=""><figcaption>Bloc Paiements : chaque versement porte le numéro de son reçu et de sa facture partielle, avec un bouton pour imprimer chacun.</figcaption></figure>
 <ul>
   <li>Elle se réimprime à tout moment depuis le bloc Paiements de la facture ou de la réservation.</li>
   <li>Une fois émise, elle ne change plus, même après un autre versement ou une modification de la facture.</li>
@@ -409,20 +437,21 @@
 </ul>
 <h2>La liste « À livrer » <span class="new">NOUVEAU</span></h2>
 <figure><img src="img/a-livrer.png" alt=""><figcaption>Menu Livraisons, vu par le Magasinier : ce qui peut partir, et ce qui attend le paiement.</figcaption></figure>
-<p>Dès qu'une réservation est enregistrée, elle apparaît en haut du menu <b>Livraisons</b> : numéro de facture, client, quantités restantes, dépôt et état du paiement. Le menu porte une pastille avec le nombre de réservations à livrer, et la cloche le signale. <b>Il n'est pas nécessaire d'imprimer la facture</b> : le client donne son nom ou son numéro de facture. Le seul papier à signer est le bon de livraison.</p>
+<p>Dès qu'une réservation est enregistrée, elle apparaît en haut du menu <b>Livraisons</b> : numéro de facture, client, quantités restantes, dépôt et état du paiement. Le menu porte une pastille avec le nombre de réservations à livrer, et la cloche le signale. <b>Il n'est pas nécessaire d'imprimer la facture</b> : le client donne son nom, ou présente son reçu de caisse dont vous tapez le numéro dans la recherche. Le seul papier à signer est le bon de livraison.</p>
 <ul>
   <li><b>À livrer</b> : la réservation est entièrement payée, ou la livraison à crédit est autorisée.</li>
   <li><b>En attente</b> : il reste un solde et personne n'a autorisé la livraison à crédit. Le logiciel refuse de livrer.</li>
 </ul>
 <h2>Livrer à crédit <span class="new">NOUVEAU</span></h2>
 <figure><img src="img/livraison-credit.png" alt=""><figcaption>Carte « Livraison à crédit » de la facture et de la réservation.</figcaption></figure>
-<p>Quand le client n'a pas tout payé, le <b>Financier</b> ou la <b>Direction</b> décide si la marchandise peut partir : carte <b>Livraison à crédit</b> de la facture ou de la réservation, bouton <b>Autoriser la livraison à crédit</b>. On peut aussi cocher la case dès la nouvelle réservation. L'autorisation se retire tant que tout n'est pas livré. Le client garde son solde à payer, et chaque décision est notée dans le journal d'activité.</p>
+<p>Quand le client n'a pas tout payé, le <b>Financier</b> ou la <b>Direction</b> décide si la marchandise peut partir : ouvrez le volet <b>Livraison à crédit</b> de la facture ou de la réservation, puis cliquez sur <b>Autoriser la livraison à crédit</b>. On peut aussi cocher la case dès la nouvelle réservation. L'autorisation se retire tant que tout n'est pas livré. L'accord porte un numéro, <strong>ACC-2026-0001</strong>, qui remplace le reçu de caisse pour le dépôt. Le client garde son solde à payer, et chaque décision est notée dans le journal d'activité.</p>
 <h2>Livrer</h2>
 <ol class="steps">
   <li>Menu Livraisons, liste « À livrer » : ouvrez la réservation, bloc Livrer.</li>
   <li>Le reste à livrer de chaque article est proposé. Pour une livraison partielle, modifiez les quantités ; mettez 0 pour ne pas livrer un article cette fois.</li>
   <li>Indiquez la date et cliquez sur Livrer. Le bon de livraison est créé.</li>
 </ol>
+<p>Le bon de livraison garde la <strong>preuve de paiement</strong> : les numéros des reçus, ou celui de l'accord de crédit. Pour savoir si un reçu a déjà servi, tapez son numéro dans la liste des bons de livraison.</p>
 <h2>Faire signer et déposer le bon</h2>
 <p>Depuis la fiche réservation, chaque bon de livraison a ses boutons : <b>Bon</b> (aperçu à imprimer), puis <b>Faire signer</b> tant qu'il n'est pas signé. Ce bouton ouvre une fenêtre en deux temps : ① imprimer le bon à faire signer, ② déposer le bon signé (scan ou photo) avec le nom du signataire. Une fois déposé, le bouton devient <b>Bon signé</b>, qui l'ouvre dans la fenêtre d'aperçu.</p>
 <figure><img src="img/faire-signer.png" alt=""><figcaption>« Faire signer » : imprimer le bon, puis déposer le bon signé.</figcaption></figure>
@@ -453,13 +482,14 @@
 
 <!-- 12 -->
 <h1><span class="n">12</span>Documents imprimés</h1>
-<p>La facture, le bon de livraison, l'avoir et les bons de stock s'impriment en PDF depuis leur fiche. Tous ont la même présentation : le logo de l'entreprise en haut à gauche, le type et le numéro du document à droite, les lignes d'articles, les totaux, puis les cadres de signature.</p>
+<p>La facture, le reçu de caisse, le bon de livraison, l'avoir et les bons de stock s'impriment en PDF depuis leur fiche. Tous ont la même présentation : le logo de l'entreprise en haut à gauche, le type et le numéro du document à droite, les lignes d'articles, les totaux, puis les cadres de signature.</p>
 <figure><img src="img/bon-imprime.png" alt=""><figcaption>Un bon d'entrée imprimé : logo, articles reçus, valeur du bon et trois cadres de signature.</figcaption></figure>
 <h2>Qui signe quoi</h2>
 <p>Chaque cadre porte le rôle du signataire, le nom du dépôt, du fournisseur ou du client quand il est connu, puis les lignes « Nom » et « Date » et la place pour la signature et le cachet.</p>
 <table>
   <tr><th>Document</th><th>Cadres de signature</th></tr>
   <tr><td>Facture, facture partielle</td><td>Établi par · Le client</td></tr>
+  <tr><td>Reçu de caisse</td><td>Le caissier · Le client</td></tr>
   <tr><td>Bon de livraison</td><td>Livré par (dépôt) · Reçu par le client</td></tr>
   <tr><td>Avoir</td><td>Établi par · Le client</td></tr>
   <tr><td>Bon d'entrée</td><td>Remis par (fournisseur) · Reçu par (dépôt) · Approuvé par</td></tr>
@@ -714,6 +744,7 @@
   <tr><td>Une réservation livrée, même en partie, ne s'annule plus.</td><td>La marchandise est chez le client : on passe par un retour et un avoir.</td></tr>
   <tr><td>Un article qui a un historique se désactive, il ne se supprime pas.</td><td>Les mouvements et factures passés doivent rester lisibles.</td></tr>
   <tr><td>Un dépôt non vide ne se désactive pas.</td><td>Son stock deviendrait invisible.</td></tr>
+  <tr><td>Rien ne sort sans reçu de caisse, accord de crédit ou accord de la Direction.</td><td>Le dépôt et la caisse se contrôlent l'un l'autre.</td></tr>
   <tr><td>Le Magasinier ne voit que des quantités.</td><td>Les prix, coûts et paiements restent à la Direction et au Financier.</td></tr>
 </table>
 
@@ -725,12 +756,13 @@
   <div><strong>Le logiciel refuse ma réservation.</strong>La quantité demandée dépasse le stock non réservé du dépôt. Vérifiez la fiche de l'article : le stock est peut-être dans un autre dépôt (faites un transfert) ou déjà réservé.</div>
   <div><strong>Le client paie avant d'être livré. Que faire ?</strong>Encaissez normalement depuis la réservation ou la facture. La livraison se fera ensuite.</div>
   <div><strong>Je suis Magasinier et je ne peux pas livrer une réservation.</strong>Elle n'est pas entièrement payée. Demandez au Financier d'encaisser le solde ou d'autoriser la livraison à crédit.</div>
+  <div><strong>Je suis Magasinier et ma sortie n'a pas changé le stock.</strong>C'est une demande : elle attend l'accord de la Direction (chapitre 6). Pour une vente, choisissez le motif « Vente ».</div>
   <div><strong>Le prix convenu a changé après la réservation.</strong>Ouvrez la facture et modifiez le prix unitaire ou la remise de la ligne. Les totaux sont recalculés.</div>
   <div><strong>Le client ne prend qu'une partie de sa commande.</strong>Livrez les quantités remises aujourd'hui. Le reste demeure réservé et fera l'objet d'un autre bon de livraison.</div>
   <div><strong>J'ai déposé le mauvais fichier comme bon signé.</strong>Déposez le bon fichier sur le même bon : il remplace le précédent.</div>
   <div><strong>Le stock du logiciel ne correspond pas au comptage.</strong>Faites un mouvement d'inventaire avec la quantité réellement comptée. L'écart est tracé.</div>
   <div><strong>De la marchandise est abîmée en dépôt.</strong>Faites un déclassement : elle passe en mauvais état et n'est plus proposée à la vente.</div>
-  <div><strong>Je me suis trompé dans un bon d'entrée.</strong>Le bon ne se modifie pas. Faites une sortie de la quantité en trop (ou un inventaire) : un second bon corrige le premier.</div>
+  <div><strong>Je me suis trompé dans un bon d'entrée.</strong>Le bon ne se modifie pas. Demandez une sortie de la quantité en trop (ou un inventaire à la Direction) : un second bon corrige le premier.</div>
   <div><strong>Quels articles réapprovisionner en priorité ?</strong>Ceux de forte demande dans le panneau Tendance des ventes (chapitre 5), surtout s'ils sont en hausse et que leur stock disponible est bas.</div>
   <div><strong>Pourquoi la valeur passée du stock a-t-elle changé ?</strong>Elle est recalculée au coût actuel des articles : si un coût a été modifié, les jours anciens le sont aussi (chapitre 4).</div>
   <div><strong>Où retrouver le bon d'un mouvement ?</strong>Dans Mouvements › Bons de stock, ou depuis la fiche de l'article : le numéro du bon figure sur chaque mouvement.</div>

@@ -26,6 +26,7 @@ final class SalesDocuments
                 [t('fields.delivered_on'), format_date($note['delivered_on']), true],
                 [t('entity.reservation'), $r['reference'], false],
                 $r['customer_ref'] ? [t('fields.customer_ref'), $r['customer_ref'], false] : null,
+                ($note['proof'] ?? null) ? [t('receipts.proof'), $note['proof'], false] : null,
                 [t('fields.warehouse_id'), $r['warehouse_name'], false],
             ])),
             'head' => ['#', t('fields.product_id'), t('deliveries.ordered'), t('deliveries.delivered')],
@@ -87,6 +88,29 @@ final class SalesDocuments
     public static function paymentLabel(array $p): string
     {
         return implode(' · ', array_filter([t('payment_method.' . $p['method']), (string) $p['reference'], payment_currency_note($p)]));
+    }
+
+    /** Reçu de caisse d'un versement : le client le garde et le présente au dépôt ; le dépôt en voit déjà le numéro. */
+    public static function receipt(array $r, array $p): array
+    {
+        $note = payment_currency_note($p);
+        $balance = $p['partial'] !== null ? (float) $p['partial']['balance'] : null;
+
+        return self::base($r, t('receipts.word'), (string) $p['receipt'], t('receipts.stamp'), 'paid', t('receipts.from')) + [
+            'meta' => array_values(array_filter([
+                [t('partials.paid_on'), format_date($p['paid_on']), true],
+                $r['invoice_reference'] ? [t('entity.invoice'), $r['invoice_reference'], false] : null,
+                [t('entity.reservation'), $r['reference'], false],
+                $p['account_name'] ? [t('receipts.account'), $p['account_name'], false] : null,
+                [t('fields.warehouse_id'), $r['warehouse_name'], false],
+            ])),
+            'head' => ['#', t('receipts.line'), '', t('js.amount')],
+            'lines' => [['no' => '1', 'label' => t('receipts.for', ['invoice' => $r['invoice_reference'] ?? $r['reference']]), 'sub' => self::paymentLabel($p), 'visits' => '', 'amount' => format_money($p['amount'])]],
+            'notes' => [$balance !== null && $balance > 0 ? t('receipts.note_partial') : t('receipts.note', ['warehouse' => $r['warehouse_name']])],
+            'totals' => $balance !== null && $balance > 0 ? [[t('invoices.balance'), format_money($balance)]] : [],
+            'due' => [t('receipts.received'), $note !== '' ? format_currency($p['received'], $p['currency']) : format_money($p['amount'])],
+            'footer' => $p['receipt'] . ' · ' . format_date($p['paid_on']),
+        ] + self::signatures([[t('receipts.cashier'), (string) ($p['user_name'] ?? '')], [t('sign.customer'), $r['customer_name']]]);
     }
 
     /**

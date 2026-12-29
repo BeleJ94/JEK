@@ -14,6 +14,7 @@ $returned = array_sum(array_map(static fn (array $l): float => (float) $l['retur
 $returnable = array_sum(array_map(static fn (array $l): float => max(0.0, (float) $l['returnable']), $lines));
 $docs = [];
 foreach ($amounts ? $payments : [] as $p) {
+    $docs['receipt-' . $p['id']] = \App\Controllers\SalesDocuments::receipt($r, $p) + ['company' => $company];
     if ($p['partial'] !== null) {
         $docs['partial-' . $p['id']] = \App\Controllers\SalesDocuments::partial($p) + ['company' => $company];
     }
@@ -217,6 +218,15 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, '.', '
     </div>
 
     <div class="sd-show__side">
+        <?php if (!$amounts) { echo $view->partial('partials/payment_proof', ['r' => $r, 'payments' => $payments]); } ?>
+
+        <?php if ($amounts): ?>
+        <section class="card sd-side" id="sd-payments">
+            <h2><i data-lucide="hand-coins"></i><?= e(t('invoices.payments')) ?><?php if ($payments !== []): ?> <span class="badge badge--muted"><?= e(count($payments)) ?></span><?php endif; ?></h2>
+            <?= $view->partial('reservations/payments', ['r' => $r, 'payments' => $payments, 'balance' => $balance, 'canPay' => $canPay && !$cancelled && $balance > 0, 'invoiceId' => null, 'currencies' => $currencies, 'currencyStates' => $currencyStates, 'rates' => $rates]) ?>
+        </section>
+        <?php endif; ?>
+
         <section class="card sd-side">
             <h2><i data-lucide="info"></i><?= e(t('products.details')) ?></h2>
             <dl class="dl">
@@ -231,17 +241,9 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, '.', '
         </section>
 
         <?= $view->partial('partials/credit_delivery', ['r' => $r, 'canCredit' => $canCredit, 'invoiceId' => null]) ?>
-
-        <?php if ($amounts): ?>
-        <section class="card sd-side" id="sd-payments">
-            <h2><i data-lucide="hand-coins"></i><?= e(t('invoices.payments')) ?> <span class="badge badge--muted"><?= e(count($payments)) ?></span></h2>
-            <?= $view->partial('reservations/payments', ['r' => $r, 'payments' => $payments, 'balance' => $balance, 'canPay' => $canPay && !$cancelled && $balance > 0, 'invoiceId' => null, 'currencies' => $currencies, 'rates' => $rates]) ?>
-        </section>
-        <?php endif; ?>
-
         <?php if ($canManage && $open && $delivered <= 0): ?>
-        <section class="card sd-side">
-            <h2><i data-lucide="ban"></i><?= e(t('reservations.cancel')) ?></h2>
+        <details class="card sd-side sd-fold" id="sd-cancel"<?= field_error('cancel_reason') ? ' open' : '' ?>>
+            <summary><i data-lucide="ban"></i><?= e(t('reservations.cancel')) ?></summary>
             <p class="muted sd-side__hint"><?= e(t($totals['paid'] > 0 ? 'reservations.cancel_hint_paid' : 'reservations.cancel_hint')) ?></p>
             <form method="post" action="<?= e(url("/reservations/$id/cancel")) ?>" class="form" data-live data-confirm-kind="delete" data-confirm-title="<?= e(t('reservations.cancel')) ?>"
                   data-confirm="<?= e(t('reservations.cancel_confirm', ['reference' => $r['reference']])) ?>">
@@ -249,7 +251,7 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, '.', '
                 <?= $view->partial('partials/field', ['name' => 'cancel_reason', 'labelKey' => 'fields.cancel_reason', 'value' => old('cancel_reason'), 'required' => true, 'attrs' => ['maxlength' => 255]]) ?>
                 <div class="form-actions"><button type="submit" class="btn btn--danger"><i data-lucide="ban"></i><?= e(t('reservations.cancel')) ?></button></div>
             </form>
-        </section>
+        </details>
         <?php endif; ?>
     </div>
 </div>

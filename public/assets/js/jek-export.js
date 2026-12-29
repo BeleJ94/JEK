@@ -453,12 +453,19 @@
     });
     content.push({ unbreakable: true, margin: [0, 16, 0, 0], columnGap: 24, columns: [
       { stack: notes },
-      { width: 205, stack: [
+      // Sans total (reçu d'une facture soldée), pas de tableau : pdfmake refuse un tableau vide.
+      { width: 205, stack: (data.totals.length ? [
         { table: { widths: ['*', 'auto'], body: data.totals.map(function (r) { return [{ text: r[0], color: '#5B6573' }, { text: r[1], bold: true, alignment: 'right', noWrap: true }]; }) },
-          layout: { hLineWidth: function () { return 0; }, vLineWidth: function () { return 0; }, paddingLeft: function () { return 10; }, paddingRight: function () { return 10; }, paddingTop: function () { return 4; }, paddingBottom: function () { return 4; } }, fontSize: 10 },
+          layout: { hLineWidth: function () { return 0; }, vLineWidth: function () { return 0; }, paddingLeft: function () { return 10; }, paddingRight: function () { return 10; }, paddingTop: function () { return 4; }, paddingBottom: function () { return 4; } }, fontSize: 10 }
+      ] : []).concat([
         { margin: [0, 4, 0, 0], table: { widths: ['*', 'auto'], body: [[{ text: data.due[0], color: '#FFFFFF', fillColor: dueFill }, { text: data.due[1], color: '#FFFFFF', fillColor: dueFill, bold: true, alignment: 'right', noWrap: true }]] },
           layout: { hLineWidth: function () { return 0; }, vLineWidth: function () { return 0; }, paddingLeft: function () { return 10; }, paddingRight: function () { return 10; }, paddingTop: function () { return 8; }, paddingBottom: function () { return 8; } }, fontSize: 12 }
-      ] }
+      ]).concat(data.equivalents ? [
+        // Reste à payer dans les autres monnaies, au taux du jour de l'impression.
+        { text: data.equivalents.title, fontSize: 8, color: '#6B7280', margin: [10, 6, 10, 0] },
+        { table: { widths: ['*', 'auto'], body: data.equivalents.rows.map(function (r) { return [{ text: r[0], color: '#6B7280', fontSize: 8.5 }, { text: r[1], bold: true, alignment: 'right', noWrap: true }]; }) },
+          layout: { hLineWidth: function () { return 0; }, vLineWidth: function () { return 0; }, paddingLeft: function () { return 10; }, paddingRight: function () { return 10; }, paddingTop: function () { return 3; }, paddingBottom: function () { return 3; } }, fontSize: 10 }
+      ] : []) }
     ] });
 
     // Cadres de signature (data.signatures : [[titre, précision]]) : nom, date, puis l'espace pour signer et tamponner.
@@ -534,7 +541,19 @@
 
   /** PDF généré en Blob (aperçu dans une modale avant téléchargement ou impression). */
   function pdfBlob(pdfMake, doc) {
-    return new Promise(function (resolve) { pdfMake.createPdf(pdfSafe(doc)).getBlob(resolve); });
+    return new Promise(function (resolve, reject) {
+      // pdfmake ne signale pas un échec de mise en page : sans cette écoute, l'attente ne finirait jamais.
+      var fail = function (event) {
+        if (!/pdfmake/i.test(String((event.reason && event.reason.stack) || event.reason))) return;
+        window.removeEventListener('unhandledrejection', fail);
+        reject(event.reason);
+      };
+      window.addEventListener('unhandledrejection', fail);
+      pdfMake.createPdf(pdfSafe(doc)).getBlob(function (blob) {
+        window.removeEventListener('unhandledrejection', fail);
+        resolve(blob);
+      });
+    });
   }
 
   // --- Navigateur -----------------------------------------------------------

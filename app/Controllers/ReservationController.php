@@ -80,6 +80,7 @@ final class ReservationController extends Controller
             'lines' => is_array(old('lines')) ? old('lines') : [],
             'canCredit' => $this->user()->can('credit.approve'),
             'currencies' => $this->treasury->paymentCurrencies(null),
+            'currencyStates' => $this->treasury->currencyStates(null),
             'rates' => $this->treasury->rates(),
         ]);
     }
@@ -116,7 +117,8 @@ final class ReservationController extends Controller
             'canManage' => $this->user()->can('reservations.manage'),
             'canDeliver' => $this->user()->can('deliveries.manage'),
             'canPay' => $this->user()->can('payments.manage'),
-            'currencies' => $this->treasury->paymentCurrencies($this->treasury->reservationSite((int) $reservation['id'])),
+            'currencies' => $this->treasury->paymentCurrencies($site = $this->treasury->reservationSite((int) $reservation['id'])),
+            'currencyStates' => $this->treasury->currencyStates($site),
             'rates' => $this->treasury->rates(),
             'canCredit' => $this->user()->can('credit.approve'),
             'canInvoice' => $this->user()->can('invoices.manage'),
@@ -127,9 +129,9 @@ final class ReservationController extends Controller
 
     public function pay(Request $request, array $params): Response
     {
-        $partial = $this->service->pay($this->id($params), $request->body);
+        $payment = $this->service->pay($this->id($params), $request->body);
 
-        return $this->saved($request, $this->back($request, $params), t('reservations.paid_saved'), false, $partial !== null ? 'partial-' . $partial : null);
+        return $this->saved($request, $this->back($request, $params), t('reservations.paid_saved'), false, 'receipt-' . $payment);
     }
 
     public function deliver(Request $request, array $params): Response

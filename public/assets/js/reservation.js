@@ -134,6 +134,7 @@
     total('balance').textContent = money(Math.max(0, ttc - paid));
     deposit.classList.toggle('is-invalid', paid > ttc + 0.001);
     form.dataset.total = String(ttc);
+    if (window.JEK.fx) window.JEK.fx.refresh(form); // montant à payer dans chaque monnaie
   }
 
   // ---- Sélecteur d'articles : recherche tolérante (mots dans n'importe quel ordre, sans accents), stock du dépôt en direct.
@@ -265,7 +266,6 @@
     var day = form.querySelector('[name="reserved_on"]').value;
     deposit.value = localNumber(currency && window.JEK.fx ? Core.fxFromUsd(window.JEK.fx.table(), currency.value, due, day, true) : due);
     refresh();
-    if (window.JEK.fx) window.JEK.fx.refresh(form);
   });
 
   form.addEventListener('input', function (e) { if (e.target !== search) refresh(); });

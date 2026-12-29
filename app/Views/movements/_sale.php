@@ -17,7 +17,7 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, ',', '
     </div>
     <div class="mv-search mv-sale__search"><i data-lucide="search"></i><input type="search" class="input" placeholder="<?= e(t('movements.sale_search')) ?>" aria-label="<?= e(t('movements.sale_search')) ?>" data-mv-sale-search></div>
     <?php foreach ($sales as $s): $mine = $saleId === $s['id']; ?>
-        <details class="mv-sale__item" data-mv-sale-item data-warehouse="<?= e($s['warehouse_id']) ?>" data-hay="<?= e(implode(' ', [$s['reference'], $s['invoice_reference'], $s['customer_name'], $s['customer_phone'], ...array_column($s['lines'], 'product_name')])) ?>"<?= $mine ? ' open' : '' ?>>
+        <details class="mv-sale__item" data-mv-sale-item data-warehouse="<?= e($s['warehouse_id']) ?>" data-hay="<?= e(implode(' ', [$s['reference'], $s['invoice_reference'], $s['customer_name'], $s['customer_phone'], $s['receipts'], $s['credit_reference'], ...array_column($s['lines'], 'product_name')])) ?>"<?= $mine ? ' open' : '' ?>>
             <summary>
                 <span class="mv-sale__who"><strong><?= e($s['customer_name']) ?></strong><span class="muted"><?= e(implode(' · ', array_filter([$s['reference'], $s['invoice_reference'], format_date($s['wanted_on'])]))) ?></span></span>
                 <span class="mv-sale__what"><?= e(implode(', ', array_map(static fn (array $l): string => $l['product_name'] . ' × ' . format_qty($l['remaining']), $s['lines']))) ?></span>
@@ -28,6 +28,7 @@ $input = static fn (float $n): string => rtrim(rtrim(number_format($n, 3, ',', '
             <?php else: ?>
             <form method="post" action="<?= e(url('/reservations/' . $s['id'] . '/deliver')) ?>" data-confirm-title="<?= e(t('reservations.deliver')) ?>" data-confirm="<?= e(t('reservations.deliver_confirm', ['customer' => $s['customer_name']])) ?>">
                 <?= csrf_field() ?>
+                <?php if ($s['receipts'] || $s['credit_reference']): ?><p class="ex-item__note"><i data-lucide="receipt" class="icon-inline"></i> <?= e(t('receipts.proof')) ?> : <strong><?= e(implode(', ', array_filter([$s['receipts'], $s['credit_reference']]))) ?></strong></p><?php endif; ?>
                 <input type="hidden" name="sale_id" value="<?= e($s['id']) ?>">
                 <?php if ($mine && ($error = field_error('lines') ?? field_error('delivered_on')) !== null): ?><p class="error"><?= e($error) ?></p><?php endif; ?>
                 <div class="table-wrap">

@@ -29,6 +29,7 @@ final class NotificationService
         private readonly InvoiceRepository $invoices,
         private readonly PurchaseRepository $purchases,
         private readonly ReservationRepository $reservations,
+        private readonly \App\Repositories\ExitRequestRepository $exits,
     ) {
     }
 
@@ -63,6 +64,16 @@ final class NotificationService
                     'key' => 'transfers_to_receive', 'count' => $incoming, 'level' => 'warn', 'icon' => 'truck',
                     'label' => t('notify.transfers_to_receive', ['count' => $incoming]),
                     'link' => url('/transfers', ['status' => 'transit', 'direction' => 'in']),
+                ];
+            }
+        }
+        if ($user->can('exits.approve')) {
+            // Sorties hors vente demandées par un dépôt : elles attendent la Direction.
+            $asked = $this->exits->pendingCount();
+            if ($asked > 0) {
+                $items[] = [
+                    'key' => 'exits_pending', 'count' => $asked, 'level' => 'warn', 'icon' => 'clipboard-check',
+                    'label' => t('notify.exits_pending', ['count' => $asked]), 'link' => url('/exits'),
                 ];
             }
         }

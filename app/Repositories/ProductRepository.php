@@ -224,7 +224,7 @@ final class ProductRepository extends Repository
 
     public function hasMovements(int $id): bool
     {
-        return (bool) $this->db->fetchValue('SELECT 1 FROM stock_movements WHERE product_id = :id LIMIT 1', ['id' => $id]);
+        return (bool) $this->db->fetchValue('SELECT EXISTS (SELECT 1 FROM stock_movements WHERE product_id = :id) OR EXISTS (SELECT 1 FROM stock_request_lines WHERE product_id = :id2)', ['id' => $id, 'id2' => $id]);
     }
 
     public function create(array $data): int

@@ -72,6 +72,7 @@ final class StockService
      */
     public function recordBatch(array $common, array $lines): array
     {
+        $this->guardExit($common);
         $field = ($common['type'] ?? '') === Movement::ADJUST ? 'counted' : 'quantity';
         $rows = [];
         foreach ($lines as $productId => $line) {
@@ -143,6 +144,7 @@ final class StockService
      */
     public function record(array $input): int
     {
+        $this->guardExit($input);
         if (!$this->stock->lock(self::NUMBERING_LOCK)) {
             throw new HttpException(503, 'errors.busy');
         }
@@ -155,6 +157,15 @@ final class StockService
             });
         } finally {
             $this->stock->unlock(self::NUMBERING_LOCK);
+        }
+    }
+
+    /** Une sortie saisie à la main n'est directe que pour la Direction ; les autres passent par ExitRequestService. */
+    private function guardExit(array $input): void
+    {
+        $user = $this->auth->user();
+        if (($input['type'] ?? '') === Movement::OUT && $user !== null && !$user->can('exits.approve')) {
+            throw HttpException::forbidden();
         }
     }
 

@@ -59,6 +59,7 @@ $total = array_sum(array_map(static fn (array $l): float => (float) $l['quantity
                 <dt><?= e(t('fields.delivered_on')) ?></dt><dd><?= e(format_date($d['delivered_on'])) ?></dd>
                 <dt><?= e(t('entity.reservation')) ?></dt><dd><?= e($r['reference']) ?></dd>
                 <?php if ($r['invoice_reference']): ?><dt><?= e(t('entity.invoice')) ?></dt><dd><a href="<?= e(url('/invoices/' . $r['invoice_id'])) ?>"><?= e($r['invoice_reference']) ?></a></dd><?php endif; ?>
+                <?php if ($d['proof']): ?><dt><?= e(t('receipts.proof')) ?></dt><dd><?= e($d['proof']) ?></dd><?php endif; ?>
                 <?php if ($r['customer_ref']): ?><dt><?= e(t('fields.customer_ref')) ?></dt><dd><?= e($r['customer_ref']) ?></dd><?php endif; ?>
             </dl>
         </div>

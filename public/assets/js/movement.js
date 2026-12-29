@@ -125,13 +125,20 @@
 
   var salePanel = document.querySelector('[data-mv-sale]');
   function selling() { return !!salePanel && type() === 'out' && reason.value === 'sale'; }
+  /** Sortie hors vente sans être de la Direction : une demande, datée du jour de l'accord. */
+  function requesting() { return !!data.approval && type() === 'out' && !selling(); }
+  all('[data-mv-save]').forEach(function (label) { label.dataset.save = label.textContent; });
   function applySale() {
-    if (!salePanel) return;
     var on = selling();
-    salePanel.hidden = !on;
+    var ask = requesting();
+    all('[data-mv-save]').forEach(function (label) { label.textContent = ask ? label.dataset.request : label.dataset.save; });
+    all('[data-mv-request]').forEach(function (note) { note.hidden = !ask; });
+    one('[name="notes"]').required = ask && reason.value === 'other';
+    if (salePanel) salePanel.hidden = !on;
     all('[data-mv-nosale]').forEach(function (block) {
-      block.hidden = on;
-      if (block.classList.contains('field')) Array.prototype.forEach.call(block.querySelectorAll('input'), function (input) { input.disabled = on; });
+      var off = on || (ask && block.hasAttribute('data-mv-norequest'));
+      block.hidden = off;
+      if (block.classList.contains('field')) Array.prototype.forEach.call(block.querySelectorAll('input'), function (input) { input.disabled = off; });
     });
     if (!on) return;
     var words = plain(salePanel.querySelector('[data-mv-sale-search]').value).split(/\s+/).filter(Boolean);

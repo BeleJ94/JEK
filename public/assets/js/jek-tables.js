@@ -480,8 +480,9 @@
           { data: 'warehouse_name', title: t('fields.warehouse_id') },
           { data: 'payment_state', title: t('js.payment'), html: function (r) {
             var credit = r.payment_state !== 'paid' && Number(r.deliverable) === 1;
-            return Core.badge(r.payment_state === 'paid' ? 'success' : 'warning', t('payment_state.' + r.payment_state)) + (credit ? ' ' + Core.badge('info', t('js.credit_allowed')) : '');
-          }, text: function (r) { return t('payment_state.' + r.payment_state); } },
+            return Core.badge(r.payment_state === 'paid' ? 'success' : 'warning', t('payment_state.' + r.payment_state)) + (credit ? ' ' + Core.badge('info', t('js.credit_allowed')) : '')
+              + (proof(r, credit) ? '<span class="cell-id__sub">' + esc(proof(r, credit)) + '</span>' : '');
+          }, text: function (r) { return [t('payment_state.' + r.payment_state), proof(r, r.payment_state !== 'paid' && Number(r.deliverable) === 1)].filter(Boolean).join(' · '); } },
           { data: 'deliverable', title: t('js.delivery'), orderable: false, className: 'nowrap', html: function (r) {
             return Number(r.deliverable) === 1 ? Core.badge('success', t('js.deliver_ready')) : Core.badge('muted', t('js.deliver_waiting'));
           }, text: function (r) { return t(Number(r.deliverable) === 1 ? 'js.deliver_ready' : 'js.deliver_waiting'); } }
@@ -498,7 +499,9 @@
           { data: 'customer_name', title: t('fields.customer_id'), html: function (r) {
             return '<strong>' + esc(r.customer_name) + '</strong>' + (r.customer_phone ? '<span class="cell-id__sub">' + esc(r.customer_phone) + '</span>' : '');
           }, text: function (r) { return r.customer_name; } },
-          { data: 'reservation_reference', title: t('entity.reservation'), className: 'nowrap' },
+          { data: 'reservation_reference', title: t('entity.reservation'), className: 'nowrap', html: function (r) {
+            return esc(r.reservation_reference) + (r.proof ? '<span class="cell-id__sub">' + esc(r.proof) + '</span>' : '');
+          }, text: function (r) { return [r.reservation_reference, r.proof].filter(Boolean).join(' · '); } },
           { data: 'items', title: t('js.delivery_items'), html: function (r) {
             return '<strong>' + esc(r.items) + '</strong><span class="cell-id__sub cell-clip">' + esc(r.articles || '') + '</span>';
           }, text: function (r) { return r.articles || ''; } },
@@ -790,6 +793,9 @@
       row.state === 'bad' && !swap ? t('stock_state.bad') : ''
     ].filter(Boolean).join(' · ');
   }
+
+  /** Reçus de caisse, et numéro de l'accord quand la livraison est à crédit. */
+  function proof(row, credit) { return [row.receipts, credit ? row.credit_reference : null].filter(Boolean).join(', '); }
 
   /** État affiché d'une réservation : annulée > livrée (payée ou non) > réservée (payée ou non). */
   // Reste à livrer d'une réservation : une ligne « article|quantité|unité » par article.

@@ -28,7 +28,7 @@ final class FoundationTest extends TestCase
         // La Direction a tout, sauf la page Audit (réservée au compte Audit).
         self::assertSame(array_values(array_diff(Role::permissions(), ['audit.view'])), $granted(Role::Admin));
         // Le gestionnaire tient le stock et le catalogue, sans toucher aux dépôts ni aux comptes, et ne s'audite pas lui-même.
-        self::assertSame(array_values(array_diff(Role::permissions(), ['settings.manage', 'users.manage', 'data.import', 'data.reset', 'treasury.manage', 'treasury.accounts', 'credit.approve', 'rates.manage', 'audit.view'])), $granted(Role::Manager));
+        self::assertSame(array_values(array_diff(Role::permissions(), ['settings.manage', 'users.manage', 'data.import', 'data.reset', 'treasury.manage', 'treasury.accounts', 'credit.approve', 'exits.approve', 'rates.manage', 'audit.view'])), $granted(Role::Manager));
         // Le magasinier saisit les mouvements courants et livre, sans inventaire ni aucun montant.
         self::assertSame(['dashboard.view', 'stock.view', 'stock.move', 'purchases.view', 'reservations.view', 'deliveries.view', 'deliveries.manage'], $granted(Role::Clerk));
         self::assertSame(['dashboard.view', 'stock.view', 'purchases.view', 'amounts.view', 'reservations.view', 'deliveries.view', 'invoices.view'], $granted(Role::Viewer));
@@ -37,7 +37,7 @@ final class FoundationTest extends TestCase
         // L'audit lit tout (montants, coûts, rapports, journal) et audite les mouvements, sans rien enregistrer.
         self::assertSame(['dashboard.view', 'stock.view', 'purchases.view', 'amounts.view', 'costs.view', 'reports.view', 'stock_reports.view', 'reservations.view', 'deliveries.view', 'invoices.view', 'customers.view', 'activity.view', 'treasury.view', 'audit.view'], $granted(Role::Audit));
         foreach (Role::permissions() as $permission) {
-            if (str_ends_with($permission, '.manage') || in_array($permission, ['stock.move', 'stock.adjust'], true)) {
+            if (str_ends_with($permission, '.manage') || in_array($permission, ['stock.move', 'stock.adjust', 'exits.approve', 'credit.approve'], true)) {
                 self::assertFalse(Role::Audit->can($permission), $permission);
             }
         }

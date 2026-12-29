@@ -24,6 +24,18 @@ final class RateTable
         return null;
     }
 
+    /** Date de saisie du taux en vigueur ce jour-là. */
+    public function since(string $code, string $day): ?string
+    {
+        foreach ($this->rates[$code] ?? [] as [$from]) {
+            if ($from <= $day) {
+                return $from;
+            }
+        }
+
+        return null;
+    }
+
     /** Dollars pour une unité, pour évaluer un solde. Avant le premier taux connu, c'est ce premier taux qui sert. */
     public function factor(string $code, string $day): float
     {

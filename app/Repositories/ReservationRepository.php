@@ -53,11 +53,14 @@ final class ReservationRepository extends Repository
     /** Livrable : entièrement payée, ou livraison à crédit autorisée. Même règle que Reservation::deliverable(). */
     private const READY = '(r.paid_on IS NOT NULL OR r.paid_amount >= r.total OR r.credit_at IS NOT NULL)';
 
+    /** Reçus de caisse d'une réservation : « REC-2026-0001, REC-2026-0004 ». */
+    private const RECEIPTS = "(SELECT GROUP_CONCAT(y.receipt ORDER BY y.id SEPARATOR ', ') FROM reservation_payments y WHERE y.reservation_id = r.id)";
+
     private const HEADER = "r.id, r.reference, r.customer_id, r.customer_ref, r.warehouse_id, r.reserved_on, r.due_on, r.total, r.paid_amount,
         r.total - r.paid_amount AS balance, r.status, r.paid_on, r.delivered_on, r.cancel_reason, r.notes, r.created_at,
         c.name AS customer_name, c.phone AS customer_phone, c.contact AS customer_contact, c.address AS customer_address, w.name AS warehouse_name,
         CONCAT(u.first_name, ' ', u.last_name) AS user_name, i.id AS invoice_id, i.reference AS invoice_reference,
-        r.credit_at, r.credit_note, (SELECT CONCAT(cu.first_name, ' ', cu.last_name) FROM users cu WHERE cu.id = r.credit_by) AS credit_user,
+        r.credit_at, r.credit_note, r.credit_reference, (SELECT CONCAT(cu.first_name, ' ', cu.last_name) FROM users cu WHERE cu.id = r.credit_by) AS credit_user,
         CASE WHEN r.paid_on IS NOT NULL OR r.paid_amount >= r.total THEN 'paid' WHEN r.paid_amount > 0 THEN 'partial' ELSE 'unpaid' END AS payment_state, " . self::READY . ' AS deliverable';
 
     private const HEADER_FROM = 'reservations r
@@ -103,10 +106,10 @@ final class ReservationRepository extends Repository
     {
         [$where, $params] = $this->conditions(['status' => 'open']);
 
-        return $this->paginate($dt, self::HEADER . ", COALESCE(r.due_on, r.reserved_on) AS wanted_on,
+        return $this->paginate($dt, self::HEADER . ", COALESCE(r.due_on, r.reserved_on) AS wanted_on, " . self::RECEIPTS . " AS receipts,
             (SELECT GROUP_CONCAT(CONCAT(p.name, '|', l.quantity - l.delivered_quantity, '|', p.unit) ORDER BY l.id SEPARATOR '\n')
                FROM reservation_lines l JOIN products p ON p.id = l.product_id WHERE l.reservation_id = r.id AND l.quantity > l.delivered_quantity) AS to_deliver",
-            self::HEADER_FROM, [], [], $where, $params, ['r.reference', 'c.name', 'c.phone', 'i.reference', self::ARTICLES]);
+            self::HEADER_FROM, [], [], $where, $params, ['r.reference', 'c.name', 'c.phone', 'i.reference', 'r.credit_reference', self::RECEIPTS, self::ARTICLES]);
     }
 
     /**
@@ -119,15 +122,15 @@ final class ReservationRepository extends Repository
     {
         [$where, $params] = $this->conditions(['status' => 'open']);
         $rows = $this->db->fetchAll('SELECT r.id, r.reference, r.warehouse_id, COALESCE(r.due_on, r.reserved_on) AS wanted_on, ' . self::READY . ' AS deliverable,
-                c.name AS customer_name, c.phone AS customer_phone, i.reference AS invoice_reference,
-                l.id AS line_id, l.quantity - l.delivered_quantity AS remaining, p.sku, p.name AS product_name, p.unit
+                c.name AS customer_name, c.phone AS customer_phone, i.reference AS invoice_reference, ' . self::RECEIPTS . ' AS receipts,
+                IF(r.credit_at IS NULL OR r.paid_amount >= r.total, NULL, r.credit_reference) AS credit_reference, l.id AS line_id, l.quantity - l.delivered_quantity AS remaining, p.sku, p.name AS product_name, p.unit
             FROM ' . self::HEADER_FROM . self::LINE_FROM . '
             WHERE l.quantity > l.delivered_quantity AND ' . implode(' AND ', $where) . ' ORDER BY deliverable DESC, wanted_on, r.id, l.id', $params);
         $sales = [];
         foreach ($rows as $row) {
             $id = (int) $row['id'];
             $sales[$id] ??= ['id' => $id, 'deliverable' => (bool) $row['deliverable'], 'lines' => []]
-                + array_intersect_key($row, array_flip(['reference', 'warehouse_id', 'wanted_on', 'customer_name', 'customer_phone', 'invoice_reference']));
+                + array_intersect_key($row, array_flip(['reference', 'warehouse_id', 'wanted_on', 'customer_name', 'customer_phone', 'invoice_reference', 'receipts', 'credit_reference']));
             $sales[$id]['lines'][] = array_intersect_key($row, array_flip(['line_id', 'remaining', 'sku', 'product_name', 'unit']));
         }
 
@@ -277,7 +280,8 @@ final class ReservationRepository extends Repository
 
             return $p + ['partial' => $partial];
         }, $this->db->fetchAll(
-            "SELECT y.id, y.paid_on, y.amount, y.currency, y.received, y.rate, y.method, y.reference, CONCAT(u.first_name, ' ', u.last_name) AS user_name
+            "SELECT y.id, y.paid_on, y.amount, y.currency, y.received, y.rate, y.method, y.reference, y.receipt,
+                    (SELECT a.name FROM treasury_movements m JOIN treasury_accounts a ON a.id = m.account_id WHERE m.payment_id = y.id ORDER BY m.id LIMIT 1) AS account_name, CONCAT(u.first_name, ' ', u.last_name) AS user_name
                FROM reservation_payments y LEFT JOIN users u ON u.id = y.created_by WHERE y.reservation_id = :id ORDER BY y.paid_on, y.id",
             ['id' => $id]
         ));
@@ -307,7 +311,7 @@ final class ReservationRepository extends Repository
         }
 
         return array_map(static fn (array $note): array => $note + ['lines' => $lines[(int) $note['id']] ?? []], $this->db->fetchAll(
-            "SELECT d.id, d.reference, d.delivered_on, d.received_by, d.signed_at, d.signed_name, d.created_at, CONCAT(u.first_name, ' ', u.last_name) AS user_name
+            "SELECT d.id, d.reference, d.delivered_on, d.proof, d.received_by, d.signed_at, d.signed_name, d.created_at, CONCAT(u.first_name, ' ', u.last_name) AS user_name
                FROM deliveries d LEFT JOIN users u ON u.id = d.created_by WHERE d.reservation_id = :id ORDER BY d.id",
             ['id' => $id]
         ));
@@ -335,10 +339,10 @@ final class ReservationRepository extends Repository
 
 
     /** @param list<array{0: int, 1: float}> $lines [idLigne, quantité] */
-    public function insertDelivery(string $reference, int $reservationId, string $deliveredOn, ?int $userId, array $lines): int
+    public function insertDelivery(string $reference, int $reservationId, string $deliveredOn, ?int $userId, array $lines, ?string $proof): int
     {
-        $id = $this->db->insert('INSERT INTO deliveries (reference, reservation_id, delivered_on, created_by) VALUES (:ref, :r, :d, :u)',
-            ['ref' => $reference, 'r' => $reservationId, 'd' => $deliveredOn, 'u' => $userId]);
+        $id = $this->db->insert('INSERT INTO deliveries (reference, reservation_id, delivered_on, proof, created_by) VALUES (:ref, :r, :d, :p, :u)',
+            ['p' => $proof, 'ref' => $reference, 'r' => $reservationId, 'd' => $deliveredOn, 'u' => $userId]);
         foreach ($lines as [$lineId, $quantity]) {
             $this->db->execute('INSERT INTO delivery_lines (delivery_id, line_id, quantity) VALUES (:d, :l, :q)', ['d' => $id, 'l' => $lineId, 'q' => $quantity]);
         }
@@ -370,7 +374,7 @@ final class ReservationRepository extends Repository
     /** En-tête verrouillé jusqu'à la fin de la transaction ; hors des sites autorisés : introuvable. */
     public function lock(int $id): ?array
     {
-        return $this->db->fetchOne('SELECT id, reference, customer_id, warehouse_id, status, paid_on, total, paid_amount, credit_at, credit_note FROM reservations WHERE id = :id AND ' . $this->scope->allowedSql('warehouse_id') . ' FOR UPDATE', ['id' => $id]);
+        return $this->db->fetchOne('SELECT id, reference, customer_id, warehouse_id, status, paid_on, total, paid_amount, credit_at, credit_note, credit_reference FROM reservations WHERE id = :id AND ' . $this->scope->allowedSql('warehouse_id') . ' FOR UPDATE', ['id' => $id]);
     }
 
     /** Réservations ouvertes d'un article, ce qui reste à livrer (fiche de l'article). */
@@ -429,6 +433,28 @@ final class ReservationRepository extends Repository
         $this->db->execute('UPDATE reservations SET paid_amount = paid_amount + :a, paid_on = :s WHERE id = :id', ['a' => $amount, 's' => $settledOn, 'id' => $reservationId]);
 
         return $id;
+    }
+
+    public function setReceipt(int $paymentId, string $receipt): void
+    {
+        $this->db->execute('UPDATE reservation_payments SET receipt = :n WHERE id = :id', ['n' => $receipt, 'id' => $paymentId]);
+    }
+
+    /** Numéro d'accord de crédit, donné une seule fois. */
+    public function setCreditReference(int $id, string $reference): void
+    {
+        $this->db->execute('UPDATE reservations SET credit_reference = COALESCE(credit_reference, :n) WHERE id = :id', ['n' => $reference, 'id' => $id]);
+    }
+
+    /** Ce qui autorise la remise, à écrire sur le bon : les reçus de caisse, et l'accord de crédit s'il reste à payer. $r : en-tête. */
+    public function proof(array $r): ?string
+    {
+        $parts = array_column($this->db->fetchAll('SELECT receipt FROM reservation_payments WHERE reservation_id = :id AND receipt IS NOT NULL ORDER BY id', ['id' => $r['id']]), 'receipt');
+        if ($r['credit_at'] !== null && round((float) $r['total'] - (float) $r['paid_amount'], 2) > 0) {
+            $parts[] = $r['credit_reference'];
+        }
+
+        return implode(', ', array_filter($parts)) ?: null;
     }
 
     public function setDelivered(int $id, string $deliveredOn): void

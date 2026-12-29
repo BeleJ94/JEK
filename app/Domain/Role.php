@@ -32,6 +32,7 @@ enum Role: string
         'dashboard.view' => ['admin', 'manager', 'clerk', 'viewer', 'finance', 'audit'],
         'stock.view' => ['admin', 'manager', 'clerk', 'viewer', 'audit'], // articles, niveaux de stock, mouvements et bons (lecture) ; pas le Financier
         'stock.move' => ['admin', 'manager', 'clerk'],            // entrées, sorties, transferts et déclassements
+        'exits.approve' => ['admin'],                             // sortie hors vente : enregistrer directement, et accorder ou refuser les demandes du dépôt
         'stock.adjust' => ['admin', 'manager'],                   // ajustements d'inventaire et remises en état
         'products.manage' => ['admin', 'manager'],                // création et modification des articles
         'suppliers.manage' => ['admin', 'manager'],               // fournisseurs

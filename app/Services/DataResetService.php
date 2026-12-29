@@ -128,7 +128,7 @@ final class DataResetService
                 }
             }
             if ($has('stock')) {
-                foreach (['stock_movements', 'site_transfer_lines', 'site_transfers', 'stock_vouchers', 'stock_levels'] as $t) {
+                foreach (['stock_request_lines', 'stock_requests', 'stock_movements', 'site_transfer_lines', 'site_transfers', 'stock_vouchers', 'stock_levels'] as $t) {
                     $run("DELETE FROM $t");
                 }
             }

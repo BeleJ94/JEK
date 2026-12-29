@@ -351,12 +351,9 @@ final class StockTest extends DatabaseTestCase
         self::assertStringContainsString('<optgroup label="Siège">', $form);
 
         // Saisie hors de ses sites : refusée ; transfert de son site vers le siège : accepté.
-        try {
-            $this->move(['type' => 'out', 'product_id' => $product, 'quantity' => '1', 'reason' => 'loss'], $clerk);
-            self::fail('Sortie hors site acceptée');
-        } catch (ValidationException $e) {
-            self::assertArrayHasKey('warehouse_id', $e->errors);
-        }
+        $refused = $this->http($clerkSession, 'POST', '/movements', ['type' => 'out', 'state' => 'good', 'warehouse_id' => '1', 'reason' => 'loss', 'lines' => [$product => ['quantity' => '1']]], ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json']);
+        self::assertSame(422, $refused->status, 'Sortie hors site');
+        self::assertArrayHasKey('warehouse_id', json_decode($refused->body, true)['errors']);
         // Vers un autre site, pas de transfert immédiat : le service le refuse, le formulaire crée une expédition.
         try {
             $this->move(['type' => 'transfer', 'product_id' => $product, 'quantity' => '1', 'warehouse_id' => $this->second, 'to_warehouse_id' => 1], $clerk);
@@ -423,12 +420,9 @@ final class StockTest extends DatabaseTestCase
         self::assertSame(4.0, (float) $data['data'][0]['quantity']);
         self::assertSame(1, json_decode($this->http($session, 'GET', '/movements/data?draw=1&start=0&length=10')->body, true)['recordsTotal']);
         self::assertSame(200, $this->http($session, 'GET', '/')->status);
-        try {
-            $this->move(['type' => 'out', 'product_id' => $product, 'quantity' => '1', 'reason' => 'loss'], $clerk);
-            self::fail('Sortie hors de ses dépôts acceptée');
-        } catch (ValidationException $e) {
-            self::assertArrayHasKey('warehouse_id', $e->errors);
-        }
+        $refused = $this->http($session, 'POST', '/movements', ['type' => 'out', 'state' => 'good', 'warehouse_id' => '1', 'reason' => 'loss', 'lines' => [$product => ['quantity' => '1']]], ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json']);
+        self::assertSame(422, $refused->status, 'Sortie hors de ses dépôts');
+        self::assertArrayHasKey('warehouse_id', json_decode($refused->body, true)['errors']);
         $this->move(['type' => 'transfer', 'product_id' => $product, 'quantity' => '1', 'warehouse_id' => $this->second, 'to_warehouse_id' => 1], $clerk);
         self::assertSame(11.0, $this->level($product));
 

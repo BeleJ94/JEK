@@ -223,6 +223,44 @@ final class CurrencyAccountTest extends DatabaseTestCase
         self::assertSame(900.0, $this->balance($this->usd));
     }
 
+    /** Ce que le client doit payer dans chaque monnaie, et ce qui manque pour encaisser dans les autres. */
+    public function testCustomerAmountIsSimulatedInEveryCurrency(): void
+    {
+        $session = $this->sessionFor($this->admin);
+        $id = $this->sale('100');
+        $invoice = (int) $this->value('SELECT id FROM invoices WHERE reservation_id = :r', ['r' => $id]);
+        $page = $this->http($session, 'GET', "/reservations/$id")->body;
+        self::assertStringContainsString('data-fx-pick="CDF"', $page);
+        self::assertStringNotContainsString('data-fx-pick="EUR"', $page);
+        self::assertStringContainsString('280 000 FC 1 $ = 2 800 FC', self::text($page));
+        self::assertStringContainsString(t('fx.no_rate'), $page);
+        self::assertStringContainsString(t('fx.fix_rate'), $page);
+
+        // Taux en euros saisi : le montant s'affiche, mais il manque la caisse ; la créer ouvre le choix.
+        $this->rate('EUR', 1.25, $this->today);
+        $page = $this->http($session, 'GET', "/invoices/$invoice")->body;
+        $text = self::text($page);
+        self::assertStringContainsString('80,00 € ' . t('fx.fix_account'), $text);
+        self::assertStringContainsString(t('fx.no_account', ['currency' => '€']), $page);
+        self::assertStringContainsString(t('fx.equivalents', ['day' => format_date($this->today)]), $text);
+        $this->account('KEUR', 'EUR', 0);
+        self::assertStringContainsString('data-fx-pick="EUR"', $this->http($session, 'GET', "/reservations/$id")->body);
+        self::assertStringContainsString('data-fx-pick="EUR"', $this->http($session, 'GET', '/reservations/create')->body);
+
+        // Financier de la seule caisse en dollars : il annonce le prix en francs, mais ne l'encaisse pas, sans lien réservé à la Direction.
+        $finance = $this->sessionFor($this->createFinance([$this->usd], 'fin-sim@test.local'));
+        $page = $this->http($finance, 'GET', "/reservations/$id")->body;
+        self::assertStringContainsString(t('fx.not_mine', ['currency' => 'FC']), $page);
+        self::assertStringNotContainsString('data-fx-pick', $page);
+        self::assertStringNotContainsString(t('fx.fix_user'), self::text($page));
+
+        // La somme annoncée règle exactement la facture ; soldée, elle n'affiche plus d'équivalent.
+        self::assertSame(302, $this->http($session, 'POST', "/reservations/$id/pay", ['amount' => '80', 'currency' => 'EUR', 'method' => 'cash', 'paid_on' => $this->today])->status);
+        $page = $this->http($session, 'GET', "/invoices/$invoice")->body;
+        self::assertStringNotContainsString(t('fx.equivalents', ['day' => format_date($this->today)]), self::text($page));
+        self::assertStringContainsString('"equivalents":null', $page);
+    }
+
     public function testFinancierOnlyReceivesInHisOwnCurrencies(): void
     {
         $id = $this->sale('100');

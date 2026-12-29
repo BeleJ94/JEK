@@ -54,6 +54,7 @@ $active = (bool) old('is_active', $item['is_active'] ?? true);
             <?php endif; ?>
             <?= $money('price', old('price', $num($item['price_amount'] ?? $item['price'] ?? null)), $priceCurrency, count($currencies) > 1 ? t('products.price_hint_multi') : t('products.price_hint', ['currency' => currency_symbol()])) ?>
             <?php if (count($currencies) > 1): ?><?= $view->partial('partials/fx_rates', ['rates' => $rates]) ?><?php endif; ?>
+            <?= $view->partial('partials/currency_setup', ['rates' => $rates]) ?>
             <div class="field">
                 <label for="field-tax_rate"><?= e(t('fields.tax_rate')) ?></label>
                 <div class="input-group"><input id="field-tax_rate" name="tax_rate" class="input" inputmode="decimal" value="<?= e(old('tax_rate', $num($item['tax_rate'] ?? null))) ?>"><span class="input-unit">%</span></div>

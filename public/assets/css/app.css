@@ -3593,6 +3593,12 @@ table[data-table="products"] .qty--out { color: var(--st-danger); }
 .mv-sale__who { display: grid; flex: 0 1 300px; }
 .mv-sale__who .muted { font-size: .8125rem; }
 .mv-sale__what { flex: 1 1 220px; }
+.ex-item { padding: 10px 12px 12px; }
+.ex-item__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
+.ex-item__note { margin: 8px 0; }
+.ex-item__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+.ex-item__refuse { display: flex; flex: 1 1 320px; gap: 8px; max-width: 560px; }
+.ex-item__refuse .input { flex: 1; }
 @media (max-width: 1100px) { .mv-body { grid-template-columns: 1fr; } .mv-head__notes { grid-column: auto; } }
 .mv-items { padding: 12px 14px 8px; }
 .mv-items__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
@@ -3705,6 +3711,37 @@ table[data-table="products"] .qty--out { color: var(--st-danger); }
 .sd-payform { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding-top: 4px; }
 .sd-payform .field { gap: 2px; min-width: 0; }
 .sd-payform__go { grid-column: 1 / -1; justify-content: center; }
+.fx-sim { grid-column: 1 / -1; min-width: 0; }
+.sd-totals div.fx-sim { display: block; margin-top: 10px; padding: 0; }
+.sd-totals div.fx-sim[hidden] { display: none; }
+.fx-sim__title, .sd-totals__fx { margin: 0 0 6px; font-size: .75rem; font-weight: 600; color: var(--text-muted); }
+.sd-totals__fx { margin-top: 8px; }
+.fx-sim__tiles, .sd-totals div.fx-sim__tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0; }
+.fx-tile, .sd-totals div.fx-tile { display: grid; gap: 2px; align-content: center; justify-content: stretch; justify-items: center; min-height: 58px; padding: 8px 6px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; text-align: center; }
+button.fx-tile { cursor: pointer; }
+button.fx-tile:hover:not(:disabled) { border-color: var(--accent); }
+.fx-tile strong { font-size: .9375rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fx-tile small { font-size: .6875rem; color: var(--text-muted); line-height: 1.25; }
+.fx-tile.is-on, .sd-totals div.fx-tile.is-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.fx-tile.is-on strong { color: var(--accent); }
+.fx-tile.is-off, .sd-totals div.fx-tile.is-off { border-style: dashed; background: transparent; }
+.fx-tile.is-off strong { font-weight: 500; color: var(--text-muted); }
+.sd-payform__wide { grid-column: 1 / -1; }
+.sd-more { grid-column: 1 / -1; }
+.sd-more > summary, .sd-fold > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; }
+.sd-more > summary::-webkit-details-marker, .sd-fold > summary::-webkit-details-marker { display: none; }
+.sd-more > summary { font-size: .8125rem; color: var(--text-muted); padding: 2px 0; }
+.sd-more > summary svg { width: 14px; height: 14px; transition: transform .15s; }
+.sd-more[open] > summary svg { transform: rotate(90deg); }
+.sd-more__body { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding-top: 8px; }
+.sd-fold > summary { font-weight: 600; font-size: .95rem; }
+.sd-fold > summary svg { width: 16px; height: 16px; color: var(--accent); }
+.sd-fold > summary::after { content: ""; width: 7px; height: 7px; margin: 0 4px 0 auto; border: solid var(--text-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .15s; }
+.sd-fold[open] > summary { margin-bottom: 10px; }
+.sd-fold[open] > summary::after { transform: rotate(225deg); }
+.fx-change { grid-column: 1 / -1; }
+.fx-change__out { font-size: .9375rem; }
+.fx-setup { grid-column: 1 / -1; margin: 0; }
 .sd-paper { padding: 22px 24px; }
 .sd-paper__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 12px; border-bottom: 2px solid var(--accent); }
 .sd-paper__head p { margin: 0; }

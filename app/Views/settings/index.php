@@ -226,7 +226,7 @@ $kinds = ['cash' => t('treasury_kind.cash'), 'mobile' => t('treasury_kind.mobile
                 <select name="kind" class="input" required aria-label="<?= e(t('treasury.kind')) ?>">
                     <?php foreach ($kinds as $k => $label): ?><option value="<?= e($k) ?>"><?= e($label) ?></option><?php endforeach; ?>
                 </select>
-                <select name="currency" class="input" required aria-label="<?= e(t('fields.currency')) ?>" title="<?= e(t('treasury.currency_hint_rate')) ?>">
+                <select name="currency" class="input" required aria-label="<?= e(t('fields.currency')) ?>" title="<?= e(t('treasury.currency_hint')) ?>">
                     <?php foreach (['USD', ...$rates->codes()] as $code): ?><option value="<?= e($code) ?>"><?= e($code) ?></option><?php endforeach; ?>
                 </select>
                 <select name="site_id" class="input" required aria-label="<?= e(t('fields.site_id')) ?>">
@@ -238,6 +238,7 @@ $kinds = ['cash' => t('treasury_kind.cash'), 'mobile' => t('treasury_kind.mobile
             </form>
         </div>
         <p class="pf-note"><?= e(t('settings.accounts_note')) ?></p>
+        <?= $view->partial('partials/currency_setup', ['rates' => $rates]) ?>
     </section>
     <?php endif; ?>
 </div>

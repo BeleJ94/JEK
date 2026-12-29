@@ -85,7 +85,8 @@ foreach (['USD', ...$rates->codes()] as $code) {
             <?= $view->partial('partials/field', ['name' => 'kind', 'labelKey' => 'treasury.kind', 'type' => 'select', 'required' => true, 'value' => $adding ? old('kind') : 'bank',
                 'options' => array_combine(Treasury::KINDS, array_map(static fn (string $k): string => t('treasury_kind.' . $k), Treasury::KINDS))]) ?>
             <?= $view->partial('partials/field', ['name' => 'currency', 'labelKey' => 'fields.currency', 'type' => 'select', 'required' => true, 'value' => $adding ? old('currency') : 'USD',
-                'options' => $currencyOptions, 'hint' => count($currencyOptions) === 1 ? t('treasury.currency_hint_rate') : t('treasury.currency_hint')]) ?>
+                'options' => $currencyOptions, 'hint' => t('treasury.currency_hint')]) ?>
+            <?= $view->partial('partials/currency_setup', ['rates' => $rates]) ?>
             <?= $view->partial('partials/field', ['name' => 'number', 'labelKey' => 'treasury.account_number', 'value' => $adding ? old('number') : '', 'attrs' => ['maxlength' => 60]]) ?>
             <?= $view->partial('partials/field', ['name' => 'opening_balance', 'labelKey' => 'treasury.opening_balance', 'type' => 'number', 'value' => $adding ? old('opening_balance') : '0', 'attrs' => ['min' => 0, 'step' => '0.01']]) ?>
             <?= $view->partial('partials/field', ['name' => 'opened_on', 'labelKey' => 'treasury.opened_on', 'type' => 'date', 'value' => $adding ? old('opened_on') : date('Y-m-d'), 'attrs' => ['max' => date('Y-m-d')]]) ?>

@@ -111,7 +111,7 @@ final class InvoiceCollectionTest extends DatabaseTestCase
         $pay = fn (int $id, string $amount): array => json_decode($this->http($session, 'POST', "/reservations/$id/pay", ['amount' => $amount, 'method' => 'cash', 'paid_on' => $today], self::AJAX)->body, true);
         $first = $pay($r, '400');
         $payment = (int) $this->value('SELECT MIN(id) FROM reservation_payments WHERE reservation_id = :r', ['r' => $r]);
-        self::assertSame("partial-$payment", $first['document'], 'Le document s\'ouvre dès l\'enregistrement');
+        self::assertSame("receipt-$payment", $first['document'], 'Le document s\'ouvre dès l\'enregistrement');
         $frozen = $this->row('SELECT * FROM partial_invoices WHERE payment_id = :p', ['p' => $payment]);
         self::assertSame(["FAC-$year-0001-1", '1000.00', '0.00', '400.00', '600.00'], [$frozen['reference'], $frozen['total'], $frozen['paid_before'], $frozen['amount'], $frozen['balance']]);
 
@@ -127,7 +127,11 @@ final class InvoiceCollectionTest extends DatabaseTestCase
 
         foreach (["/invoices/$invoice", "/reservations/$r"] as $page) {
             preg_match('#id="documents-pdf">(.*?)</script>#s', $this->http($session, 'GET', $page)->body, $m);
-            $docs = array_values(json_decode(html_entity_decode($m[1]), true));
+            $all = json_decode(html_entity_decode($m[1]), true);
+            $receipts = array_values(array_filter($all, static fn (string $key): bool => str_starts_with($key, 'receipt-'), ARRAY_FILTER_USE_KEY));
+            self::assertSame([[t('receipts.received'), format_money(400)], [t('invoices.balance'), format_money(600)]], [$receipts[0]['due'], $receipts[0]['totals'][0]]);
+            self::assertSame([3, []], [count($receipts), $receipts[2]['totals']]);
+            $docs = array_values(array_filter($all, static fn (string $key): bool => !str_starts_with($key, 'receipt-'), ARRAY_FILTER_USE_KEY));
             self::assertSame(['partial', 'partial', 'paid'], array_column($docs, 'state'));
             self::assertSame([t('invoices.balance'), format_money(600)], $docs[0]['due']);
             self::assertCount(1, $docs[0]['payments']['rows']);
@@ -141,7 +145,8 @@ final class InvoiceCollectionTest extends DatabaseTestCase
 
         // Réglée en une fois : la facture suffit. Acompte à la réservation : facture partielle.
         $full = $create();
-        self::assertArrayNotHasKey('document', $pay($full, '1000'));
+        self::assertStringStartsWith('receipt-', $pay($full, '1000')['document']);
+        self::assertSame(3, (int) $this->value('SELECT COUNT(*) FROM partial_invoices'));
         $deposit = $create(['deposit' => '200']);
         self::assertSame(['800.00', "FAC-$year-0003-1"], array_values($this->row('SELECT balance, reference FROM partial_invoices WHERE reservation_id = :r', ['r' => $deposit])));
         self::assertSame(4, (int) $this->value('SELECT COUNT(*) FROM partial_invoices'));

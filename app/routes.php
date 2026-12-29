@@ -54,6 +54,11 @@ return static function (Router $r): void {
     $r->get('/movements/data', [MovementController::class, 'data'], $view);
     $r->get('/movements/create', [MovementController::class, 'create'], ['permission' => 'stock.move']);
     $r->post('/movements', [MovementController::class, 'store'], ['permission' => 'stock.move']);
+    // Sorties hors vente : demandées par le dépôt (formulaire de mouvement), décidées par la Direction
+    $r->get('/exits', [\App\Controllers\ExitRequestController::class, 'index'], $view);
+    $r->post('/exits/{id}/approve', [\App\Controllers\ExitRequestController::class, 'approve'], ['permission' => 'exits.approve']);
+    $r->post('/exits/{id}/refuse', [\App\Controllers\ExitRequestController::class, 'refuse'], ['permission' => 'exits.approve']);
+    $r->post('/exits/{id}/cancel', [\App\Controllers\ExitRequestController::class, 'cancel'], ['permission' => 'stock.move']);
     // Transferts entre sites : créés par le formulaire de mouvement ; réception ou annulation sur la fiche du bon
     $r->get('/transfers', [\App\Controllers\TransferController::class, 'index'], $view);
     $r->get('/transfers/data', [\App\Controllers\TransferController::class, 'data'], $view);

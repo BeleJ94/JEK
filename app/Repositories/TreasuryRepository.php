@@ -169,6 +169,32 @@ final class TreasuryRepository extends Repository
         return array_values(array_intersect(Currency::codes(), [Currency::REFERENCE, ...array_column($rows, 'currency')]));
     }
 
+    /**
+     * Toutes les monnaies, avec ce qui empêche de les encaisser : ok, no_rate (pas de taux), no_account (pas de caisse sur le site),
+     * not_mine (caisse que l'utilisateur ne tient pas), collect (facture confiée à une caisse d'une autre monnaie, $only).
+     *
+     * @return array<string, string>
+     */
+    public function currencyStates(?int $siteId, ?string $only = null): array
+    {
+        $rates = $this->rates();
+        $payable = $only !== null ? [$only] : $this->paymentCurrencies($siteId);
+        $existing = array_column($this->db->fetchAll('SELECT DISTINCT a.currency FROM treasury_accounts a WHERE a.is_active = 1 AND '
+            . ($siteId !== null ? 'a.site_id = :s' : $this->scope->allowedSiteSql('a.site_id')), $siteId !== null ? ['s' => $siteId] : []), 'currency');
+        $states = [];
+        foreach (Currency::codes() as $code) {
+            $states[$code] = match (true) {
+                $code !== Currency::REFERENCE && $rates->rate($code, date('Y-m-d')) === null => 'no_rate',
+                in_array($code, $payable, true) => 'ok',
+                $only !== null => 'collect',
+                in_array($code, $existing, true) => 'not_mine',
+                default => 'no_account',
+            };
+        }
+
+        return $states;
+    }
+
     /** Site d'une réservation (site de son dépôt) : ses paiements entrent dans un compte de ce site. */
     public function reservationSite(int $reservationId): ?int
     {

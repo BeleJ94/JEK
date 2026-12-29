@@ -31,7 +31,7 @@ final class DeliveryRepository extends Repository
 
     private const ARTICLES = "(SELECT GROUP_CONCAT(p.name ORDER BY x.id SEPARATOR ', ') FROM delivery_lines x JOIN reservation_lines l ON l.id = x.line_id JOIN products p ON p.id = l.product_id WHERE x.delivery_id = d.id)";
 
-    private const SELECT = "d.id, d.reference, d.reservation_id, d.delivered_on, d.received_by, d.signed_name, d.signed_mime, d.signed_at, d.created_at,
+    private const SELECT = "d.id, d.reference, d.reservation_id, d.delivered_on, d.proof, d.received_by, d.signed_name, d.signed_mime, d.signed_at, d.created_at,
         r.reference AS reservation_reference, r.status AS reservation_status, c.id AS customer_id, c.name AS customer_name, c.phone AS customer_phone, w.name AS warehouse_name,
         CONCAT(u.first_name, ' ', u.last_name) AS user_name, CONCAT(s.first_name, ' ', s.last_name) AS signed_by_name";
 
@@ -48,7 +48,7 @@ final class DeliveryRepository extends Repository
         [$where, $params] = $this->conditions($filters);
 
         return $this->paginate($dt, self::SELECT . ', (SELECT COUNT(*) FROM delivery_lines x WHERE x.delivery_id = d.id) AS items, ' . self::ARTICLES . ' AS articles',
-            self::FROM, [], [], $where, $params, ['d.reference', 'r.reference', 'c.name', 'd.received_by', self::ARTICLES]);
+            self::FROM, [], [], $where, $params, ['d.reference', 'r.reference', 'c.name', 'd.received_by', 'd.proof', self::ARTICLES]);
     }
 
     /** @return array{count: int, signed: int, unsigned: int} */

@@ -124,7 +124,7 @@ foreach ($lines as $id => $line) {
                     <label for="res-deposit"><?= e(t('fields.deposit')) ?></label>
                     <div class="input-group"><input id="res-deposit" name="deposit" class="input" inputmode="decimal" value="<?= e(old('deposit')) ?>" data-res-deposit data-fx-amount><?= $view->partial('partials/currency_unit', ['name' => 'deposit_currency', 'currencies' => $currencies, 'selected' => old('deposit_currency')]) ?></div>
                     <span class="hint" data-fx-hint hidden></span>
-                    <?= $currencies !== ['USD'] || $rates->codes() !== [] ? $view->partial('partials/fx_rates', ['rates' => $rates]) : '' ?>
+                    <?= $view->partial('partials/fx_rates', ['rates' => $rates]) ?>
                     <?= $err('deposit') ?>
                 </div>
                 <div class="field">
@@ -139,6 +139,7 @@ foreach ($lines as $id => $line) {
                     <label for="res-payref"><?= e(t('fields.payment_reference')) ?></label>
                     <input id="res-payref" name="deposit_reference" class="input" maxlength="60" value="<?= e(old('deposit_reference')) ?>">
                 </div>
+                <?= $view->partial('partials/fx_change') ?>
                 <button type="button" class="btn btn--sm" data-res-pay-all><i data-lucide="hand-coins"></i><?= e(t('reservations.pay_all')) ?></button>
             </div>
             <?php if ($canCredit): ?>
@@ -156,6 +157,7 @@ foreach ($lines as $id => $line) {
                 <div><dt><?= e(t('fields.deposit')) ?></dt><dd data-res-total="deposit">—</dd></div>
                 <div class="sd-totals__due"><dt><?= e(t('invoices.balance')) ?></dt><dd data-res-total="balance">—</dd></div>
             </dl>
+            <?= $view->partial('partials/fx_simulation', ['title' => t('fx.customer_total'), 'states' => $currencyStates, 'rates' => $rates, 'due' => 0.0, 'day' => $today, 'selected' => old('deposit_currency', 'USD'), 'choice' => count($currencies) > 1]) ?>
         </section>
     </div>
 

@@ -28,6 +28,7 @@ final class MovementController extends Controller
         private readonly TransferService $transfers,
         private readonly \App\Services\RateService $rates,
         private readonly \App\Repositories\ReservationRepository $reservations,
+        private readonly \App\Services\ExitRequestService $exits,
     ) {
         parent::__construct($ctx);
     }
@@ -83,6 +84,7 @@ final class MovementController extends Controller
             'productId' => old('product_id', $back),
             'lines' => $saleId === 0 && is_array(old('lines')) ? old('lines') : [],
             'warehouseId' => $sale['warehouse_id'] ?? old('warehouse_id', $request->int('warehouse_id')),
+            'needsApproval' => !$this->user()->can('exits.approve'),
             'canSell' => $canSell,
             'sales' => $sales,
             'saleId' => $sale['id'] ?? null,
@@ -109,6 +111,13 @@ final class MovementController extends Controller
             $id = $this->transfers->ship($request->body, is_array($lines) ? $lines : $single);
 
             return $this->saved($request, '/transfers/' . $id, t('transfers.shipped'));
+        }
+        // Sortie hors vente sans être de la Direction : une demande, le stock ne bouge qu'après l'accord.
+        if (($request->body['type'] ?? null) === Movement::OUT && !$this->user()->can('exits.approve')) {
+            $single = isset($request->body['product_id']) ? [(int) $request->body['product_id'] => ['quantity' => $request->body['quantity'] ?? '']] : [];
+            $reference = $this->exits->create($request->body, is_array($lines) ? $lines : $single);
+
+            return $this->saved($request, $request->string('then') === 'again' ? '/movements/create?type=out' : '/exits', t('exits.saved', ['reference' => $reference]));
         }
         $ids = is_array($lines) ? $this->service->recordBatch($request->body, $lines) : [$this->service->record($request->body)];
         $movement = $this->stock->find($ids[0]) ?? [];

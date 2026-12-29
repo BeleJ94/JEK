@@ -261,3 +261,18 @@ test('monnaies : taux du jour, conversion et arrondi comme sur le serveur', () =
   assert.equal(plain(Core.fxSentence(table, 'CDF', 2800, 'fr')), '1 $ = 2 800 FC');
   assert.equal(plain(Core.fxSentence(table, 'EUR', 1.25, 'fr')), '1 € = 1,25 $');
 });
+
+test('un document sans total ni paiement (reçu d\'une facture soldée) n\'a aucun tableau vide', () => {
+  const Exporter = require('../../public/assets/js/jek-export.js');
+  const data = { state: 'paid', word: 'Reçu', number: 'REC-1', stamp: 'Reçu', company: 'X', customer: { title: 'Reçu de', lines: ['Client'] },
+    meta: [['Date', '1', true]], head: ['#', 'Objet', '', 'Montant'], lines: [{ no: '1', label: 'Facture', sub: '', visits: '', amount: '1' }],
+    payments: { title: '', rows: [] }, notes: ['n'], totals: [], due: ['Somme reçue', '1'], footer: '' };
+  let tables = 0;
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (node.table) { tables++; assert.ok(node.table.body.length > 0 && node.table.body[0].length > 0); }
+    Object.values(node).forEach(walk);
+  };
+  walk(Exporter.invoiceDocDefinition(data, '#0231CF').content);
+  assert.ok(tables >= 4);
+});

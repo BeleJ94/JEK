@@ -8,6 +8,7 @@ use App\Core\DataTableRequest;
 use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
+use App\Domain\Currency;
 use App\Domain\Reservation;
 use App\Repositories\CustomerRepository;
 use App\Repositories\InvoiceRepository;
@@ -70,6 +71,10 @@ final class InvoiceController extends Controller
             $targets = []; // Financier d'une seule caisse : rien à choisir, il encaisse chez lui.
         }
 
+        // Reste à payer dans les autres monnaies, au taux du jour où la facture est affichée ou imprimée.
+        $rates = $this->treasury->rates();
+        $equivalents = $state === 'cancelled' ? [] : self::equivalents($rates, $totals['balance']);
+
         return $this->render('invoices/show', [
             'title' => $invoice['reference'],
             'invoice' => $invoice,
@@ -80,7 +85,7 @@ final class InvoiceController extends Controller
             'credits' => $this->reservations->creditNotes((int) $reservation['id']),
             'totals' => $totals,
             'state' => $state,
-            'pdf' => $this->pdf($invoice, $reservation, $lines, $payments, $totals, $state),
+            'pdf' => $this->pdf($invoice, $reservation, $lines, $payments, $totals, $state) + ['equivalents' => $equivalents === [] ? null : ['title' => t('fx.equivalents', ['day' => format_date(date('Y-m-d'))]), 'rows' => $equivalents]],
             'canManage' => $isOrigin && $this->user()->can('invoices.manage'),
             'canPay' => ($isOrigin || $isCollector) && $this->user()->can('payments.manage'),
             'canDeliver' => $isOrigin && $this->user()->can('deliveries.manage'),
@@ -91,7 +96,9 @@ final class InvoiceController extends Controller
             'collectTargets' => $targets,
             // Facture confiée : monnaie du compte qui l'a reçue ; sinon, celles des comptes du site.
             'currencies' => $isCollector ? [(string) ($this->treasury->account((int) $invoice['collect_account_id'])['currency'] ?? 'USD')] : $this->treasury->paymentCurrencies((int) $invoice['origin_site_id']),
-            'rates' => $this->treasury->rates(),
+            'currencyStates' => $this->treasury->currencyStates((int) $invoice['origin_site_id'], $isCollector ? (string) ($this->treasury->account((int) $invoice['collect_account_id'])['currency'] ?? 'USD') : null),
+            'rates' => $rates,
+            'equivalents' => $equivalents,
         ]);
     }
 
@@ -108,9 +115,9 @@ final class InvoiceController extends Controller
     public function collectPay(Request $request, array $params): Response
     {
         $id = $this->id($params);
-        $partial = $this->service->payCollected($id, $request->body);
+        $payment = $this->service->payCollected($id, $request->body);
 
-        return $this->saved($request, '/invoices/' . $id, t('reservations.paid_saved'), false, $partial !== null ? 'partial-' . $partial : null);
+        return $this->saved($request, '/invoices/' . $id, t('reservations.paid_saved'), false, 'receipt-' . $payment);
     }
 
     /** Modifie les montants de la facture : prix unitaire et remise de chaque ligne. */
@@ -144,6 +151,19 @@ final class InvoiceController extends Controller
 
         return ['gross' => round($gross, 2), 'discount' => round($gross - $net, 2), 'net' => round($net, 2), 'tax' => round($total - $net, 2), 'total' => round($total, 2),
             'paid' => round($paid, 2), 'balance' => round($total - $paid, 2), 'tax_label' => $label];
+    }
+
+    /** @return list<array{0: string, 1: string}> [taux, somme à payer] par monnaie qui a un taux aujourd'hui */
+    private static function equivalents(\App\Domain\RateTable $rates, float $balance): array
+    {
+        $rows = [];
+        foreach ($balance > 0 ? array_keys(Currency::FOREIGN) : [] as $code) {
+            if (($rate = $rates->rate($code, date('Y-m-d'))) !== null) {
+                $rows[] = [Currency::sentence($code, $rate), format_currency(Currency::fromUsd($code, $balance, $rate, true), $code)];
+            }
+        }
+
+        return $rows;
     }
 
     /** État d'une facture : paid (soldée), late (échéance dépassée), partial (en partie payée), due (rien de payé). */

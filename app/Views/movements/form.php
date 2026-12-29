@@ -9,7 +9,7 @@
  * @var list<string> $types types que l'utilisateur peut saisir  @var string $type  @var string $state état prérempli  @var int|string|null $productId
  * @var int|string|null $warehouseId  @var int|null $back article vers lequel revenir  @var list<array> $products  @var array $lines saisie à reprendre
  * @var list<array> $warehouses dépôts d'origine  @var list<array> $destinations dépôts de destination (tous sites)
- * @var bool $canSell motif « Vente » proposé  @var list<array> $sales réservations à livrer  @var ?int $saleId
+ * @var bool $needsApproval sortie hors vente soumise à la Direction  @var bool $canSell motif « Vente » proposé  @var list<array> $sales réservations à livrer  @var ?int $saleId
  * @var list<array> $suppliers  @var bool $canCosts  @var \App\Domain\RateTable $rates
  */
 $view->share('pageScripts', ['js/currency.js', 'js/movement.js']);
@@ -99,7 +99,7 @@ $linesError = $saleId !== null ? null : field_error('lines') ?? field_error('qua
                 <select id="mv-reason" name="reason" class="input" required data-mv-reason data-value="<?= e($saleId !== null ? 'sale' : old('reason')) ?>"></select>
                 <?= $err('reason') ?>
             </div>
-            <div class="field" data-mv-nosale>
+            <div class="field" data-mv-nosale data-mv-norequest>
                 <label for="mv-date" class="required"><?= e(t('fields.moved_on')) ?></label>
                 <input id="mv-date" type="date" name="moved_on" class="input" required value="<?= e(old('moved_on', date('Y-m-d'))) ?>" max="<?= e(date('Y-m-d')) ?>">
                 <?= $err('moved_on') ?>
@@ -168,9 +168,10 @@ $linesError = $saleId !== null ? null : field_error('lines') ?? field_error('qua
             <ul class="mv-cart__lines" data-mv-cart></ul>
             <p class="mv-cart__total" data-mv-total hidden></p>
             <p class="stock-box__warning" data-mv-warning hidden><i data-lucide="triangle-alert"></i><span><?= e(t('movements.cart_warning')) ?></span></p>
+            <?php if ($needsApproval): ?><p class="hint" data-mv-request hidden><i data-lucide="info" class="icon-inline"></i> <?= e(t('exits.form_hint')) ?></p><?php endif; ?>
             <div class="mv-cart__actions">
-                <button type="submit" class="btn btn--primary"><i data-lucide="save"></i><?= e(t('common.save')) ?></button>
-                <button type="submit" class="btn" name="then" value="again"><i data-lucide="repeat"></i><?= e(t('movements.save_again')) ?></button>
+                <button type="submit" class="btn btn--primary"><i data-lucide="save"></i><span data-mv-save data-request="<?= e(t('exits.send')) ?>"><?= e(t('common.save')) ?></span></button>
+                <button type="submit" class="btn" name="then" value="again"><i data-lucide="repeat"></i><span data-mv-save data-request="<?= e(t('exits.send_again')) ?>"><?= e(t('movements.save_again')) ?></span></button>
                 <a class="btn btn--ghost" href="<?= e(url($back !== null ? '/products/' . $back : '/movements')) ?>"><?= e(t('common.cancel')) ?></a>
             </div>
         </aside>
@@ -189,5 +190,6 @@ $linesError = $saleId !== null ? null : field_error('lines') ?? field_error('qua
     'help' => $help,
     'lines' => $lines,
     'costs' => $canCosts,
+    'approval' => $needsApproval,
 ]) ?></script>
 <?php endif; ?>

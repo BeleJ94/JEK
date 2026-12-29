@@ -16,6 +16,7 @@ $pdf['company'] = $company;
 $returned = array_sum(array_map(static fn (array $l): float => (float) $l['returned_quantity'], $lines));
 $docs = [];
 foreach ($payments as $p) {
+    $docs['receipt-' . $p['id']] = \App\Controllers\SalesDocuments::receipt($r, $p) + ['company' => $company];
     if ($p['partial'] !== null) {
         $docs['partial-' . $p['id']] = \App\Controllers\SalesDocuments::partial($p) + ['company' => $company];
     }
@@ -113,6 +114,8 @@ foreach ($credits as $c) {
                 <?php if (($native = price_total($lines, (float) $totals['total'])) !== ''): ?><div><dt><?= e(t('invoices.native_total')) ?></dt><dd><?= e($native) ?></dd></div><?php endif; ?>
                 <div><dt><?= e(t('invoices.total_paid')) ?></dt><dd><?= $totals['paid'] > 0 ? '− ' : '' ?><?= e(format_money($totals['paid'])) ?></dd></div>
                 <div class="sd-totals__due"><dt><?= e(t($totals['balance'] < 0 ? 'credits.refund' : ($balance > 0 ? 'invoices.balance' : 'invoices.settled'))) ?></dt><dd><?= e(format_money(abs($totals['balance']))) ?></dd></div>
+                <?php if ($equivalents !== []): ?><p class="sd-totals__fx"><?= e(t('fx.equivalents', ['day' => format_date(date('Y-m-d'))])) ?></p>
+                <?php foreach ($equivalents as [$sentence, $sum]): ?><div><dt><?= e($sentence) ?></dt><dd><?= e($sum) ?></dd></div><?php endforeach; ?><?php endif; ?>
             </dl>
         </div>
     </section>
@@ -120,6 +123,10 @@ foreach ($credits as $c) {
     </div>
 
     <div class="sd-show__side">
+        <section class="card sd-side" id="sd-payments">
+            <h2><i data-lucide="hand-coins"></i><?= e(t('invoices.payments')) ?> <span class="badge badge--muted"><?= e(count($payments)) ?></span></h2>
+            <?= $view->partial('reservations/payments', ['r' => $r, 'payments' => $payments, 'balance' => $balance, 'canPay' => $canPay && $r['status'] !== 'cancelled' && $balance > 0, 'invoiceId' => (int) $invoice['id'], 'payUrl' => $payUrl, 'currencies' => $currencies, 'currencyStates' => $currencyStates, 'rates' => $rates]) ?>
+        </section>
         <?php if ($canManage && $state !== 'cancelled'): ?>
         <details class="card sd-side sd-return"<?= field_error('lines') ? ' open' : '' ?>>
             <summary><i data-lucide="pencil"></i><?= e(t('invoices.edit')) ?></summary>
@@ -177,10 +184,6 @@ foreach ($credits as $c) {
         </section>
         <?php endif; ?>
         <?= $view->partial('partials/credit_delivery', ['r' => $r, 'canCredit' => $canCredit, 'invoiceId' => (int) $invoice['id']]) ?>
-        <section class="card sd-side" id="sd-payments">
-            <h2><i data-lucide="hand-coins"></i><?= e(t('invoices.payments')) ?> <span class="badge badge--muted"><?= e(count($payments)) ?></span></h2>
-            <?= $view->partial('reservations/payments', ['r' => $r, 'payments' => $payments, 'balance' => $balance, 'canPay' => $canPay && $r['status'] !== 'cancelled' && $balance > 0, 'invoiceId' => (int) $invoice['id'], 'payUrl' => $payUrl, 'currencies' => $currencies, 'rates' => $rates]) ?>
-        </section>
         <?php if ($credits !== []): ?>
         <section class="card sd-side">
             <h2><i data-lucide="undo-2"></i><?= e(t('credits.title')) ?> <span class="badge badge--muted"><?= e(count($credits)) ?></span></h2>

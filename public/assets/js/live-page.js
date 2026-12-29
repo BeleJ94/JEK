@@ -35,7 +35,8 @@
   function drafts(except) {
     var kept = {};
     slice(page.querySelectorAll('input[name]:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file])')).forEach(function (input) {
-      if (!except.contains(input) && input.value !== input.defaultValue) kept[input.name] = input.value;
+      // Un montant va avec sa monnaie, qui n'est pas reportée : il reprend la valeur du serveur.
+      if (!except.contains(input) && !input.hasAttribute('data-fx-amount') && input.value !== input.defaultValue) kept[input.name] = input.value;
     });
     return kept;
   }

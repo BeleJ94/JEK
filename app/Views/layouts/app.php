@@ -14,6 +14,7 @@ $menu = [
     ['group', 'arrow-left-right', 'nav.movements', [
         ['/movements', 'list', 'nav.movements_journal', 'stock.view', null],
         ['/vouchers', 'file-stack', 'nav.vouchers', 'stock.view', null],
+        ['/exits', 'clipboard-check', 'nav.exits', 'stock.view', 'exits_pending'],
         ['/transfers', 'truck', 'nav.transfers', 'stock.view', 'transfers_to_receive'],
     ]],
     ['/reservations', 'bookmark-check', 'nav.reservations', 'reservations.view', null],
