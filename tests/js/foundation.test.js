@@ -277,6 +277,26 @@ test('un document sans total ni paiement (reçu d\'une facture soldée) n\'a auc
   assert.ok(tables >= 4);
 });
 
+test('ticket de caisse : largeur du papier, longueur libre, noir sur blanc, message et caissier', () => {
+  const data = { state: 'paid', word: 'Reçu', number: 'REC-1', stamp: 'Payé', company: 'X', customer: { title: 'Reçu de', lines: ['Client', '+243'] },
+    meta: [['Date', '1', true]], head: ['#', 'Objet', 'Qté', 'Montant'], lines: [{ no: '1', label: 'Facture', sub: 'Espèces', visits: '', amount: '1' }],
+    payments: { title: '', rows: [] }, notes: ['n'], totals: [], due: ['Somme reçue', '1'], footer: '', by: ['Caissier', 'A. B.'],
+    signatures: [['Client', 'C']], print: { site: 'Kolwezi', address: '', message: 'Merci' } };
+  for (const paper of [80, 58]) {
+    const doc = Exporter.ticketDocDefinition(data, paper);
+    assert.ok(Math.abs(doc.pageSize.width - paper * 72 / 25.4) < 0.01);
+    assert.equal(doc.pageSize.height, 'auto');
+    const text = JSON.stringify(doc.content);
+    assert.ok(text.includes('Merci') && text.includes('Caissier : A. B.') && text.includes('Kolwezi'));
+    assert.ok(!text.includes('fillColor') && !text.includes('undefined'));
+    assert.ok(!text.includes('Qté'), 'Pas de quantité : pas de titre orphelin');
+  }
+  const note = JSON.stringify(Exporter.ticketDocDefinition({ ...data, by: undefined }, 80).content);
+  assert.ok(note.includes('"lineWidth":0.7}]'), 'Bon : une ligne à signer');
+  const invoice = JSON.stringify(Exporter.ticketDocDefinition({ ...data, by: false }, 80).content);
+  assert.ok(!invoice.includes('"lineWidth":0.7}]') && !invoice.includes('Caissier'), 'Facture : rien à signer');
+});
+
 test('rapport des livraisons : prêtes d\'abord, retards, quantités par article, bons', () => {
   const { buildReport } = require('../../public/assets/js/deliveries.js');
   const row = (id, more) => ({ id, reference: 'RES-' + id, wanted_on: '2026-12-20', due_on: null, customer_name: 'Client ' + id, warehouse_name: 'Central', payment_state: 'paid', deliverable: 1, receipts: 'REC-' + id, to_deliver: 'Savon|2.000|sac', ...more });

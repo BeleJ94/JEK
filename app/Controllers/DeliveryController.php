@@ -25,6 +25,7 @@ final class DeliveryController extends Controller
         private readonly ReservationRepository $reservations,
         private readonly CustomerRepository $customers,
         private readonly DeliveryService $service,
+        private readonly \App\Services\PrintSettings $prints,
     ) {
         parent::__construct($ctx);
     }
@@ -70,7 +71,7 @@ final class DeliveryController extends Controller
             'r' => $reservation,
             'lines' => $lines,
             'others' => array_values(array_filter($this->reservations->deliveries((int) $reservation['id']), static fn (array $o): bool => (int) $o['id'] !== (int) $delivery['id'])),
-            'pdf' => SalesDocuments::delivery($reservation, $delivery + ['lines' => $lines]),
+            'pdf' => SalesDocuments::delivery($reservation, $delivery + ['lines' => $lines]) + ['print' => $this->prints->forWarehouse((int) $reservation['warehouse_id'])],
             'canManage' => $this->user()->can('deliveries.manage'),
             'maxMb' => DeliveryService::MAX_BYTES / 1024 / 1024,
         ]);

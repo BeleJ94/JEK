@@ -512,6 +512,69 @@
   }
 
   /**
+   * Le même document sur un ticket de caisse : papier de 80 ou 58 mm (zone imprimable : 72 ou 48 mm), longueur selon le contenu,
+   * noir sur blanc et sans aplat (une imprimante thermique n'a ni couleur ni gris). data : contenu d'invoiceDocDefinition ;
+   * data.print : { site, address, message } ; data.by : [rôle, nom] remplace les cadres de signature, false les
+   * supprime ; data.both : les deux colonnes chiffrées portent leur titre (commandé, livré).
+   */
+  function ticketDocDefinition(data, paper) {
+    var MM = 72 / 25.4;
+    var narrow = paper === 58;
+    var margin = (narrow ? 5 : 4) * MM;
+    var width = paper * MM - margin * 2;
+    var size = narrow ? 7.5 : 9;
+    var print = data.print || {};
+    var bare = { hLineWidth: function () { return 0; }, vLineWidth: function () { return 0; }, paddingLeft: function () { return 0; }, paddingRight: function (i, node) { return i === node.table.widths.length - 1 ? 0 : 4; }, paddingTop: function () { return 1; }, paddingBottom: function () { return 1; } };
+    var rule = function () { return { canvas: [{ type: 'line', x1: 0, y1: 0, x2: width, y2: 0, lineWidth: 0.7, dash: { length: 2, space: 2 } }], margin: [0, 5, 0, 5] }; };
+    var center = function (text, more) { return Object.assign({ text: text, alignment: 'center' }, more); };
+    // Libellé à gauche, valeur à droite. L'un des deux passe à la ligne : la somme (wide = false) reste entière.
+    var pairs = function (rows, wide, more) {
+      return Object.assign({ table: { widths: wide ? ['auto', '*'] : ['*', 'auto'], body: rows.map(function (r) { return [{ text: r[0] }, { text: r[1], bold: true, alignment: 'right', noWrap: !wide }]; }) }, layout: bare }, more);
+    };
+    var small = size - 1;
+
+    var content = [data.logo ? { image: data.logo, width: narrow ? 90 : 120, alignment: 'center', margin: [0, 0, 0, 3] } : center(data.company, { bold: true, fontSize: size + 4 })];
+    if (print.site) content.push(center(print.site, { bold: true }));
+    if (print.address) content.push(center(print.address, { fontSize: small }));
+    content.push(rule(), center(data.word.toUpperCase(), { bold: true, fontSize: size + 3 }), center(data.number, { bold: true, fontSize: size + 1 }), center(data.stamp, { fontSize: small }), rule());
+    content.push(pairs(data.meta, true));
+    content.push({ text: [data.customer.title + ' : ', { text: data.customer.lines[0] || '', bold: true }], margin: [0, 3, 0, 0] });
+    if (data.customer.lines.length > 1) content.push({ text: data.customer.lines.slice(1).join(' · '), fontSize: small });
+    content.push(rule());
+    data.lines.forEach(function (l) {
+      content.push({ unbreakable: true, margin: [0, 0, 0, 4], stack: [{ text: l.label, bold: true }]
+        .concat(l.sub ? [{ text: l.sub, fontSize: small }] : [])
+        .concat([pairs([[l.visits ? data.head[2] + ' : ' + l.visits : '', data.both ? data.head[3] + ' : ' + l.amount : l.amount]], false)]) });
+    });
+    content.push(rule());
+    if (data.totals.length) content.push(pairs(data.totals, false));
+    content.push(pairs([data.due], false, { fontSize: size + 2.5, bold: true, margin: [0, 3, 0, 0] }));
+    if (data.equivalents) content.push(pairs(data.equivalents.rows, false, { fontSize: small, margin: [0, 3, 0, 0] }));
+    if (data.payments.rows.length) {
+      content.push(rule(), { text: data.payments.title, bold: true });
+      content.push(pairs(data.payments.rows.map(function (p) { return [p[0] + ' · ' + p[1], p[2]]; }), false, { fontSize: small }));
+    }
+    content.push(rule());
+    data.notes.forEach(function (n) { content.push(center(n, { fontSize: small, margin: [0, 0, 0, 3] })); });
+    if (data.by) {
+      content.push({ text: data.by[0] + ' : ' + data.by[1], margin: [0, 3, 0, 0] });
+    } else if (data.by !== false) {
+      (data.signatures || []).forEach(function (s) {
+        content.push({ unbreakable: true, margin: [0, 6, 0, 0], stack: [{ text: s[0], bold: true }].concat(s[1] ? [{ text: s[1], fontSize: small }] : [])
+          .concat([{ canvas: [{ type: 'line', x1: 0, y1: 0, x2: width, y2: 0, lineWidth: 0.7 }], margin: [0, 30, 0, 0] }]) });
+      });
+    }
+    if (print.message) content.push(center(print.message, { bold: true, margin: [0, 8, 0, 0] }));
+
+    return {
+      pageSize: { width: paper * MM, height: 'auto' }, pageMargins: [margin, 8, margin, 14],
+      info: { title: data.word + ' ' + data.number, author: data.company },
+      defaultStyle: { fontSize: size, color: '#000000' },
+      content: content
+    };
+  }
+
+  /**
    * La police Roboto embarquée par pdfmake ne contient pas les espaces fines (U+202F séparateur de milliers
    * français, U+2009) : elles s'affichent en caractères parasites. On les remplace par l'espace insécable U+00A0
    * dans tout le document (textes, cellules, pieds de page générés).
@@ -781,6 +844,7 @@
     exportReportExcel: exportReportExcel,
     contractDocDefinition: contractDocDefinition,
     invoiceDocDefinition: invoiceDocDefinition,
+    ticketDocDefinition: ticketDocDefinition,
     exportExcel: exportExcel,
     exportPdf: exportPdf,
     pdfSafe: pdfSafe,

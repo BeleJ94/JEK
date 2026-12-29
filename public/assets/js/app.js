@@ -141,6 +141,76 @@
       .catch(function (e) { Swal.close(); throw e; });
   }
 
+  /*
+   * Aperçu d'un document de vente avec le choix du format : A4 ou ticket de 80 ou 58 mm (data.print.format est proposé).
+   * « Imprimer » ouvre l'impression du navigateur sur le document affiché ; autoPrint l'ouvre d'office (paiement enregistré).
+   */
+  function documentPreview(data, autoPrint) {
+    var title = data.title;
+    var loader = pdfLoader(title);
+    var formats = ['a4', '80', '58'];
+    var current = formats.indexOf(data.print.format) === -1 ? 'a4' : data.print.format;
+    var engine, blob, url, asked = 0;
+    var compose = function (format) {
+      return Exporter.pdfBlob(engine, format === 'a4' ? Exporter.invoiceDocDefinition(data, config.accent) : Exporter.ticketDocDefinition(data, Number(format)));
+    };
+    var label = function (icon, text) { return '<i data-lucide="' + icon + '"></i><span>' + Core.escapeHtml(text) + '</span>'; };
+    var print = function () {
+      var frame = Swal.getPopup() && Swal.getPopup().querySelector('iframe');
+      if (!frame) return;
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    };
+    var show = function (popup, first) {
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(blob);
+      popup.classList.toggle('is-ticket', current !== 'a4');
+      popup.querySelectorAll('[data-print-pick]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.printPick === current)); });
+      var frame = popup.querySelector('iframe');
+      if (first && autoPrint) frame.addEventListener('load', function () { setTimeout(print, 300); }, { once: true });
+      frame.src = url + '#toolbar=0&view=FitH';
+    };
+    return Promise.all([loadLogo(), loadPdfMake()])
+      .then(function (r) { data.logo = r[0]; engine = r[1]; loader.step(1); return nextFrame(); })
+      .then(function () { return compose(current); })
+      .then(function (b) { blob = b; loader.step(2); return nextFrame(); })
+      .then(function () {
+        Swal.fire({
+          title: title,
+          html: '<div class="print-pick" role="group" aria-label="' + Core.escapeHtml(t('js.print_format')) + '">' + formats.map(function (f) {
+            return '<button type="button" class="btn btn--sm" data-print-pick="' + f + '" aria-pressed="false">' + Core.escapeHtml(t({ a4: 'js.print_a4', 80: 'js.print_80', 58: 'js.print_58' }[f])) + '</button>';
+          }).join('') + '</div><iframe class="pdf-preview" title="' + Core.escapeHtml(title) + '"></iframe>',
+          width: 'min(1100px, 96vw)',
+          showCancelButton: true, showDenyButton: true,
+          confirmButtonText: label('printer', t('js.print')), denyButtonText: label('download', t('js.download')), cancelButtonText: label('x', t('js.export_close')),
+          reverseButtons: true, buttonsStyling: false,
+          customClass: { popup: 'pdf-modal', htmlContainer: 'pdf-modal__body', actions: 'doc-actions', confirmButton: 'btn doc-btn doc-btn--print', denyButton: 'btn doc-btn doc-btn--download', cancelButton: 'btn doc-btn doc-btn--close' },
+          didOpen: function (popup) {
+            icons();
+            show(popup, true);
+            popup.addEventListener('click', function (e) {
+              var pick = e.target.closest('[data-print-pick]');
+              if (!pick || pick.dataset.printPick === current) return;
+              var turn = ++asked;
+              var format = pick.dataset.printPick;
+              compose(format).then(function (b) {
+                if (turn !== asked || Swal.getPopup() !== popup) return; // un autre format a été demandé, ou la fenêtre est fermée
+                current = format;
+                blob = b;
+                show(popup, false);
+              }).catch(function () { alertError(); });
+            });
+          },
+          // La fenêtre reste ouverte après l'impression ou le téléchargement.
+          preConfirm: function () { print(); return false; },
+          preDeny: function () { Exporter.saveBlob(blob, Core.exportFileName(title, 'pdf')); return false; },
+          didDestroy: function () { setTimeout(function () { URL.revokeObjectURL(url); }, 2000); }
+        });
+      })
+      .catch(function (e) { Swal.close(); throw e; });
+  }
+  window.JEK.documentPreview = documentPreview;
+
   /** Logo de l'entreprise en data URL (en-tête des PDF), chargé une fois ; null s'il est indisponible. */
   var logoData = null;
   function loadLogo() {

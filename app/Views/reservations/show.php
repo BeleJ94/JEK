@@ -31,16 +31,16 @@ if (!$canReturn) {
 $answered = array_values(array_filter($returnRequests, static fn (array $q): bool => $q['status'] === 'refused' || ($q['status'] === 'approved' && !$amounts)));
 $docs = [];
 foreach ($amounts ? $payments : [] as $p) {
-    $docs['receipt-' . $p['id']] = \App\Controllers\SalesDocuments::receipt($r, $p) + ['company' => $company];
+    $docs['receipt-' . $p['id']] = \App\Controllers\SalesDocuments::receipt($r, $p) + ['company' => $company, 'print' => $prints->forPayment($p, (int) $r['warehouse_id'])];
     if ($p['partial'] !== null) {
-        $docs['partial-' . $p['id']] = \App\Controllers\SalesDocuments::partial($p) + ['company' => $company];
+        $docs['partial-' . $p['id']] = \App\Controllers\SalesDocuments::partial($p) + ['company' => $company, 'print' => $prints->forPayment($p, (int) $r['warehouse_id'])];
     }
 }
 foreach ($deliveries as $d) {
-    $docs['delivery-' . $d['id']] = \App\Controllers\SalesDocuments::delivery($r, $d) + ['company' => $company];
+    $docs['delivery-' . $d['id']] = \App\Controllers\SalesDocuments::delivery($r, $d) + ['company' => $company, 'print' => $prints->forWarehouse((int) $r['warehouse_id'])];
 }
 foreach ($amounts ? $credits : [] as $c) {
-    $docs['credit-' . $c['id']] = \App\Controllers\SalesDocuments::credit($r, $c) + ['company' => $company];
+    $docs['credit-' . $c['id']] = \App\Controllers\SalesDocuments::credit($r, $c) + ['company' => $company, 'print' => $prints->forSale((int) $r['warehouse_id'])];
 }
 $id = (int) $r['id'];
 $tone = ['unpaid' => 'warning', 'paid' => 'success', 'delivered' => 'info', 'delivered_unpaid' => 'warning', 'cancelled' => 'muted'][$state];

@@ -16,16 +16,16 @@ $pdf['company'] = $company;
 $returned = array_sum(array_map(static fn (array $l): float => (float) $l['returned_quantity'], $lines));
 $docs = [];
 foreach ($payments as $p) {
-    $docs['receipt-' . $p['id']] = \App\Controllers\SalesDocuments::receipt($r, $p) + ['company' => $company];
+    $docs['receipt-' . $p['id']] = \App\Controllers\SalesDocuments::receipt($r, $p) + ['company' => $company, 'print' => $prints->forPayment($p, (int) $r['warehouse_id'])];
     if ($p['partial'] !== null) {
-        $docs['partial-' . $p['id']] = \App\Controllers\SalesDocuments::partial($p) + ['company' => $company];
+        $docs['partial-' . $p['id']] = \App\Controllers\SalesDocuments::partial($p) + ['company' => $company, 'print' => $prints->forPayment($p, (int) $r['warehouse_id'])];
     }
 }
 foreach ($deliveries as $d) {
-    $docs['delivery-' . $d['id']] = \App\Controllers\SalesDocuments::delivery($r, $d) + ['company' => $company];
+    $docs['delivery-' . $d['id']] = \App\Controllers\SalesDocuments::delivery($r, $d) + ['company' => $company, 'print' => $prints->forWarehouse((int) $r['warehouse_id'])];
 }
 foreach ($credits as $c) {
-    $docs['credit-' . $c['id']] = \App\Controllers\SalesDocuments::credit($r, $c) + ['company' => $company];
+    $docs['credit-' . $c['id']] = \App\Controllers\SalesDocuments::credit($r, $c) + ['company' => $company, 'print' => $prints->forSale((int) $r['warehouse_id'])];
 }
 ?>
 <div data-live-page data-t-error="<?= e(t('js.error_generic')) ?>">

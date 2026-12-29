@@ -296,7 +296,7 @@ final class ReservationService
      * règles et mêmes pièces (reçu, facture partielle) qu'un encaissement sur la fiche. Champs : reservation_id, account_id,
      * amount, moved_on, document (référence du paiement).
      *
-     * @return array{receipt: string, reservation: int, invoice: ?int}
+     * @return array{payment: int, receipt: string, reservation: int, invoice: ?int}
      */
     public function paySale(array $input): array
     {
@@ -335,6 +335,7 @@ final class ReservationService
         }
 
         return [
+            'payment' => $payment,
             'receipt' => (string) $this->db->fetchValue('SELECT receipt FROM reservation_payments WHERE id = :p', ['p' => $payment]),
             'reservation' => $id,
             'invoice' => ((int) $this->db->fetchValue('SELECT id FROM invoices WHERE reservation_id = :r', ['r' => $id])) ?: null,

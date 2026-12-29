@@ -88,7 +88,7 @@
           notify('success', result.data.message, result.data.sticky === true);
           // Document né de l'enregistrement (facture partielle) : ouvert aussitôt dans la fenêtre d'aperçu.
           var open = result.data.document && page.querySelector('[data-doc-pdf="' + result.data.document + '"]');
-          if (open) open.click();
+          if (open) { open.dataset.fresh = '1'; open.click(); }
         });
       })
       .catch(function () { notify('error', page.dataset.tError); })

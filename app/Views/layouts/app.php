@@ -46,6 +46,7 @@ $menu = [
         ['/settings/categories', 'tags', 'nav.settings_categories', 'settings.manage', null],
         ['/settings/accounts', 'landmark', 'nav.settings_accounts', 'treasury.accounts', null],
         ['/settings/rates', 'arrow-left-right', 'nav.settings_rates', 'rates.manage', null],
+        ['/settings/printing', 'printer', 'nav.settings_printing', 'settings.manage', null],
         ['/users', 'users', 'nav.users', 'users.manage', 'users_locked'],
         ['/activity', 'history', 'nav.activity', 'activity.view', 'login_failed'],
         ['/settings/import', 'file-up', 'nav.settings_import', 'data.import', null],

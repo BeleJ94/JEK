@@ -34,6 +34,7 @@ final class SalesDocuments
             'notes' => [t('deliveries.sign_note')],
             'totals' => [[t('deliveries.items'), (string) count($rows)]],
             'due' => [t('deliveries.total_qty'), format_qty($total)],
+            'both' => true, // ticket : quantités commandée et livrée, chacune avec son titre
             'footer' => $note['reference'] . ' · ' . format_date($note['delivered_on']),
         ] + self::signatures([[t('sign.delivered_by'), $r['warehouse_name']], [t('sign.received_by_customer'), $r['customer_name']]]);
     }
@@ -110,6 +111,8 @@ final class SalesDocuments
             'totals' => $balance !== null && $balance > 0 ? [[t('invoices.balance'), format_money($balance)]] : [],
             'due' => [t('receipts.received'), $note !== '' ? format_currency($p['received'], $p['currency']) : format_money($p['amount'])],
             'footer' => $p['receipt'] . ' · ' . format_date($p['paid_on']),
+            // Sur un ticket, le nom du caissier suffit : pas de cadre à signer.
+            'by' => (string) ($p['user_name'] ?? '') !== '' ? [t('receipts.cashier'), $p['user_name']] : false,
         ] + self::signatures([[t('receipts.cashier'), (string) ($p['user_name'] ?? '')], [t('sign.customer'), $r['customer_name']]]);
     }
 
@@ -149,6 +152,7 @@ final class SalesDocuments
             ])),
             'due' => [t($balance > 0 ? 'invoices.balance' : 'invoices.settled'), format_money(max(0.0, $balance))],
             'footer' => $p['reference'] . ' · ' . $s['invoice'],
+            'by' => (string) ($payment['user_name'] ?? '') !== '' ? [t('receipts.cashier'), $payment['user_name']] : false,
         ] + self::signatures([[t('sign.issued_by'), $s['warehouse']], [t('sign.customer'), $s['customer']['customer_name']]]);
     }
 

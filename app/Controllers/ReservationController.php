@@ -28,6 +28,7 @@ final class ReservationController extends Controller
         private readonly \App\Repositories\TreasuryRepository $treasury,
         private readonly \App\Repositories\ReturnRequestRepository $returnRequests,
         private readonly \App\Services\ReturnRequestService $returns,
+        private readonly \App\Services\PrintSettings $prints,
     ) {
         parent::__construct($ctx);
     }
@@ -108,6 +109,7 @@ final class ReservationController extends Controller
         $lines = $this->reservations->lines((int) $reservation['id']);
 
         return $this->render('reservations/show', [
+            'prints' => $this->prints,
             'title' => $reservation['reference'],
             'r' => $reservation,
             'lines' => $lines,

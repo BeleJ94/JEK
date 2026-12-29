@@ -200,8 +200,8 @@ final class TreasuryController extends Controller
             $this->authorize('payments.manage');
             $sale = $this->sales->paySale($request->body);
 
-            // La fiche s'ouvre : le reçu et la facture partielle s'y impriment.
-            return $this->saved($request, $sale['invoice'] !== null ? '/invoices/' . $sale['invoice'] : '/reservations/' . $sale['reservation'], t('treasury.sale_saved', ['receipt' => $sale['receipt']]));
+            // La fiche s'ouvre sur le reçu (js/invoice.js lit la fin de l'adresse).
+            return $this->saved($request, ($sale['invoice'] !== null ? '/invoices/' . $sale['invoice'] : '/reservations/' . $sale['reservation']) . '#receipt-' . $sale['payment'], t('treasury.sale_saved', ['receipt' => $sale['receipt']]));
         }
         $id = $type === 'transfer' ? $this->service->transfer($request->body) : $this->service->record($request->body);
         $movement = $this->treasury->find($id);

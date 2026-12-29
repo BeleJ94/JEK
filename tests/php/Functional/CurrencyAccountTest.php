@@ -296,7 +296,7 @@ final class CurrencyAccountTest extends DatabaseTestCase
         // Une partie en dollars : dette, reçu, facture partielle, et retour sur la facture.
         $r = $this->http($fin, 'POST', '/treasury', $sale(['document' => 'BRD-7']));
         self::assertSame(302, $r->status);
-        self::assertStringEndsWith("/invoices/$invoice", $r->headers['Location']);
+        self::assertStringEndsWith("/invoices/$invoice#receipt-" . $this->value('SELECT MAX(id) FROM reservation_payments'), $r->headers['Location'], 'La facture s\'ouvre sur le reçu');
         self::assertSame(1040.0, $this->balance($this->usd));
         self::assertSame('40.00', $this->value('SELECT paid_amount FROM reservations WHERE id = :i', ['i' => $id]));
         $p = $this->row('SELECT method, reference, receipt FROM reservation_payments');

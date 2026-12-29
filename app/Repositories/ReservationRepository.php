@@ -300,7 +300,8 @@ final class ReservationRepository extends Repository
             return $p + ['partial' => $partial];
         }, $this->db->fetchAll(
             "SELECT y.id, y.paid_on, y.amount, y.currency, y.received, y.rate, y.method, y.reference, y.receipt,
-                    (SELECT a.name FROM treasury_movements m JOIN treasury_accounts a ON a.id = m.account_id WHERE m.payment_id = y.id ORDER BY m.id LIMIT 1) AS account_name, CONCAT(u.first_name, ' ', u.last_name) AS user_name
+                    (SELECT a.name FROM treasury_movements m JOIN treasury_accounts a ON a.id = m.account_id WHERE m.payment_id = y.id ORDER BY m.id LIMIT 1) AS account_name,
+                    (SELECT m.account_id FROM treasury_movements m WHERE m.payment_id = y.id ORDER BY m.id LIMIT 1) AS account_id, CONCAT(u.first_name, ' ', u.last_name) AS user_name
                FROM reservation_payments y LEFT JOIN users u ON u.id = y.created_by WHERE y.reservation_id = :id ORDER BY y.paid_on, y.id",
             ['id' => $id]
         ));

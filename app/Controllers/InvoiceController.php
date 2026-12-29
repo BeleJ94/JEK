@@ -28,6 +28,7 @@ final class InvoiceController extends Controller
         private readonly \App\Services\ReservationService $service,
         private readonly \App\Repositories\TreasuryRepository $treasury,
         private readonly \App\Security\SiteScope $scope,
+        private readonly \App\Services\PrintSettings $prints,
     ) {
         parent::__construct($ctx);
     }
@@ -85,7 +86,8 @@ final class InvoiceController extends Controller
             'credits' => $this->reservations->creditNotes((int) $reservation['id']),
             'totals' => $totals,
             'state' => $state,
-            'pdf' => $this->pdf($invoice, $reservation, $lines, $payments, $totals, $state) + ['equivalents' => $equivalents === [] ? null : ['title' => t('fx.equivalents', ['day' => format_date(date('Y-m-d'))]), 'rows' => $equivalents]],
+            'pdf' => $this->pdf($invoice, $reservation, $lines, $payments, $totals, $state) + ['equivalents' => $equivalents === [] ? null : ['title' => t('fx.equivalents', ['day' => format_date(date('Y-m-d'))]), 'rows' => $equivalents], 'print' => $this->prints->forSale((int) $reservation['warehouse_id'])],
+            'prints' => $this->prints,
             'canManage' => $isOrigin && $this->user()->can('invoices.manage'),
             'canPay' => ($isOrigin || $isCollector) && $this->user()->can('payments.manage'),
             'canDeliver' => $isOrigin && $this->user()->can('deliveries.manage'),
@@ -223,6 +225,7 @@ final class InvoiceController extends Controller
             'title' => t('invoices.word') . ' ' . $invoice['reference'],
             'signatures' => SalesDocuments::signatures([[t('sign.issued_by'), null], [t('sign.customer'), $r['customer_name']]])['signatures'],
             'sign' => SalesDocuments::signatures([])['sign'],
+            'by' => false, // facture sur ticket : rien à signer
         ];
     }
 

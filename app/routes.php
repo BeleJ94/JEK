@@ -150,6 +150,8 @@ return static function (Router $r): void {
     $r->get('/settings/accounts', [SettingsController::class, 'accounts'], ['permission' => 'treasury.accounts']);
     $r->get('/settings/rates', [\App\Controllers\RateController::class, 'index'], ['permission' => 'rates.manage']);
     $r->post('/settings/rates', [\App\Controllers\RateController::class, 'save'], ['permission' => 'rates.manage']);
+    $r->get('/settings/printing', [\App\Controllers\PrintController::class, 'index'], $settings);
+    $r->post('/settings/printing', [\App\Controllers\PrintController::class, 'save'], $settings);
     $r->get('/settings/import', [\App\Controllers\ImportController::class, 'index'], ['permission' => 'data.import']);
     $r->get('/settings/import/template', [\App\Controllers\ImportController::class, 'download'], ['permission' => 'data.import']);
     $r->post('/settings/import', [\App\Controllers\ImportController::class, 'check'], ['permission' => 'data.import']);
