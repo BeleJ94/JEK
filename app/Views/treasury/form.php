@@ -45,7 +45,7 @@ foreach ($suppliers as $s) {
         </div>
     </div>
     <div class="page-header__actions tr-switch" role="group">
-        <?php foreach (['in', 'out', 'transfer'] as $other): ?>
+        <?php foreach ($canTransfer ? ['in', 'out', 'transfer'] : ['in', 'out'] as $other): ?>
             <a class="btn btn--sm" href="<?= e(url('/treasury/create', ['type' => $other, 'account_id' => $accountId, 'back' => $back])) ?>" aria-pressed="<?= $other === $type ? 'true' : 'false' ?>"><i data-lucide="<?= e($icons[$other]) ?>"></i><?= e($names[$other]) ?></a>
         <?php endforeach; ?>
     </div>

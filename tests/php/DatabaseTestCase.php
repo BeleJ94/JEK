@@ -60,6 +60,17 @@ abstract class DatabaseTestCase extends TestCase
         );
     }
 
+    /** Financier relié à des caisses (par défaut : toutes celles qui existent) ; sans caisse, il ne voit aucun compte. */
+    protected function createFinance(?array $accountIds = null, ?string $email = null): int
+    {
+        $id = $this->createUser('finance', $email);
+        foreach ($accountIds ?? array_column($this->db->fetchAll('SELECT id FROM treasury_accounts'), 'id') as $account) {
+            $this->db->execute('INSERT INTO user_accounts (user_id, account_id) VALUES (:u, :a)', ['u' => $id, 'a' => $account]);
+        }
+
+        return $id;
+    }
+
     // --- Application en mémoire -------------------------------------------------
 
     /** Session ouverte au nom de $userId (null = anonyme), jeton CSRF connu (self::CSRF). */

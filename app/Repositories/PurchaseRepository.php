@@ -143,14 +143,16 @@ final class PurchaseRepository extends Repository
         );
     }
 
-    /** Paiements au fournisseur pour une commande (mouvements de trésorerie). */
+    /** Paiements au fournisseur pour une commande (mouvements de trésorerie) ; account_name null : caisse d'un autre utilisateur. */
     public function payments(int $id): array
     {
-        return $this->db->fetchAll(
-            "SELECT m.id, m.reference, m.moved_on, -m.amount AS amount, m.document, a.name AS account_name
+        $rows = $this->db->fetchAll(
+            "SELECT m.id, m.reference, m.moved_on, -m.amount AS amount, m.document, a.id AS account_id, a.name AS account_name
                FROM treasury_movements m JOIN treasury_accounts a ON a.id = m.account_id WHERE m.purchase_order_id = :id ORDER BY m.id",
             ['id' => $id]
         );
+
+        return array_map(fn (array $r): array => $this->scope->allowsAccount((int) $r['account_id']) ? $r : ['account_id' => null, 'account_name' => null] + $r, $rows);
     }
 
     /** Commandes ouvertes d'un article (fiche de l'article : quantités attendues). */

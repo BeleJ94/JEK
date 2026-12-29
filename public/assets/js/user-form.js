@@ -72,12 +72,16 @@
     var warehouses = $$('input[name="warehouses[]"]:checked');
     var list = function (items) { return items.map(function (i) { return i.dataset.name; }).join(', '); };
     pick('sites', list(sites) || d.tPickSites, !sites.length);
-    pick('accounts', list(accounts) || d.tPickAccounts, !accounts.length);
+    // Un Financier tient au moins une caisse : pas de « Toutes les caisses » pour lui.
+    var must = !!chosenRole() && chosenRole().value === 'finance';
+    var all = $('[data-uf-all="accounts[]"]');
+    if (all) all.closest('label').hidden = must;
+    pick('accounts', list(accounts) || (must ? d.tChooseAccounts : d.tPickAccounts), !accounts.length);
     pick('warehouses', list(warehouses) || d.tPickWarehouses, !warehouses.length);
     var checked = chosenRole();
     var global = checked && checked.dataset.global === '1';
     set('sites', global ? d.tEverything : (list(sites) || d.tAllSites));
-    set('accounts', global ? d.tEverything : (list(accounts) || d.tAllAccounts));
+    set('accounts', global ? d.tEverything : (list(accounts) || (must ? '—' : d.tAllAccounts)));
     set('warehouses', list(warehouses) || d.tAllWarehouses);
   }
 

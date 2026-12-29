@@ -83,6 +83,13 @@ final class TreasuryRepository extends Repository
         return ($allowed ? $this->scope->allowedSiteSql("$alias.site_id") : $this->scope->siteSql("$alias.site_id")) . ' AND ' . $this->scope->accountSql("$alias.id");
     }
 
+    /** Échéance visible : sur un site affiché, et sans compte ou sur un compte de l'utilisateur. */
+    private function ownPlanned(bool $allowed = false): string
+    {
+        return ($allowed ? $this->scope->allowedSiteSql('p.site_id') : $this->scope->siteSql('p.site_id'))
+            . ' AND (p.account_id IS NULL OR ' . $this->scope->accountSql('p.account_id') . ')';
+    }
+
     // ------------------------------------------------------------------ Comptes
 
     /** @return list<array> comptes, actifs d'abord, avec les entrées et sorties du jour */
@@ -106,14 +113,15 @@ final class TreasuryRepository extends Repository
     }
 
     /**
-     * Comptes actifs qui peuvent recevoir un virement : ceux de tous les sites (un compte peut recevoir l'argent d'un autre site).
+     * Comptes actifs qui peuvent recevoir un virement ou une facture à encaisser : ceux de tous les sites ; pour un
+     * utilisateur relié à des caisses (Financier), seulement les siennes.
      *
      * @return list<array{id: int, name: string, code: string, site_id: int, site_name: string}>
      */
     public function transferTargets(): array
     {
         return $this->db->fetchAll('SELECT a.id, a.name, a.code, a.site_id, st.name AS site_name FROM treasury_accounts a JOIN sites st ON st.id = a.site_id
-            WHERE a.is_active = 1 ORDER BY st.name, FIELD(a.kind, \'cash\', \'mobile\', \'bank\'), a.name');
+            WHERE a.is_active = 1 AND ' . $this->scope->accountSql('a.id') . ' ORDER BY st.name, FIELD(a.kind, \'cash\', \'mobile\', \'bank\'), a.name');
     }
 
     public function lockAccount(int $id): ?array
@@ -536,7 +544,7 @@ final class TreasuryRepository extends Repository
                   WHERE r.status <> 'cancelled' AND r.total > r.paid_amount AND i.due_on = :d AND " . $this->scope->sql('r.warehouse_id') . ' ORDER BY amount DESC',
                 ['d' => $day]
             ),
-            'planned' => $this->db->fetchAll('SELECT ' . self::PLANNED_SELECT . ' WHERE p.movement_id IS NULL AND ' . $this->scope->siteSql('p.site_id') . ' AND ' . ($first ? 'p.due_on <= :d' : 'p.due_on = :d') . ' ORDER BY p.due_on, p.id', ['d' => $day]),
+            'planned' => $this->db->fetchAll('SELECT ' . self::PLANNED_SELECT . ' WHERE p.movement_id IS NULL AND ' . $this->ownPlanned() . ' AND ' . ($first ? 'p.due_on <= :d' : 'p.due_on = :d') . ' ORDER BY p.due_on, p.id', ['d' => $day]),
         ];
     }
 
@@ -559,14 +567,14 @@ final class TreasuryRepository extends Repository
     /** Échéances non réglées jusqu'à $to (les retards compris). @return list<array> */
     public function openPlanned(string $to): array
     {
-        return $this->db->fetchAll('SELECT ' . self::PLANNED_SELECT . ' WHERE p.movement_id IS NULL AND p.due_on <= :t AND ' . $this->scope->siteSql('p.site_id') . ' ORDER BY p.due_on, p.id', ['t' => $to]);
+        return $this->db->fetchAll('SELECT ' . self::PLANNED_SELECT . ' WHERE p.movement_id IS NULL AND p.due_on <= :t AND ' . $this->ownPlanned() . ' ORDER BY p.due_on, p.id', ['t' => $to]);
     }
 
     /** @param string $status open | settled @return list<array> */
     public function planned(string $status, ?string $direction = null): array
     {
         $where = $status === 'settled' ? 'p.movement_id IS NOT NULL AND p.settled_on >= CURDATE() - INTERVAL 90 DAY' : 'p.movement_id IS NULL';
-        $where .= ' AND ' . $this->scope->siteSql('p.site_id');
+        $where .= ' AND ' . $this->ownPlanned();
         $params = [];
         if ($direction !== null) {
             $where .= ' AND p.direction = :dir';
@@ -578,7 +586,7 @@ final class TreasuryRepository extends Repository
 
     public function findPlanned(int $id): ?array
     {
-        return $this->db->fetchOne('SELECT ' . self::PLANNED_SELECT . ' WHERE p.id = :id AND ' . $this->scope->allowedSiteSql('p.site_id'), ['id' => $id]);
+        return $this->db->fetchOne('SELECT ' . self::PLANNED_SELECT . ' WHERE p.id = :id AND ' . $this->ownPlanned(true), ['id' => $id]);
     }
 
     public function insertPlanned(array $p): int
@@ -669,7 +677,8 @@ final class TreasuryRepository extends Repository
      *  - encaissement pour un autre site : un compte du site B reçoit le paiement d'une facture du site A → B doit à A ;
      *  - virement entre sites : A envoie de l'argent à B → B doit à A (un virement de B vers A règle donc la dette) ;
      *  - marchandise reçue d'un autre site (au coût) : donnée à titre d'information, hors solde.
-     * Seules les paires qui touchent un site affiché sont rendues.
+     * Seules les paires qui touchent un site affiché sont rendues ; un utilisateur relié à des caisses n'y voit que les
+     * encaissements et virements de ses caisses (les soldes portent alors sur elles seules).
      *
      * @return array{pairs: list<array>, operations: list<array>}
      */
@@ -693,21 +702,29 @@ final class TreasuryRepository extends Repository
         $ops = [];
         // debtor : site qui doit ; creditor : site à qui il doit.
         $params = [];
-        foreach ($this->db->fetchAll("SELECT m.id, m.reference, m.moved_on, m.amount, a.site_id AS debtor, w.site_id AS creditor, i.id AS invoice_id, i.reference AS invoice, a.name AS account
+        foreach ($this->db->fetchAll("SELECT m.id, m.reference, m.moved_on, m.amount, a.site_id AS debtor, w.site_id AS creditor, i.id AS invoice_id, i.reference AS invoice, a.id AS account_id, a.name AS account
                FROM treasury_movements m JOIN treasury_accounts a ON a.id = m.account_id JOIN reservations r ON r.id = m.reservation_id
                JOIN warehouses w ON w.id = r.warehouse_id LEFT JOIN invoices i ON i.reservation_id = r.id
               WHERE m.category = 'customer_payment' AND a.site_id <> w.site_id" . $period('m.moved_on') . ' ORDER BY m.moved_on, m.id', $params) as $r) {
+            if (!$this->scope->allowsAccount((int) $r['account_id'])) {
+                continue;
+            }
             $ops[] = ['kind' => 'collect', 'day' => $r['moved_on'], 'reference' => $r['invoice'] ?? $r['reference'], 'detail' => $r['account'],
                 'link' => $r['invoice_id'] ? '/invoices/' . $r['invoice_id'] : '/treasury/movements/' . $r['id'],
                 'debtor' => (int) $r['debtor'], 'creditor' => (int) $r['creditor'], 'amount' => round((float) $r['amount'], 2)];
         }
         $params = [];
-        foreach ($this->db->fetchAll("SELECT m.id, m.reference, m.moved_on, -m.amount AS amount, a.site_id AS sender, la.site_id AS receiver, a.name AS from_account, la.name AS to_account
+        foreach ($this->db->fetchAll("SELECT m.id, m.reference, m.moved_on, -m.amount AS amount, a.site_id AS sender, la.site_id AS receiver, a.name AS from_account, la.name AS to_account,
+                    a.id AS from_id, la.id AS to_id, l.id AS in_id
                FROM treasury_movements m JOIN treasury_accounts a ON a.id = m.account_id
                JOIN treasury_movements l ON l.id = m.linked_id JOIN treasury_accounts la ON la.id = l.account_id
               WHERE m.type = 'transfer_out' AND a.site_id <> la.site_id" . $period('m.moved_on') . ' ORDER BY m.moved_on, m.id', $params) as $r) {
+            $sent = $this->scope->allowsAccount((int) $r['from_id']);
+            if (!$sent && !$this->scope->allowsAccount((int) $r['to_id'])) {
+                continue;
+            }
             $ops[] = ['kind' => 'transfer', 'day' => $r['moved_on'], 'reference' => $r['reference'], 'detail' => $r['from_account'] . ' → ' . $r['to_account'],
-                'link' => '/treasury/movements/' . $r['id'], 'debtor' => (int) $r['receiver'], 'creditor' => (int) $r['sender'], 'amount' => round((float) $r['amount'], 2)];
+                'link' => '/treasury/movements/' . ($sent ? $r['id'] : $r['in_id']), 'debtor' => (int) $r['receiver'], 'creditor' => (int) $r['sender'], 'amount' => round((float) $r['amount'], 2)];
         }
         $params = [];
         foreach ($this->db->fetchAll("SELECT t.id, t.reference, t.received_on, wf.site_id AS sender, wt.site_id AS receiver,

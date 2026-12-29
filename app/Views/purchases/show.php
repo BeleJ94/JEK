@@ -113,7 +113,7 @@ $input = static fn (float $v): string => rtrim(rtrim(number_format($v, 3, '.', '
             <?php if ($payments === []): ?><p class="muted sd-side__hint"><?= e(t('purchases.no_payment')) ?></p><?php else: ?>
             <ul class="sd-pay">
                 <?php foreach ($payments as $p): ?>
-                    <li><span><a href="<?= e(url('/treasury/movements/' . $p['id'])) ?>"><strong><?= e(format_date($p['moved_on'])) ?></strong></a><small class="muted"><?= e($p['account_name'] . ' · ' . $p['reference']) ?><?= $p['document'] ? ' · ' . e($p['document']) : '' ?></small></span>
+                    <li><span><?php if ($p['account_name'] !== null): ?><a href="<?= e(url('/treasury/movements/' . $p['id'])) ?>"><strong><?= e(format_date($p['moved_on'])) ?></strong></a><?php else: ?><strong><?= e(format_date($p['moved_on'])) ?></strong><?php endif; ?><small class="muted"><?= e(($p['account_name'] ?? t('treasury.other_account')) . ' · ' . $p['reference']) ?><?= $p['document'] ? ' · ' . e($p['document']) : '' ?></small></span>
                         <strong class="nowrap"><?= e(format_money((float) $p['amount'])) ?></strong></li>
                 <?php endforeach; ?>
             </ul>

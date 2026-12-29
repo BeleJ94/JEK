@@ -85,7 +85,7 @@ $login = (string) (($item['username'] ?? '') ?: ($item['email'] ?? ''));
 </div>
 
 <form method="post" action="<?= e(url($id ? "/users/$id" : '/users')) ?>" class="uf" autocomplete="off" data-user-form
-      data-t-all-sites="<?= e(t('users.summary_all_sites')) ?>" data-t-all-accounts="<?= e(t('users.summary_all_accounts')) ?>" data-t-all-warehouses="<?= e(t('users.summary_all_warehouses')) ?>"
+      data-t-all-sites="<?= e(t('users.summary_all_sites')) ?>" data-t-all-accounts="<?= e(t('users.summary_all_accounts')) ?>" data-t-choose-accounts="<?= e(t('users.choose_accounts')) ?>" data-t-all-warehouses="<?= e(t('users.summary_all_warehouses')) ?>"
       data-t-pick-sites="<?= e(t('users.all_sites_button')) ?>" data-t-pick-accounts="<?= e(t('users.all_accounts_button')) ?>" data-t-pick-warehouses="<?= e(t('users.all_warehouses_button')) ?>"
       data-t-everything="<?= e(t('users.summary_everything')) ?>" data-t-weak="<?= e(t('users.strength_weak')) ?>"
       data-t-fair="<?= e(t('users.strength_fair')) ?>" data-t-strong="<?= e(t('users.strength_strong')) ?>"
@@ -155,7 +155,7 @@ $login = (string) (($item['username'] ?? '') ?: ($item['email'] ?? ''));
                     </details>
                     <?= $err('sites') ?>
                 </div>
-                <?php foreach ($scopeLists as $key => $l): if ($l['bySite'] === []) { continue; } ?>
+                <?php foreach ($scopeLists as $key => $l): if ($l['bySite'] === [] && $key !== 'accounts') { continue; } ?>
                 <div class="field" data-uf-for="<?= e($key) ?>"<?= $l['shown'] ? '' : ' hidden' ?>>
                     <span class="uf-pick__label" id="uf-<?= e($key) ?>-label" title="<?= e($l['hint']) ?>"><?= e($l['label']) ?> <i data-lucide="info"></i></span>
                     <details class="uf-pick" data-uf-pick="<?= e($key) ?>">

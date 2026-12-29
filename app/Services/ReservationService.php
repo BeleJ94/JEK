@@ -232,6 +232,9 @@ final class ReservationService
             if ($account === null || !(int) $account['is_active']) {
                 throw ValidationException::withMessage('account_id', t('invoices.error_collect_account'));
             }
+            if (!$this->sites->allowsAccount($accountId)) {
+                throw ValidationException::withMessage('account_id', t('treasury.error_not_own'));
+            }
             $site = (string) $this->db->fetchValue('SELECT name FROM sites WHERE id = :id', ['id' => $account['site_id']]);
             $this->invoices->setCollect((int) $invoice['id'], $accountId, $data['note'], $this->auth->user()?->id);
             $this->logger->log('update', 'invoice', (int) $invoice['id'],

@@ -110,15 +110,20 @@ final class UserService
     /**
      * Caisses tenues : comptes existants, sur les sites de l'utilisateur s'il en a. Rien pour la Direction et l'Audit
      * (ils voient tout), ni pour le Magasinier (il n'a pas accès à la trésorerie ; il a des dépôts).
-     * Aucune caisse cochée = tous les comptes de ses sites.
+     * Un Financier en a au moins une ; pour un autre rôle, aucune caisse cochée = tous les comptes de ses sites.
      *
      * @param list<int> $sites
      * @return list<int>
      */
     private function accounts(mixed $input, string $role, array $sites): array
     {
-        if (in_array($role, [Role::Admin->value, Role::Audit->value, Role::Clerk->value], true) || !is_array($input)) {
+        if (in_array($role, [Role::Admin->value, Role::Audit->value, Role::Clerk->value], true)) {
             return [];
+        }
+        $input = is_array($input) ? $input : [];
+
+        if ($role === Role::Finance->value && $input === []) {
+            throw ValidationException::withMessage('accounts', t('users.error_account_required'));
         }
 
         return $this->ofSites($input, array_column($this->users->treasuryAccounts(), 'site_id', 'id'), $sites, 'accounts', t('users.error_account_site'));

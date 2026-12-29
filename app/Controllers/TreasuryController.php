@@ -27,6 +27,7 @@ final class TreasuryController extends Controller
         private readonly TreasuryRepository $treasury,
         private readonly TreasuryService $service,
         private readonly SupplierRepository $suppliers,
+        private readonly \App\Security\SiteScope $scope,
     ) {
         parent::__construct($ctx);
     }
@@ -46,6 +47,7 @@ final class TreasuryController extends Controller
             'proofs' => $this->treasury->missingProofs(Treasury::PROOF_GRACE_DAYS),
             'cash' => $this->treasury->cashStatus(),
             'planned' => $this->treasury->planned('open'),
+            'canTransfer' => $this->canTransfer(),
             'canManage' => $this->user()->can('treasury.manage'),
             'canEditAccounts' => $this->user()->can('treasury.accounts'),
         ]);
@@ -68,6 +70,7 @@ final class TreasuryController extends Controller
             'title' => t('treasury.journal'),
             'accounts' => $this->treasury->accounts(),
             'filters' => $this->filters($request),
+            'canTransfer' => $this->canTransfer(),
             'canManage' => $this->user()->can('treasury.manage'),
             'tab' => $request->string('tab') === 'summary' ? 'summary' : 'list',
             'from' => $from, 'to' => $to, 'accountId' => $accountId,
@@ -76,6 +79,12 @@ final class TreasuryController extends Controller
             'forecast' => $this->treasury->forecast(),
             'previous' => $this->previousPeriod($from, $to, $accountId),
         ]);
+    }
+
+    /** Un virement demande au moins deux comptes : inutile pour un Financier qui ne tient qu'une caisse. */
+    private function canTransfer(): bool
+    {
+        return count($this->treasury->transferTargets()) > 1;
     }
 
     /** Période précédente de même durée (comparaison de la synthèse) : bornes, entrées et sorties hors virements internes. */
@@ -138,12 +147,14 @@ final class TreasuryController extends Controller
         $to = $this->date($request, 'to');
         $balances = $this->treasury->siteBalances($from, $to);
         // Règlement proposé : virement d'un compte du site débiteur vers un compte du site créancier.
+        $own = array_map('intval', array_column($this->treasury->transferTargets(), 'id'));
         $settle = [];
         foreach ($balances['pairs'] as $p) {
-            $settle[$p['key']] = [$this->treasury->siteAccount((int) $p['debtor']), $this->treasury->siteAccount((int) $p['creditor'])];
+            $pair = [$this->treasury->siteAccount((int) $p['debtor']), $this->treasury->siteAccount((int) $p['creditor'])];
+            $settle[$p['key']] = array_diff($pair, $own) === [] ? $pair : [null, null];
         }
 
-        return $this->render('treasury/sites', ['title' => t('treasury.sites_title'), 'balances' => $balances, 'from' => $from, 'to' => $to, 'settle' => $settle,
+        return $this->render('treasury/sites', ['title' => t('treasury.sites_title'), 'balances' => $balances, 'from' => $from, 'to' => $to, 'settle' => $settle, 'partial' => $this->scope->accountIds() !== null,
             'canManage' => $this->user()->can('treasury.manage'), 'canCosts' => $this->user()->can('costs.view')]);
     }
 
@@ -152,12 +163,17 @@ final class TreasuryController extends Controller
     {
         $type = $request->string('type');
         $type = in_array($type, [Treasury::IN, Treasury::OUT, 'transfer'], true) ? $type : Treasury::OUT;
+        $canTransfer = $this->canTransfer();
+        if ($type === 'transfer' && !$canTransfer) {
+            $type = Treasury::OUT;
+        }
 
         return $this->render('treasury/form', [
             'title' => ['in' => t('treasury.new_in'), 'out' => t('treasury.new_out'), 'transfer' => t('treasury.new_transfer')][$type],
             'type' => $type,
             'accounts' => $this->treasury->accounts(true),
             'targets' => $this->treasury->transferTargets(),
+            'canTransfer' => $canTransfer,
             'suppliers' => $this->suppliers->options(),
             'accountId' => $request->int('account_id'),
             'toAccountId' => $request->int('to_account_id'),
@@ -312,7 +328,7 @@ final class TreasuryController extends Controller
         return $this->render('treasury/account', ['title' => $account['name'], 'account' => $stats, 'month' => $month,
             'categories' => $this->treasury->byCategory($from, $to, (int) $account['id']),
             'cash' => array_values(array_filter($this->treasury->cashStatus(), static fn (array $c): bool => (int) $c['id'] === (int) $account['id']))[0] ?? null,
-            'others' => count($this->treasury->transferTargets()) > 1,
+            'others' => $this->canTransfer(),
             'canEdit' => $this->user()->can('treasury.accounts'), 'canManage' => $this->user()->can('treasury.manage')]);
     }
 

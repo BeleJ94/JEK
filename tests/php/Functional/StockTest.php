@@ -433,7 +433,7 @@ final class StockTest extends DatabaseTestCase
         self::assertSame(11.0, $this->level($product));
 
         // Devenu Financier : ses dépôts sont retirés.
-        self::assertSame(302, $this->http($admin, 'POST', "/users/$clerk", ['role' => 'finance'] + $base)->status);
+        self::assertSame(302, $this->http($admin, 'POST', "/users/$clerk", ['role' => 'finance', 'accounts' => [(string) $account]] + $base)->status);
         self::assertSame(0, (int) $this->value('SELECT COUNT(*) FROM user_warehouses WHERE user_id = :u', ['u' => $clerk]));
     }
 

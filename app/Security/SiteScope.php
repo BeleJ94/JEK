@@ -14,6 +14,7 @@ use App\Domain\Role;
  *  - sites autorisés : la Direction et l'Audit voient tous les sites ; les autres voient les sites qui leur sont
  *    affectés (user_sites), ou tous les sites s'ils n'en ont aucun ;
  *  - dépôts du magasinier (user_warehouses) : s'il en a, il ne voit que ceux-là, et les sites où ils se trouvent ;
+ *  - caisses (user_accounts) : un Financier ne voit que les siennes (aucune = rien) ; pour un autre rôle, aucune = toutes ;
  *  - site choisi : le sélecteur du haut de page (session « site_id ») restreint l'affichage à un seul site autorisé.
  *
  * Les listes (stock, mouvements, bons, réservations, rapports, accueil) se lisent sur les dépôts du site choisi, ou de
@@ -241,7 +242,7 @@ final class SiteScope
             return;
         }
         $accounts = array_map('intval', array_column($this->db->fetchAll('SELECT account_id FROM user_accounts WHERE user_id = :u ORDER BY account_id', ['u' => $user->id]), 'account_id'));
-        $this->accounts = $accounts === [] ? null : $accounts;
+        $this->accounts = $accounts === [] && $user->role !== Role::Finance ? null : $accounts;
         $sites = array_map('intval', array_column($this->db->fetchAll('SELECT site_id FROM user_sites WHERE user_id = :u ORDER BY site_id', ['u' => $user->id]), 'site_id'));
         $this->allowed = $sites === [] ? null : $sites;
         $warehouses = array_map('intval', array_column($this->db->fetchAll('SELECT warehouse_id FROM user_warehouses WHERE user_id = :u ORDER BY warehouse_id', ['u' => $user->id]), 'warehouse_id'));

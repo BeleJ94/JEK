@@ -69,9 +69,10 @@ final class PurchaseTest extends DatabaseTestCase
         self::assertSame(403, $this->http($clerkSession, 'GET', '/purchases/create')->status);
 
         // Le financier paie une avance, plafonnée au total commandé.
-        $finance = $this->sessionFor($this->createUser('finance'));
+        $finance = $this->sessionFor($this->createFinance());
         self::assertSame(422, $this->http($finance, 'POST', "/purchases/$id/pay", ['account_id' => (string) $cash, 'amount' => '80', 'moved_on' => $today], self::AJAX)->status);
         self::assertSame(302, $this->http($finance, 'POST', "/purchases/$id/pay", ['account_id' => (string) $cash, 'amount' => '30', 'moved_on' => $today])->status);
+        self::assertStringContainsString('Autre caisse', $this->http($this->sessionFor($this->createFinance([])), 'GET', "/purchases/$id")->body, 'Caisse d\'un autre : non nommée');
         self::assertSame(970.0, (float) $this->value('SELECT balance FROM treasury_accounts WHERE id = :id', ['id' => $cash]));
         self::assertSame(30.0, (float) $this->value('SELECT ABS(amount) FROM treasury_movements WHERE purchase_order_id = :o', ['o' => $id]));
         self::assertSame(403, $this->http($finance, 'POST', "/purchases/$id/receive", ['received_on' => $today, 'lines' => [$line($iron) => '1']], self::AJAX)->status);

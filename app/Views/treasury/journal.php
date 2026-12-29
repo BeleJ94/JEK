@@ -22,7 +22,7 @@ $today = date('Y-m-d');
     </div>
     <div class="page-header__actions">
         <?php if ($canManage): ?>
-            <a class="btn" href="<?= e(url('/treasury/create', ['type' => 'transfer', 'back' => '/treasury/journal'])) ?>"><i data-lucide="arrow-left-right"></i><?= e(t('treasury.new_transfer')) ?></a>
+            <?php if ($canTransfer): ?><a class="btn" href="<?= e(url('/treasury/create', ['type' => 'transfer', 'back' => '/treasury/journal'])) ?>"><i data-lucide="arrow-left-right"></i><?= e(t('treasury.new_transfer')) ?></a><?php endif; ?>
             <a class="btn cash-btn cash-btn--in" href="<?= e(url('/treasury/create', ['type' => 'in', 'back' => '/treasury/journal'])) ?>"><i data-lucide="arrow-down-to-line"></i><?= e(t('treasury.new_in')) ?></a>
             <a class="btn cash-btn cash-btn--out" href="<?= e(url('/treasury/create', ['type' => 'out', 'back' => '/treasury/journal'])) ?>"><i data-lucide="arrow-up-from-line"></i><?= e(t('treasury.new_out')) ?></a>
         <?php endif; ?>

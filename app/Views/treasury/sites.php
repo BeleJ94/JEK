@@ -5,7 +5,7 @@
  * est montrée au coût, à titre d'information, hors solde.
  *
  * @var array{pairs: list<array>, operations: list<array>} $balances  @var ?string $from  @var ?string $to
- * @var bool $canManage  @var bool $canCosts  @var array<int, ?int> $settle site => [compte débiteur, compte créancier]
+ * @var bool $partial seulement les opérations des caisses de l'utilisateur  @var bool $canManage  @var bool $canCosts  @var array<int, ?int> $settle site => [compte débiteur, compte créancier]
  */
 $pairs = $balances['pairs'];
 $ops = $balances['operations'];
@@ -28,6 +28,7 @@ $kinds = ['collect' => ['hand-coins', t('treasury.sites_kind_collect')], 'transf
     <div class="field"><button type="submit" class="btn"><i data-lucide="filter"></i><?= e(t('treasury.sites_apply')) ?></button></div>
 </form>
 
+<?php if ($partial): ?><p class="hint"><i data-lucide="info" class="icon-inline"></i> <?= e(t('treasury.sites_partial')) ?></p><?php endif; ?>
 <?php if ($pairs === []): ?>
     <div class="empty-state card"><i data-lucide="scale"></i><p><?= e(t('treasury.sites_none')) ?></p></div>
 <?php else: ?>

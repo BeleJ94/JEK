@@ -67,7 +67,7 @@ final class TreasuryFlowTest extends DatabaseTestCase
         self::assertSame(2, (int) $this->value('SELECT site_id FROM treasury_accounts WHERE id = :id', ['id' => $lsh]));
 
         // Financier de Lubumbashi : ne voit que ses comptes et ses mouvements.
-        $fin = $this->createUser('finance', 'fin-lsh@test.local');
+        $fin = $this->createFinance([$lsh], 'fin-lsh@test.local');
         $this->db->execute('INSERT INTO user_sites (user_id, site_id) VALUES (:u, 2)', ['u' => $fin]);
         $finSession = $this->sessionFor($fin);
         $accounts = json_decode($this->http($finSession, 'GET', '/treasury/accounts/data?draw=1&start=0&length=50')->body, true);
@@ -76,10 +76,16 @@ final class TreasuryFlowTest extends DatabaseTestCase
         // Pas de sortie d'un compte d'un autre site.
         self::assertSame(422, $this->http($finSession, 'POST', '/treasury', ['type' => 'out', 'account_id' => $this->cash, 'category' => 'rent', 'amount' => '5', 'moved_on' => $this->today, 'label' => 'x'], self::AJAX)->status);
 
+        // Virement vers une caisse qu'il ne tient pas : ni proposé, ni accepté ; la Direction le fait.
+        $transfer = ['type' => 'transfer', 'account_id' => $lsh, 'to_account_id' => $this->bank, 'amount' => '150', 'moved_on' => $this->today];
+        $own = $this->http($finSession, 'GET', '/treasury/create?type=transfer')->body;
+        self::assertStringNotContainsString('Siège', $own);
+        self::assertStringNotContainsString('type=transfer', $this->http($finSession, 'GET', '/treasury')->body, 'Une seule caisse : pas de bouton Virement');
+        self::assertSame(422, $this->http($finSession, 'POST', '/treasury', $transfer, self::AJAX)->status);
         // Virement de Lubumbashi vers la banque du siège : accepté, chaque site voit sa ligne.
-        $form = $this->http($finSession, 'GET', '/treasury/create?type=transfer')->body;
+        $form = $this->http($admin, 'GET', '/treasury/create?type=transfer')->body;
         self::assertStringContainsString('<optgroup label="Siège">', $form, 'La destination propose les comptes des autres sites');
-        self::assertSame(302, $this->http($finSession, 'POST', '/treasury', ['type' => 'transfer', 'account_id' => $lsh, 'to_account_id' => $this->bank, 'amount' => '150', 'moved_on' => $this->today])->status);
+        self::assertSame(302, $this->http($admin, 'POST', '/treasury', $transfer)->status);
         self::assertSame(50.0, $this->balance($lsh));
         self::assertSame(150.0, $this->balance($this->bank));
         $journal = json_decode($this->http($finSession, 'GET', '/treasury/data?draw=1&start=0&length=50')->body, true);
@@ -109,7 +115,7 @@ final class TreasuryFlowTest extends DatabaseTestCase
 
     public function testExpenseIncomeTransferAndCashClosing(): void
     {
-        $finance = $this->sessionFor($this->createUser('finance'));
+        $finance = $this->sessionFor($this->createFinance());
         $year = date('Y');
 
         // Dépense en espèces : solde 1000 → 700, numéro TR-AAAA-0001.
@@ -192,7 +198,7 @@ final class TreasuryFlowTest extends DatabaseTestCase
         self::assertSame(0, (int) $this->value('SELECT is_active FROM treasury_accounts WHERE id = :id', ['id' => $this->momo]));
 
         // Compte désactivé : plus de saisie.
-        $finance = $this->sessionFor($this->createUser('finance'));
+        $finance = $this->sessionFor($this->createFinance());
         self::assertSame(422, $this->http($finance, 'POST', '/treasury', ['type' => 'in', 'account_id' => $this->momo, 'category' => 'capital', 'amount' => '5', 'moved_on' => $this->today, 'label' => 'x'], self::AJAX)->status);
 
         $expect = [
@@ -207,7 +213,7 @@ final class TreasuryFlowTest extends DatabaseTestCase
             'viewer' => ['/treasury' => 403],
         ];
         foreach ($expect as $role => $paths) {
-            $session = $this->sessionFor($this->createUser($role));
+            $session = $this->sessionFor($role === 'finance' ? $this->createFinance() : $this->createUser($role));
             foreach ($paths as $path => $status) {
                 self::assertSame($status, $this->http($session, 'GET', $path)->status, "$role $path");
             }
@@ -223,7 +229,7 @@ final class TreasuryFlowTest extends DatabaseTestCase
     }
     public function testCashCountScheduleAndPosition(): void
     {
-        $finance = $this->sessionFor($this->createUser('finance'));
+        $finance = $this->sessionFor($this->createFinance());
         $yesterday = date('Y-m-d', strtotime('-1 day'));
 
         // Journal de caisse d'hier : une recette saisie depuis la fenêtre, retour sur la journée.

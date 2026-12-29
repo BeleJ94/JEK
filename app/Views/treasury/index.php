@@ -62,7 +62,7 @@ $cashUrl = $cash !== [] ? url('/treasury/closings') : null;
     </div>
     <div class="page-header__actions">
         <?php if ($canManage): ?>
-            <a class="btn" href="<?= e(url('/treasury/create', ['type' => 'transfer', 'back' => '/treasury'])) ?>"><i data-lucide="arrow-left-right"></i><?= e(t('treasury.new_transfer')) ?></a>
+            <?php if ($canTransfer): ?><a class="btn" href="<?= e(url('/treasury/create', ['type' => 'transfer', 'back' => '/treasury'])) ?>"><i data-lucide="arrow-left-right"></i><?= e(t('treasury.new_transfer')) ?></a><?php endif; ?>
             <a class="btn" href="<?= e(url('/treasury/create', ['type' => 'out', 'back' => '/treasury'])) ?>"><i data-lucide="arrow-up-from-line"></i><?= e(t('treasury.new_out')) ?></a>
         <?php endif; ?>
         <?php if ($cashUrl): ?><a class="btn btn--primary" href="<?= e($cashUrl) ?>"><i data-lucide="banknote"></i><?= e(t('treasury.open_cashbook')) ?></a><?php endif; ?>

@@ -118,6 +118,10 @@ final class TreasuryService
         }
         $from = $this->own((int) $data['account_id']);
         $to = $this->treasury->lockAccount((int) $data['to_account_id']) ?? throw ValidationException::withMessage('to_account_id', t('treasury.error_account'));
+        if (!$this->scope->allowsAccount((int) $to['id'])) {
+            // Un Financier ne vire qu'entre ses caisses ; vers une autre, c'est la Direction.
+            throw ValidationException::withMessage('to_account_id', t('treasury.error_not_own'));
+        }
         $day = $this->day($input);
         $label = $data['label'] ?: t('treasury_category.transfer');
         if ((int) $from['site_id'] !== (int) $to['site_id']) {

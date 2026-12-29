@@ -42,7 +42,7 @@ const SHEETS = [
   ['Accès dépôts', 'Pour les Magasiniers : une ligne par utilisateur et par dépôt. Sans ligne : tous les dépôts de ses sites.', [
     { h: 'Utilisateur', w: 18, req: 1, ref: ['Utilisateurs', 0, 1] }, { h: 'Nom complet', w: 26, look: ['Utilisateurs', 'name'] },
     { h: 'Dépôt', w: 12, req: 1, ref: ['Dépôts', 0, 1] }, { h: 'Nom du dépôt', w: 24, look: ['Dépôts', 2] }]],
-  ['Accès caisses', 'Une ligne par utilisateur et par caisse qu\'il tient (encaissements). Sans effet pour un Magasinier.', [
+  ['Accès caisses', 'Une ligne par utilisateur et par caisse qu\'il tient (encaissements). Obligatoire pour un Financier, sans effet pour un Magasinier.', [
     { h: 'Utilisateur', w: 18, req: 1, ref: ['Utilisateurs', 0, 1] }, { h: 'Nom complet', w: 26, look: ['Utilisateurs', 'name'] },
     { h: 'Caisse', w: 12, req: 1, ref: ['Caisses', 0, 1] }, { h: 'Nom de la caisse', w: 26, look: ['Caisses', 2] }]],
   ['Articles', 'Référence unique. Catégorie issue de la feuille Catégories. Laisser la référence vide pour une numérotation automatique (ART-0001…).', [

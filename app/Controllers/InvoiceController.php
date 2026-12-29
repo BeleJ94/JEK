@@ -65,6 +65,11 @@ final class InvoiceController extends Controller
         $totals = self::totals($lines, (float) $reservation['total'], (float) $reservation['paid_amount']);
         $state = $reservation['status'] === Reservation::CANCELLED ? 'cancelled' : self::state($invoice, $totals);
 
+        $targets = $isOrigin && $this->user()->can('invoices.manage') ? $this->treasury->transferTargets() : [];
+        if ($this->scope->accountIds() !== null && count($targets) < 2 && $invoice['collect_account_id'] === null) {
+            $targets = []; // Financier d'une seule caisse : rien à choisir, il encaisse chez lui.
+        }
+
         return $this->render('invoices/show', [
             'title' => $invoice['reference'],
             'invoice' => $invoice,
@@ -82,7 +87,7 @@ final class InvoiceController extends Controller
             'payUrl' => $isCollector ? '/invoices/' . $invoice['id'] . '/collect-pay' : null,
             'isOrigin' => $isOrigin,
             'isCollector' => $isCollector,
-            'collectTargets' => $isOrigin && $this->user()->can('invoices.manage') ? $this->treasury->transferTargets() : [],
+            'collectTargets' => $targets,
         ]);
     }
 
