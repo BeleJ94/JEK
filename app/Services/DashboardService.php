@@ -42,6 +42,7 @@ final class DashboardService
             $stats['stock'] = [
                 'products' => $counts,
                 'value' => $user->can('costs.view') ? $counts['value'] : null,
+                'sale_value' => $user->can('amounts.view') ? $counts['sale_value'] : null,
                 'today' => $this->stock->dayCounts($today),
                 'daily' => self::dailySeries($this->stock->dailyCounts($since), $now, self::DAYS, ['in', 'out', 'other']),
                 'restock' => $this->products->toRestock(),

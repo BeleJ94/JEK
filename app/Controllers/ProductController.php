@@ -136,7 +136,7 @@ final class ProductController extends Controller
             }
             unset($row);
         }
-        $result = $this->withoutAmounts($result, ['price']);
+        $result = $this->withoutAmounts($result, ['price', 'sale_value', 'bad_sale_value']);
 
         return $this->json($result);
     }

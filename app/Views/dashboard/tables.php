@@ -23,12 +23,12 @@ $panels = [];
 if ($currentUser->can('stock_reports.view')) {
     $panels['good'] = [
         'icon' => 'package-check', 'title' => t('report_title.good'), 'hint' => t('dashboard_report_hint.good'), 'source' => '/reports/good/data', 'row' => '/products/{id}',
-        'page' => ['/reports/good', t('dashboard.full_report')], 'totals' => ['good_items' => t('report_total.good_items'), 'reserved_items' => t('report_total.reserved_items'), 'good_value' => t('report_total.good_value')],
+        'page' => ['/reports/good', t('dashboard.full_report')], 'totals' => ['good_items' => t('report_total.good_items'), 'reserved_items' => t('report_total.reserved_items'), 'good_value' => t('report_total.good_value'), 'good_sale_value' => t('report_total.good_sale_value')],
         'filters' => $common('good') . $sel('f-good-level', 'level', t('filters.level'), t('common.all'), $levels), 'hidden' => [],
     ];
     $panels['bad'] = [
         'icon' => 'package-x', 'title' => t('report_title.bad'), 'hint' => t('dashboard_report_hint.bad'), 'source' => '/reports/bad/data', 'row' => '/products/{id}',
-        'page' => ['/reports/bad', t('dashboard.full_report')], 'totals' => ['bad_items' => t('report_total.bad_items'), 'bad_value' => t('report_total.bad_value')],
+        'page' => ['/reports/bad', t('dashboard.full_report')], 'totals' => ['bad_items' => t('report_total.bad_items'), 'bad_value' => t('report_total.bad_value'), 'bad_sale_value' => t('report_total.bad_sale_value')],
         'filters' => $common('bad'), 'hidden' => [],
     ];
 }

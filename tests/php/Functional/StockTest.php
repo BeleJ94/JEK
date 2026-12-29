@@ -254,6 +254,18 @@ final class StockTest extends DatabaseTestCase
         self::assertSame(['A-OK'], array_column($json('/products/data?draw=1&level=ok')['data'], 'sku'));
         $all = array_column($json('/products/data?draw=1')['data'], null, 'sku');
         self::assertSame(['50.000', '100.0000000'], [$all['A-OK']['quantity'], $all['A-OK']['value']]);
+
+        // Valeur de vente potentielle (bon état × prix hors taxe), et articles en stock sans coût ou sans prix signalés.
+        $this->db->execute('UPDATE products SET price = 3 WHERE id = :id', ['id' => $ok]);
+        $this->db->execute('UPDATE products SET price = NULL, cost = 0 WHERE id = :id', ['id' => $low]);
+        self::assertSame(150.0, (float) array_column($json('/products/data?draw=1')['data'], 'sale_value', 'sku')['A-OK']);
+        $home = $this->http($session, 'GET', '/')->body;
+        foreach ([format_money(100), format_money(150), t('dashboard.no_cost', ['n' => '1']), t('dashboard.no_price', ['n' => '1'])] as $text) {
+            self::assertStringContainsString(e($text), $home);
+        }
+        $good = $json('/reports/good/data?draw=1');
+        self::assertSame([format_money(100), format_money(150)], [$good['totals']['good_value'], $good['totals']['good_sale_value']]);
+        self::assertArrayNotHasKey('sale_value', json_decode($this->http($this->sessionFor($this->createUser('clerk')), 'GET', '/products/data?draw=1')->body, true)['data'][0]);
         // Filtré sur un dépôt : la quantité devient celle de ce dépôt.
         self::assertSame('20.000', array_column($json('/products/data?draw=1&warehouse_id=' . $this->second)['data'], 'quantity', 'sku')['A-OK']);
         self::assertSame(['A-OK'], array_column($json('/products/data?draw=1&search[value]=abond')['data'], 'sku'));

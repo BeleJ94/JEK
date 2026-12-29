@@ -27,6 +27,14 @@
     var productCol = { data: 'name', title: t('fields.product_id'), html: function (r) {
       return '<strong>' + esc(r.name) + '</strong><span class="cell-id__sub">' + esc(r.sku) + '</span>';
     }, text: function (r) { return r.sku + ' — ' + r.name; } };
+    // Valeur d'une quantité : au coût d'achat, ou au prix de vente hors taxe. Sans coût ou sans prix, la cellule le dit au lieu d'afficher 0.
+    var valueCol = function (data, qtyKey, unitKey, title, perm, missing) {
+      return { data: data, title: title, perm: perm, className: 'dt-right nowrap', html: function (r) {
+        return Number(r[qtyKey]) > 0 && !(Number(r[unitKey]) > 0) ? '<span class="muted">' + esc(missing) + '</span>' : esc(money(r[data]));
+      }, text: function (r) { return money(r[data]); } };
+    };
+    var costValueCol = function (data, qtyKey, title) { return valueCol(data, qtyKey, 'cost', title, 'costs', t('js.no_cost')); };
+    var saleValueCol = function (data, qtyKey) { return valueCol(data, qtyKey, 'price', t('js.sale_value'), 'amounts', t('js.no_price')); };
     var categoryCol = { data: 'category_name', title: t('fields.category_id'), text: function (r) { return r.category_name || '—'; } };
     var articleCol = { data: 'product_name', title: t('fields.product_id'), html: function (r) {
       return '<strong>' + esc(r.product_name) + '</strong><span class="cell-id__sub">' + esc(r.sku) + '</span>';
@@ -91,10 +99,11 @@
           }, text: function (r) { return qty(r.quantity, locale) + ' ' + r.unit; } },
           reservedCol('reserved_quantity', t('js.reserved'), null),
           qtyCol('bad_quantity', t('stock_state.bad'), 'out'),
+          costValueCol('value', 'quantity', t('js.stock_value')),
+          saleValueCol('sale_value', 'quantity'),
           { data: 'alert_threshold', title: t('fields.alert_threshold'), className: 'dt-right nowrap', text: function (r) { return Number(r.alert_threshold) > 0 ? qty(r.alert_threshold, locale) : '—'; } },
           { data: 'cost', title: t('fields.cost'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return Core.formatMoney(r.cost, locale); } },
           { data: 'price', title: t('fields.price'), perm: 'amounts', className: 'dt-right nowrap', text: function (r) { return r.price === null ? '—' : Core.formatMoney(r.price, locale); } },
-          { data: 'value', title: t('js.stock_value'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return Core.formatMoney(r.value, locale); } },
           { data: 'is_active', title: t('fields.state'), html: function (r) {
             var level = stockLevel(r);
             return Core.badge({ inactive: 'muted', out: 'danger', low: 'warning', ok: 'success' }[level], t('stock_level.' + level));
@@ -499,7 +508,8 @@
           qtyCol('available', t('js.available')),
           { data: 'alert_threshold', title: t('fields.alert_threshold'), className: 'dt-right nowrap', text: function (r) { return Number(r.alert_threshold) > 0 ? qty(r.alert_threshold, locale) : '—'; } },
           { data: 'cost', title: t('fields.cost'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return money(r.cost); } },
-          { data: 'value', title: t('js.stock_value'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return money(r.value); } },
+          costValueCol('value', 'quantity', t('js.stock_value')),
+          saleValueCol('sale_value', 'quantity'),
           levelCol
         ]
       },
@@ -511,7 +521,8 @@
           qtyCol('bad_quantity', t('stock_state.bad'), 'out'),
           qtyCol('quantity', t('stock_state.good')),
           { data: 'cost', title: t('fields.cost'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return money(r.cost); } },
-          { data: 'bad_value', title: t('js.bad_value'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return money(r.bad_value); } }
+          costValueCol('bad_value', 'bad_quantity', t('js.stock_value')),
+          saleValueCol('bad_sale_value', 'bad_quantity')
         ]
       },
 
@@ -525,7 +536,8 @@
           }, text: function (r) { return withUnit(r.quantity, r); } },
           reservedCol('reserved_quantity', t('js.reserved'), null),
           qtyCol('available', t('js.available')),
-          levelCol
+          costValueCol('value', 'quantity', t('js.stock_value')),
+          saleValueCol('sale_value', 'quantity')
         ]
       },
 
@@ -535,7 +547,8 @@
           productCol,
           qtyCol('bad_quantity', t('stock_state.bad'), 'out'),
           qtyCol('quantity', t('stock_state.good')),
-          { data: 'bad_value', title: t('js.bad_value'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return money(r.bad_value); } }
+          costValueCol('bad_value', 'bad_quantity', t('js.stock_value')),
+          saleValueCol('bad_sale_value', 'bad_quantity')
         ]
       },
 

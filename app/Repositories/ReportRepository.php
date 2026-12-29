@@ -60,13 +60,14 @@ final class ReportRepository extends Repository
     /**
      * Totaux du stock par état, pour un dépôt et une catégorie éventuels.
      *
-     * @return array{good_items: int, good_value: float, out: int, low: int, reserved_items: int, free_items: int, bad_items: int, bad_value: float}
+     * @return array{good_items: int, good_value: float, good_sale_value: float, bad_sale_value: float, out: int, low: int, reserved_items: int, free_items: int, bad_items: int, bad_value: float}
      */
     public function stockTotals(array $filters): array
     {
         [$where, $params] = self::category($filters, 'p');
         $row = $this->db->fetchOne(
             'SELECT COALESCE(SUM(COALESCE(s.quantity, 0) > 0), 0) AS good_items, COALESCE(SUM(COALESCE(s.quantity, 0) * p.cost), 0) AS good_value,
+                    COALESCE(SUM(COALESCE(s.quantity, 0) * COALESCE(p.price, 0)), 0) AS good_sale_value, COALESCE(SUM(COALESCE(s.bad_quantity, 0) * COALESCE(p.price, 0)), 0) AS bad_sale_value,
                     COALESCE(SUM(p.is_active = 1 AND COALESCE(s.quantity, 0) <= 0), 0) AS `out`,
                     COALESCE(SUM(p.is_active = 1 AND COALESCE(s.quantity, 0) > 0 AND COALESCE(s.quantity, 0) <= p.alert_threshold), 0) AS low,
                     COALESCE(SUM(COALESCE(s.reserved_quantity, 0) > 0), 0) AS reserved_items,
@@ -79,6 +80,7 @@ final class ReportRepository extends Repository
 
         return [
             'good_items' => (int) ($row['good_items'] ?? 0), 'good_value' => (float) ($row['good_value'] ?? 0),
+            'good_sale_value' => (float) ($row['good_sale_value'] ?? 0), 'bad_sale_value' => (float) ($row['bad_sale_value'] ?? 0),
             'out' => (int) ($row['out'] ?? 0), 'low' => (int) ($row['low'] ?? 0), 'reserved_items' => (int) ($row['reserved_items'] ?? 0),
             'free_items' => (int) ($row['free_items'] ?? 0),
             'bad_items' => (int) ($row['bad_items'] ?? 0), 'bad_value' => (float) ($row['bad_value'] ?? 0),

@@ -4841,3 +4841,6 @@ tr.im-flash td { animation: rp-flash 1.6s ease-out; }
 .pw-card { max-width: 520px; padding: 24px; display: grid; gap: 16px; }
 .pw-show { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted, #64748b); }
 .pw-actions { display: flex; justify-content: flex-end; }
+
+/* Indicateur incomplet : articles en stock sans coût ou sans prix */
+.kpi__hint--warn { color: var(--st-warning); font-weight: 600; }

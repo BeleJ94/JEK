@@ -58,7 +58,16 @@ $stateChips = [
     <a class="kpi" href="<?= e(url('/products')) ?>">
         <div class="kpi__label"><?= e(t('dashboard.stock_value')) ?></div>
         <div class="kpi__value"><?= e(format_money($stock['value'])) ?></div>
-        <div class="kpi__hint"><?= e(t('dashboard.stock_value_hint')) ?></div>
+        <?php if ($products['no_cost'] > 0): ?><div class="kpi__hint kpi__hint--warn"><?= e(t('dashboard.no_cost', ['n' => (string) $products['no_cost']])) ?></div>
+        <?php else: ?><div class="kpi__hint"><?= e(t('dashboard.stock_value_hint')) ?></div><?php endif; ?>
+    </a>
+    <?php endif; ?>
+    <?php if ($stock['sale_value'] !== null): ?>
+    <a class="kpi" href="<?= e(url('/products')) ?>">
+        <div class="kpi__label"><?= e(t('dashboard.sale_value')) ?></div>
+        <div class="kpi__value"><?= e(format_money($stock['sale_value'])) ?></div>
+        <?php if ($products['no_price'] > 0): ?><div class="kpi__hint kpi__hint--warn"><?= e(t('dashboard.no_price', ['n' => (string) $products['no_price']])) ?></div>
+        <?php else: ?><div class="kpi__hint"><?= e(t('dashboard.sale_value_hint')) ?></div><?php endif; ?>
     </a>
     <?php endif; ?>
     <button type="button" class="kpi kpi--button"<?= drill('movements', '/movements/data', t('dashboard.movements_today'), ['from' => $today, 'to' => $today], '/movements', '/products/{product_id}') ?>>

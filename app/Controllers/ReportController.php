@@ -28,11 +28,11 @@ final class ReportController extends Controller
     public const REPORTS = [
         'good' => [
             'permission' => 'stock_reports.view', 'icon' => 'package-check', 'table' => 'report_good', 'filters' => ['warehouse', 'category', 'level'], 'period' => false,
-            'totals' => ['good_items', 'good_value', 'reserved_items', 'out', 'low'], 'row' => '/products/{id}',
+            'totals' => ['good_items', 'good_value', 'good_sale_value', 'reserved_items', 'out', 'low'], 'row' => '/products/{id}',
         ],
         'bad' => [
             'permission' => 'stock_reports.view', 'icon' => 'package-x', 'table' => 'report_bad', 'filters' => ['warehouse', 'category'], 'period' => true,
-            'totals' => ['bad_items', 'bad_value', 'downgrades', 'downgrade_value'], 'row' => '/products/{id}',
+            'totals' => ['bad_items', 'bad_value', 'bad_sale_value', 'downgrades', 'downgrade_value'], 'row' => '/products/{id}',
         ],
         'supply' => [
             'icon' => 'truck', 'table' => 'report_supply', 'filters' => ['supplier', 'warehouse', 'category'], 'period' => true,
@@ -113,11 +113,11 @@ final class ReportController extends Controller
                 $result = $this->products->datatable($dt, $f + ['condition' => $key === 'bad' ? 'bad' : null]);
                 $stock = $this->reports->stockTotals($f);
                 if ($key === 'good') {
-                    $totals = ['good_items' => $count($stock['good_items']), 'good_value' => $money($stock['good_value']), 'reserved_items' => $count($stock['reserved_items']),
+                    $totals = ['good_items' => $count($stock['good_items']), 'good_value' => $money($stock['good_value']), 'good_sale_value' => $money($stock['good_sale_value']), 'reserved_items' => $count($stock['reserved_items']),
                         'out' => $count($stock['out']), 'low' => $count($stock['low'])];
                 } else {
                     $down = $this->reports->downgradeTotals($f);
-                    $totals = ['bad_items' => $count($stock['bad_items']), 'bad_value' => $money($stock['bad_value']),
+                    $totals = ['bad_items' => $count($stock['bad_items']), 'bad_value' => $money($stock['bad_value']), 'bad_sale_value' => $money($stock['bad_sale_value']),
                         'downgrades' => $count($down['count']), 'downgrade_value' => $money($down['value'])];
                 }
                 break;

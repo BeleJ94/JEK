@@ -87,8 +87,8 @@ test('stock : niveau d\'un article, quantités sans décimales inutiles, sens d\
   assert.equal(Tables.cellText(col('is_active'), row), fr['stock_level.out']);
   assert.equal(Tables.cellText(col('quantity'), row), '0 bidon');
   assert.equal(Tables.cellText(col('price'), row), '—');
-  assert.deepEqual(defs.products.columns.filter((c) => c.perm === 'costs').map((c) => c.data), ['cost', 'value'], 'Colonnes réservées à qui voit les coûts');
-  assert.deepEqual(defs.products.columns.filter((c) => c.perm === 'amounts').map((c) => c.data), ['price'], 'Prix de vente caché au magasinier');
+  assert.deepEqual(defs.products.columns.filter((c) => c.perm === 'costs').map((c) => c.data), ['value', 'cost'], 'Colonnes réservées à qui voit les coûts');
+  assert.deepEqual(defs.products.columns.filter((c) => c.perm === 'amounts').map((c) => c.data), ['sale_value', 'price'], 'Prix de vente caché au magasinier');
 
   const movement = { reference: 'MV-202611-0001', moved_on: '2026-11-27', type: 'transfer', reason: 'transfer', sku: 'A1', product_name: 'Savon', unit: 'bidon',
     warehouse_name: 'Dépôt principal', to_warehouse_name: 'Magasin', quantity: '4.000', balance_after: '6.000', unit_cost: '2.5', document: 'BL-7', supplier_name: null, user_name: 'Lina Kabila' };

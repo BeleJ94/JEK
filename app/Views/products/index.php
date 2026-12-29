@@ -44,7 +44,16 @@ $view->share('pageScripts', ['js/products.js']);
     <div class="kpi">
         <div class="kpi__label"><?= e(t('dashboard.stock_value')) ?></div>
         <div class="kpi__value"><?= e(format_money($counts['value'])) ?></div>
-        <div class="kpi__hint"><?= e(t('dashboard.stock_value_hint')) ?></div>
+        <?php if ($counts['no_cost'] > 0): ?><div class="kpi__hint kpi__hint--warn"><?= e(t('dashboard.no_cost', ['n' => (string) $counts['no_cost']])) ?></div>
+        <?php else: ?><div class="kpi__hint"><?= e(t('dashboard.stock_value_hint')) ?></div><?php endif; ?>
+    </div>
+    <?php endif; ?>
+    <?php if ($currentUser->can('amounts.view')): ?>
+    <div class="kpi">
+        <div class="kpi__label"><?= e(t('dashboard.sale_value')) ?></div>
+        <div class="kpi__value"><?= e(format_money($counts['sale_value'])) ?></div>
+        <?php if ($counts['no_price'] > 0): ?><div class="kpi__hint kpi__hint--warn"><?= e(t('dashboard.no_price', ['n' => (string) $counts['no_price']])) ?></div>
+        <?php else: ?><div class="kpi__hint"><?= e(t('dashboard.sale_value_hint')) ?></div><?php endif; ?>
     </div>
     <?php endif; ?>
 </div>

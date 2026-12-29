@@ -132,6 +132,10 @@ $canAct = $canMove && $isActive;
                 <span class="pf-fig__value"><?= e(format_money($quantity * $cost)) ?></span>
             </div>
             <?php endif; ?>
+            <div class="pf-fig">
+                <span class="pf-fig__label"><?= e(t('dashboard.sale_value')) ?></span>
+                <span class="pf-fig__value"><?= $price !== null ? e(format_money($quantity * $price)) : '—' ?></span>
+            </div>
         </div>
         <p class="pf-note"><?= e(t('products.price_per', ['unit' => $unit])) ?> · <?= e($tax) ?><?php if ($canCosts): ?> · <?= e(t('products.cost_average')) ?><?php if ($bad > 0): ?> · <?= e(t('stock_state.bad')) ?> : <?= e(format_money($bad * $cost)) ?><?php endif; ?><?php endif; ?></p>
     </div>

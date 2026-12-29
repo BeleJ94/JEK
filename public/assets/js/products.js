@@ -44,6 +44,7 @@
     if (can.costs) {
       identity.push([t('fields.cost'), money(row.cost)], [t('js.stock_value'), money(row.value)]);
     }
+    if (can.amounts) identity.push([t('js.sale_value'), money(row.sale_value)]);
     var detail = null; // niveaux et mouvements, chargés à l'ouverture
 
     window.JEK.openSheet({
