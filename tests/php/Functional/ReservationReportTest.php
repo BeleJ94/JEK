@@ -858,14 +858,31 @@ final class ReservationReportTest extends DatabaseTestCase
         self::assertStringContainsString('6', $bad['totals']['downgrade_value']);
 
         // Approvisionnements : entrées d'achat de la période par fournisseur et article ; les retours n'en font pas partie.
-        $supply = $this->json('/reports/supply/data?draw=1&from=' . date('Y-m-01') . '&to=' . date('Y-m-d'));
+        $supply = $this->json('/reports/supply/data?by=item&draw=1&from=' . date('Y-m-01') . '&to=' . date('Y-m-d'));
         $lines = array_column($supply['data'], null, 'product_name');
         self::assertSame(['Savon', 'Éponge'], array_keys($lines), 'Montant le plus élevé en premier');
         self::assertSame(['Kat Distribution', 1, '20.000', 40.0], [$lines['Savon']['supplier_name'], (int) $lines['Savon']['entries'], $lines['Savon']['quantity'], (float) $lines['Savon']['amount']]);
         self::assertSame(['', '8.000'], [$lines['Éponge']['supplier_name'], $lines['Éponge']['quantity']]);
         self::assertSame(['2', '1', '2'], [$supply['totals']['entries'], $supply['totals']['suppliers'], $supply['totals']['products']]);
-        self::assertSame(1, $this->json('/reports/supply/data?draw=1&supplier_id=' . $supplier . '&from=' . date('Y-m-01'))['recordsFiltered']);
-        self::assertSame('2', $this->json('/reports/supply/data?draw=1&supplier_id=' . $supplier)['totals']['entries'], 'Sans période : tout l\'historique');
+        self::assertSame(1, $this->json('/reports/supply/data?by=item&draw=1&supplier_id=' . $supplier . '&from=' . date('Y-m-01'))['recordsFiltered']);
+        self::assertSame('2', $this->json('/reports/supply/data?by=item&draw=1&supplier_id=' . $supplier)['totals']['entries'], 'Sans période : tout l\'historique');
+
+        // Vue Détail (par défaut) : un arrivage par ligne, avec sa date, son bon et sa quantité ; mêmes totaux que le cumul.
+        $detail = $this->json('/reports/supply/data?draw=1&from=' . date('Y-m-01') . '&to=' . date('Y-m-d'));
+        $rows = array_column($detail['data'], null, 'product_name');
+        self::assertCount(2, $detail['data']);
+        self::assertSame(['20.000', 'good', 'Kat Distribution', 40.0], [$rows['Savon']['quantity'], $rows['Savon']['state'], $rows['Savon']['supplier_name'], (float) $rows['Savon']['amount']]);
+        self::assertMatchesRegularExpression('/^\d{4}-\d\d-\d\d$/', $rows['Savon']['moved_on']);
+        self::assertNotEmpty($rows['Savon']['voucher_reference']);
+        self::assertSame($supply['totals'], $detail['totals']);
+        // Le cumul ouvre ses arrivages : ses critères ne ramènent que cet article et ce fournisseur (ou l'absence de fournisseur).
+        foreach (['Savon', 'Éponge'] as $name) {
+            $own = $this->json('/reports/supply/data?draw=1&' . http_build_query($lines[$name]['criteria']));
+            self::assertSame([$name], array_column($own['data'], 'product_name'));
+        }
+        $finance = json_decode($this->http($this->sessionFor($this->createUser('finance')), 'GET', '/reports/supply/data?draw=1')->body, true);
+        self::assertNull($finance['data'][0]['voucher_id'], 'Le Financier n\'ouvre pas les bons de stock');
+        self::assertStringContainsString('data-table="report_supply_items"', $this->http($this->sessionFor($this->admin), 'GET', '/reports/supply?by=item')->body);
 
         // Mouvements : stock physique de début + entrées − sorties = stock de fin ; un déclassement ne change pas le physique.
         $moves = $this->json('/reports/movements/data?draw=1&from=' . date('Y-m-01') . '&to=' . date('Y-m-d'));

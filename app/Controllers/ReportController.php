@@ -48,6 +48,9 @@ final class ReportController extends Controller
         ],
     ];
 
+    /** Approvisionnements : vue Détail par défaut (une ligne par arrivage), ou cumul par fournisseur et par article (?by=item). */
+    public const SUPPLY_ITEMS = 'item';
+
     public const VIEWS = ['reserved', 'unpaid', 'paid', 'free'];
 
     public function __construct(
@@ -70,6 +73,10 @@ final class ReportController extends Controller
         if (!$this->user()->can('stock.view')) {
             $report['row'] = null;
         }
+        $byItem = $key === 'supply' && $request->string('by') === self::SUPPLY_ITEMS;
+        if ($byItem) {
+            $report['table'] = 'report_supply_items';
+        }
         $filters = $this->filters($request);
         if ($report['period'] && $filters['from'] === null && $filters['to'] === null) {
             $filters['from'] = date('Y-m-01');
@@ -80,6 +87,7 @@ final class ReportController extends Controller
             'title' => t('report_title.' . $key),
             'key' => $key,
             'report' => $report,
+            'byItem' => $byItem,
             'filters' => $filters,
             'categories' => $this->reference->categories(),
             'warehouses' => $this->reference->scopedWarehouses(),
@@ -122,7 +130,24 @@ final class ReportController extends Controller
                 }
                 break;
             case 'supply':
-                $result = $this->reports->supply(DataTableRequest::fromQuery($request->query, ReportRepository::SUPPLY_SORTABLE, ['r.amount', 'DESC']), $f);
+                if ($request->string('by') === self::SUPPLY_ITEMS) {
+                    $result = $this->reports->supply(DataTableRequest::fromQuery($request->query, ReportRepository::SUPPLY_SORTABLE, ['r.amount', 'DESC']), $f);
+                    // Chaque cumul porte les critères qui ouvrent ses arrivages dans la fenêtre de détail.
+                    foreach ($result['data'] as &$row) {
+                        $row['criteria'] = array_filter(['product_id' => $row['product_id'], 'supplier_id' => $row['supplier_id'], 'no_supplier' => $row['supplier_id'] === null ? 1 : null,
+                            'warehouse_id' => $f['warehouse_id'], 'from' => $f['from'], 'to' => $f['to']], static fn ($v): bool => $v !== null);
+                    }
+                    unset($row);
+                } else {
+                    $result = $this->reports->supplyLines(DataTableRequest::fromQuery($request->query, ReportRepository::SUPPLY_LINES_SORTABLE, ['r.moved_on', 'DESC']), $f);
+                    if (!$this->user()->can('stock.view')) {
+                        // Le Financier n'ouvre pas les bons de stock : la référence reste affichée, sans lien.
+                        foreach ($result['data'] as &$row) {
+                            $row['voucher_id'] = null;
+                        }
+                        unset($row);
+                    }
+                }
                 $t = $this->reports->supplyTotals($f);
                 $totals = ['entries' => $count($t['entries']), 'amount' => $money($t['amount']), 'suppliers' => $count($t['suppliers']), 'products' => $count($t['products'])];
                 break;
@@ -157,6 +182,8 @@ final class ReportController extends Controller
             'warehouse_id' => $request->int('warehouse_id'),
             'category_id' => $request->int('category_id'),
             'supplier_id' => $request->int('supplier_id'),
+            'product_id' => $request->int('product_id'),
+            'no_supplier' => $request->string('no_supplier') === '1',
             'level' => in_array($level, ProductController::LEVELS, true) ? $level : null,
             'view' => in_array($view, self::VIEWS, true) ? $view : null,
             'from' => $day($request->string('from')),

@@ -33,6 +33,17 @@
     });
   }
 
+  // Changer de vue (détail / cumul) garde les filtres saisis.
+  $(document).on('click', 'a[data-report-view]', function () {
+    var form = document.querySelector('form[data-filters-for="' + this.dataset.reportView + '"]');
+    if (!form) return;
+    var url = new URL(this.href);
+    form.querySelectorAll('[data-filter][name]').forEach(function (field) {
+      if (field.value) url.searchParams.set(field.name, field.value); else url.searchParams.delete(field.name);
+    });
+    this.href = url.toString();
+  });
+
   $(document).on('change', 'form[data-filters-for] [data-filter]', function () {
     var source = this.closest('form');
     var follower = document.querySelector('form[data-report-follow="' + source.dataset.filtersFor + '"]');

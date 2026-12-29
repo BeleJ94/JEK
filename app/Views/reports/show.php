@@ -3,7 +3,7 @@
  * Page commune des rapports (ReportController::REPORTS) : filtres, totaux qui suivent les filtres, liste exportable.
  * Le rapport « mauvais état » ajoute le journal des mouvements ayant touché le mauvais état sur la période.
  *
- * @var string $key  @var array $report  @var array $filters  @var list<array> $categories  @var list<array> $warehouses  @var list<array> $suppliers
+ * @var string $key  @var array $report  @var bool $byItem (approvisionnements : cumul par article)  @var array $filters  @var list<array> $categories  @var list<array> $warehouses  @var list<array> $suppliers
  */
 $view->share('pageScripts', ['js/reports.js']);
 $sel = static fn (mixed $current, mixed $value): string => $current !== null && (string) $current === (string) $value ? ' selected' : '';
@@ -24,10 +24,10 @@ $drills = $key === 'reservations'
 <div class="page-header">
     <div class="page-title">
         <span class="page-title__icon"><i data-lucide="<?= e($report['icon']) ?>"></i></span>
-        <div><h1><?= e(t('report_title.' . $key)) ?></h1><div class="page-title__meta"><span><?= e(t('report_intro.' . $key)) ?></span></div></div>
+        <div><h1><?= e(t('report_title.' . $key)) ?></h1><div class="page-title__meta"><span><?= e(t($byItem ? 'report_intro.supply_items' : 'report_intro.' . $key)) ?></span></div></div>
     </div>
     <div class="page-header__actions">
-        <?= $view->partial('partials/export_buttons', ['table' => $table, 'exportTitle' => t('report_title.' . $key)]) ?>
+        <?= $view->partial('partials/export_buttons', ['table' => $table, 'exportTitle' => t('report_title.' . $key) . ($key === 'supply' ? ' — ' . t($byItem ? 'reports.supply_items' : 'reports.supply_detail') : '')]) ?>
     </div>
 </div>
 
@@ -43,6 +43,12 @@ $drills = $key === 'reservations'
 </div>
 
 <section class="card">
+    <?php if ($key === 'supply'): /* Deux vues du même rapport ; js/reports.js y reporte les filtres en cours. */ ?>
+    <nav class="report-views" aria-label="<?= e(t('filters.view')) ?>">
+        <a href="<?= e(url('/reports/supply')) ?>" data-report-view="<?= e($table) ?>"<?= $byItem ? '' : ' aria-current="page"' ?>><i data-lucide="list"></i><?= e(t('reports.supply_detail')) ?></a>
+        <a href="<?= e(url('/reports/supply', ['by' => 'item'])) ?>" data-report-view="<?= e($table) ?>"<?= $byItem ? ' aria-current="page"' : '' ?>><i data-lucide="sigma"></i><?= e(t('reports.supply_items')) ?></a>
+    </nav>
+    <?php endif; ?>
     <form class="filters" data-filters-for="<?= e($table) ?>">
         <?php if ($report['period']): ?>
         <div class="field">
@@ -111,7 +117,7 @@ $drills = $key === 'reservations'
         <?php endif; ?>
     </form>
     <div class="table-wrap">
-        <table class="display" data-table="<?= e($table) ?>" data-source="<?= e(url("/reports/$key/data")) ?>"<?= $report['row'] !== null ? ' data-row-link="' . e(url($report['row'])) . '"' : '' ?>></table>
+        <table class="display" data-table="<?= e($table) ?>" data-source="<?= e(url("/reports/$key/data", $byItem ? ['by' => 'item'] : [])) ?>"<?= $report['row'] !== null ? ' data-row-link="' . e(url($report['row'])) . '"' : '' ?>></table>
     </div>
 </section>
 

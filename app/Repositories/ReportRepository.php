@@ -21,6 +21,18 @@ final class ReportRepository extends Repository
         parent::__construct($db);
     }
 
+    /** Approvisionnements, vue Détail : une ligne par arrivage. */
+    public const SUPPLY_LINES_SORTABLE = [
+        'moved_on' => 'r.moved_on',
+        'voucher_reference' => 'r.voucher_reference',
+        'supplier_name' => 'r.supplier_name',
+        'product_name' => 'r.product_name',
+        'warehouse_name' => 'r.warehouse_name',
+        'quantity' => 'r.quantity',
+        'state' => 'r.state',
+        'amount' => 'r.amount',
+    ];
+
     public const SUPPLY_SORTABLE = [
         'supplier_name' => 'r.supplier_name',
         'product_name' => 'r.product_name',
@@ -115,6 +127,19 @@ final class ReportRepository extends Repository
         return $this->paginate($dt, 'r.*', $sub, [], $params, [], [], ['r.supplier_name', 'r.sku', 'r.product_name']);
     }
 
+    /** Détail des entrées d'achat de la période : une ligne par arrivage et par article. Mêmes filtres, plus product_id et no_supplier. */
+    public function supplyLines(DataTableRequest $dt, array $filters): array
+    {
+        [$where, $params] = $this->supplyConditions($filters);
+        $sub = "(SELECT m.id, m.moved_on, m.reference, m.voucher_id, COALESCE(v.reference, '') AS voucher_reference, m.document, COALESCE(s.name, '') AS supplier_name,
+                        m.product_id, p.sku, p.name AS product_name, p.unit, w.name AS warehouse_name, m.quantity, m.state, m.quantity * COALESCE(m.unit_cost, 0) AS amount
+                   FROM stock_movements m JOIN products p ON p.id = m.product_id JOIN warehouses w ON w.id = m.warehouse_id
+                        LEFT JOIN stock_vouchers v ON v.id = m.voucher_id LEFT JOIN suppliers s ON s.id = m.supplier_id
+                  WHERE " . implode(' AND ', $where) . ') r';
+
+        return $this->paginate($dt, 'r.*', $sub, [], $params, [], [], ['r.voucher_reference', 'r.reference', 'r.document', 'r.supplier_name', 'r.sku', 'r.product_name', 'r.warehouse_name']);
+    }
+
     /** @return array{entries: int, amount: float, suppliers: int, products: int} */
     public function supplyTotals(array $filters): array
     {
@@ -135,6 +160,11 @@ final class ReportRepository extends Repository
         array_unshift($where, "m.type = 'in'", "m.reason = 'purchase'");
         if (($supplier = self::id($filters, 'supplier_id')) !== null) {
             $where[] = 'm.supplier_id = ' . $supplier;
+        } elseif (!empty($filters['no_supplier'])) {
+            $where[] = 'm.supplier_id IS NULL';
+        }
+        if (($product = self::id($filters, 'product_id')) !== null) {
+            $where[] = 'm.product_id = ' . $product;
         }
 
         return [$where, $params];

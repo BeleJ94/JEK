@@ -552,14 +552,38 @@
         ]
       },
 
+      // Approvisionnements, vue Détail : une ligne par arrivage.
       report_supply: {
+        order: [[0, 'desc']],
+        columns: [
+          { data: 'moved_on', title: t('js.date'), className: 'nowrap', html: function (r) { return '<strong>' + esc(date(r.moved_on)) + '</strong>'; }, text: function (r) { return date(r.moved_on); } },
+          { data: 'voucher_reference', title: t('js.supply_voucher'), className: 'nowrap', html: function (r) {
+            var ref = esc(r.voucher_reference || r.reference);
+            return (r.voucher_id ? '<a href="' + esc(base + '/vouchers/' + r.voucher_id) + '">' + ref + '</a>' : ref) + (r.document ? '<span class="cell-id__sub">' + esc(r.document) + '</span>' : '');
+          }, text: function (r) { return [r.voucher_reference || r.reference, r.document].filter(Boolean).join(' · '); } },
+          articleCol,
+          qtyCol('quantity', t('fields.quantity')),
+          { data: 'state', title: t('fields.state'), html: function (r) { return Core.badge(r.state === 'bad' ? 'danger' : 'success', t('stock_state.' + r.state)); }, text: function (r) { return t('stock_state.' + r.state); } },
+          { data: 'warehouse_name', title: t('fields.warehouse_id') },
+          { data: 'supplier_name', title: t('fields.supplier_id'), html: function (r) {
+            return r.supplier_name ? '<strong>' + esc(r.supplier_name) + '</strong>' : '<span class="muted">' + esc(t('js.no_supplier')) + '</span>';
+          }, text: function (r) { return r.supplier_name || t('js.no_supplier'); } },
+          { data: 'amount', title: t('js.amount'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return money(r.amount); } }
+        ]
+      },
+
+      report_supply_items: {
         order: [[5, 'desc']],
         columns: [
           { data: 'supplier_name', title: t('fields.supplier_id'), html: function (r) {
             return r.supplier_name ? '<strong>' + esc(r.supplier_name) + '</strong>' : '<span class="muted">' + esc(t('js.no_supplier')) + '</span>';
           }, text: function (r) { return r.supplier_name || t('js.no_supplier'); } },
           articleCol,
-          { data: 'entries', title: t('js.supplier_entries'), className: 'dt-right' },
+          // Au clic : les arrivages de ce fournisseur et de cet article, avec leur date et leur quantité.
+          { data: 'entries', title: t('js.supplier_entries'), className: 'dt-right nowrap', html: function (r) {
+            var spec = { table: 'report_supply', source: base + '/reports/supply/data', title: t('js.supply_lines') + ' — ' + r.product_name, params: r.criteria || {}, page: null, row: null, chips: [] };
+            return '<button type="button" class="link-btn cell-drill" title="' + esc(t('js.supply_lines')) + '" data-drill="' + esc(JSON.stringify(spec)) + '">' + esc(r.entries) + '</button>';
+          }, text: function (r) { return String(r.entries); } },
           qtyCol('quantity', t('fields.quantity')),
           qtyCol('bad_quantity', t('js.of_which_bad'), 'out'),
           { data: 'amount', title: t('js.amount'), perm: 'costs', className: 'dt-right nowrap', text: function (r) { return money(r.amount); } },
@@ -627,7 +651,8 @@
       dash_bad: { bad_quantity: { type: 'qty' }, quantity: { type: 'qty' }, bad_value: { type: 'money' } },
       report_good: { quantity: { type: 'qty' }, reserved_quantity: { type: 'qty' }, available: { type: 'qty' }, alert_threshold: { type: 'qty' }, cost: { type: 'money' }, value: { type: 'money' } },
       report_bad: { bad_quantity: { type: 'qty' }, quantity: { type: 'qty' }, cost: { type: 'money' }, bad_value: { type: 'money' } },
-      report_supply: { entries: { type: 'int' }, quantity: { type: 'qty' }, bad_quantity: { type: 'qty' }, amount: { type: 'money' }, last_entry: { type: 'date' } },
+      report_supply: { moved_on: { type: 'date' }, quantity: { type: 'qty' }, amount: { type: 'money' } },
+      report_supply_items: { entries: { type: 'int' }, quantity: { type: 'qty' }, bad_quantity: { type: 'qty' }, amount: { type: 'money' }, last_entry: { type: 'date' } },
       report_movements: { opening: { type: 'qty' }, qty_in: { type: 'qty' }, qty_out: { type: 'qty' }, transfers: { type: 'qty' }, adjusted: { type: 'qty' }, downgraded: { type: 'qty' }, closing: { type: 'qty' } },
       report_reservations: { quantity: { type: 'qty' }, reserved_unpaid: { type: 'qty' }, reserved_paid: { type: 'qty' }, available: { type: 'qty' }, reserved_amount: { type: 'money' } },
       vouchers: { moved_on: { type: 'date' }, items: { type: 'int' } },

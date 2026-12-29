@@ -53,7 +53,7 @@ test('tableaux : chaque colonne triable existe côté serveur (SORTABLE), les li
   const defs = Tables.definitions(t, 'fr');
   const repositories = { users: 'UserRepository', activity: 'ActivityLogRepository', products: 'ProductRepository', movements: 'StockRepository', suppliers: 'SupplierRepository',
     customers: 'CustomerRepository', reservations: 'ReservationRepository', reservation_lines: 'ReservationRepository:LINE_SORTABLE', invoices: 'InvoiceRepository', deliveries: 'DeliveryRepository', vouchers: 'VoucherRepository', transfers: 'TransferRepository', purchases: 'PurchaseRepository', report_good: 'ProductRepository', report_bad: 'ProductRepository', dash_good: 'ProductRepository', dash_bad: 'ProductRepository', dash_reservations: 'ReservationRepository',
-    report_supply: 'ReportRepository:SUPPLY_SORTABLE', report_movements: 'ReportRepository:MOVEMENTS_SORTABLE', report_reservations: 'ReportRepository:RESERVATIONS_SORTABLE',
+    report_supply: 'ReportRepository:SUPPLY_LINES_SORTABLE', report_supply_items: 'ReportRepository:SUPPLY_SORTABLE', report_movements: 'ReportRepository:MOVEMENTS_SORTABLE', report_reservations: 'ReportRepository:RESERVATIONS_SORTABLE',
     audit: 'AuditRepository', treasury: 'TreasuryRepository', cash_closings: 'TreasuryRepository:CLOSING_SORTABLE',
     treasury_accounts: 'TreasuryRepository:ACCOUNT_SORTABLE' };
   assert.deepEqual(Object.keys(defs).sort(), Object.keys(repositories).sort());
